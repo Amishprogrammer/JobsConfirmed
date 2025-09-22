@@ -31,7 +31,7 @@ def use_cookies_or_login(driver, email, password, profile, options):
     if os.path.exists(f"/Users/amishsingh/Downloads/custom_scripts/linkedin_cookies{profile}.pkl"):
         try:
             print("[*] Trying cookies login...")
-            # driver.delete_all_cookies()
+            #  driver.delete_all_cookies()
             print("driver cookie deleted successfully")
             cookies = pickle.load(open(f"cookies/linkedin_cookies{profile}.pkl", "rb"))
             print("cookie opened successfully")
