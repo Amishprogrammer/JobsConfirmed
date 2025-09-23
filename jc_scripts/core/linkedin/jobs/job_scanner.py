@@ -12,6 +12,9 @@ from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
 job_alerts = get_jc_collection('jobs_confirmed','job_alerts')
 
+driver = None
+options = None
+
 def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
     latest_flag = ''
     under_10 = ''
@@ -104,12 +107,8 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
     print(f"\n[✔] Done collecting jobs. Saved {count} entries to DB.")
 
 
-def scrapper(session_id, keyword,  latest, under10, experience, ease):
-    driver, options = create_driver(session_id)
+def scrapper(driver, keyword,  latest, under10, experience, ease):
     try:
-        print("Trying to login")
-        use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, session_id, options)
-        print("Login Successful")
         keyword = keyword.split(',')
         for key in keyword:
             print(f"=== Step 1: Collecting jobs... === {key}")
@@ -124,24 +123,31 @@ def scrapper(session_id, keyword,  latest, under10, experience, ease):
 # https://www.linkedin.com/jobs/search/?currentJobId=4272491692&f_E=1%2C2&origin=JOB_SEARCH_PAGE_JOB_FILTER
 
 def callback(ch, method, properties, body):
+    global driver
     try:
         message = json.loads(body.decode("utf-8"))
-        session_id = message.get("session_id", 1)
         keywords = message.get("keywords", "")
         latest = message.get("latest", False)
         under10 = message.get("under10", False)
         experience = message.get("experience", True)
         ease = message.get("ease", False)
         log.info(f" [x] Received: {message}")
-        scrapper(session_id, keywords, latest, under10, experience, ease)
+        scrapper(driver, keywords, latest, under10, experience, ease)
     except Exception as e:
         log.error(f"Error processing message: {e}")
-
 
 if __name__ == "__main__":
     log.basicConfig(level=log.INFO)
     parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
     parser.add_argument("--queue", type=str, default="scraper_queue", help="RabbitMQ queue name")
     parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
+    parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
     args = parser.parse_args()
-    consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
+    driver, options = create_driver(session_id=args.session_id)
+    use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
+    log.info("Driver ready and logged in, waiting for jobs...")
+    args = parser.parse_args()
+    try:
+        consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
+    finally:
+        driver.quit()
