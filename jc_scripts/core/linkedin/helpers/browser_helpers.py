@@ -8,6 +8,22 @@ from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.support import expected_conditions as EC
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 
+def create_driver(session_id, headless=True):
+    options = uc.ChromeOptions()
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--start-maximized")
+    if headless:
+        options.add_argument("--headless=new")
+    options.add_argument("--disable-background-timer-throttling")
+    options.add_argument("--disable-backgrounding-occluded-windows")
+    options.add_argument("--disable-renderer-backgrounding")
+    options.add_argument("--wm-window-animations-disabled")
+    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
+    options.user_data_dir = profile_dir  
+    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
+    os.makedirs(driver_exe_dir, exist_ok=True)
+    return uc.Chrome(version_main=139, options=options), options
+
 def linkedin_login(driver, email, password, profile, options):
     """Login manually if cookies are not available, then save cookies."""
     try:
@@ -21,18 +37,18 @@ def linkedin_login(driver, email, password, profile, options):
     driver.find_element(By.ID, "password").send_keys(password)
     driver.find_element(By.XPATH, "//button[@type='submit']").click()
     human_sleep(30, 35)
-    pickle.dump(driver.get_cookies(), open(f"/Users/amishsingh/Downloads/custom_scripts/linkedin_cookies{profile}.pkl", "wb"))
+    pickle.dump(driver.get_cookies(), open(f"cookies/linkedin_cookies{profile}.pkl", "wb"))
     print("[✔] Cookies saved!")
 
 
 def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
     driver.get("https://www.linkedin.com/")
-    if os.path.exists(f"/Users/amishsingh/Downloads/custom_scripts/linkedin_cookies{profile}.pkl"):
+    if os.path.exists(f"cookies/linkedin_cookies{profile}.pkl"):
         try:
             print("[*] Trying cookies login...")
             #  driver.delete_all_cookies()
-            print("driver cookie deleted successfully")
+            # print("driver cookie deleted successfully")
             cookies = pickle.load(open(f"cookies/linkedin_cookies{profile}.pkl", "rb"))
             print("cookie opened successfully")
             for cookie in cookies:
