@@ -20,7 +20,7 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
     under_10 = ''
     ease_apply = ''
     if latest:
-        latest_flag = 'f_TPR=r3600&'
+        latest_flag = 'f_TPR=r1800&'
     if under10:
         under_10 = 'f_EA=true&'
     if ease:
@@ -123,6 +123,12 @@ def scrapper(driver, keyword,  latest, under10, experience, ease):
 # https://www.linkedin.com/jobs/search/?currentJobId=4272491692&f_E=1%2C2&origin=JOB_SEARCH_PAGE_JOB_FILTER
 
 def callback(ch, method, properties, body):
+    """
+    ch          -> Channel object (used for ACK, NACK, publishing)
+    method      -> Delivery info (exchange, routing key, delivery_tag, etc.)
+    properties  -> Message metadata (headers, priority, correlation_id, etc.)
+    body        -> Actual message payload (bytes)
+    """
     global driver
     try:
         message = json.loads(body.decode("utf-8"))
