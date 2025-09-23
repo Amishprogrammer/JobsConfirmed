@@ -6,6 +6,10 @@ import time, random
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
+from jc_scripts.core.logger import log
+from jc_scripts.core.db  import get_jc_collection, safe_insert, check_duplicate, upsert
+
+jc_profiles = get_jc_collection('jobs_confirmed','jc_profiles')
 
 def create_driver(session_id, headless=True):
     options = uc.ChromeOptions()
@@ -37,12 +41,14 @@ def linkedin_login(driver, email, password, profile, options):
     driver.find_element(By.XPATH, "//button[@type='submit']").click()
     human_sleep(30, 35)
     pickle.dump(driver.get_cookies(), open(f"cookies/linkedin_cookies{profile}.pkl", "wb"))
+    upsert(jc_profiles, {"profile": profile, 'email': email}, {"password": password})
     print("[✔] Cookies saved!")
 
 
 def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
     driver.get("https://www.linkedin.com/")
+    upsert(jc_profiles, {"profile": profile, 'email': email}, {"last_used": time.time()})
     if os.path.exists(f"cookies/linkedin_cookies{profile}.pkl"):
         try:
             print("[*] Trying cookies login...")
@@ -63,6 +69,7 @@ def use_cookies_or_login(driver, email, password, profile, options):
         except Exception as e:
             print(f"[-] Could not load cookies: {e}")
             linkedin_login(driver, email, password, profile, options)
+        
     else:
         print("[!] Cookies file not found, logging in manually.")
         linkedin_login(driver, email, password, profile, options)
@@ -138,18 +145,3 @@ def scroll_and_click_jobs(driver, iterations=5, delay=(0.8, 1.6)):
 
         # print(f"[=] Done. Clicked {clicked}/{len(job_cards)} job cards.")
     driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
-
-def create_driver(session_id):
-    options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--start-maximized")
-    options.add_argument("--headless=new")
-    options.add_argument("--disable-background-timer-throttling")
-    options.add_argument("--disable-backgrounding-occluded-windows")
-    options.add_argument("--disable-renderer-backgrounding")
-    options.add_argument("--wm-window-animations-disabled")
-    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
-    options.user_data_dir = profile_dir  
-    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
-    os.makedirs(driver_exe_dir, exist_ok=True)
-    return uc.Chrome(version_main=139, options=options), options
