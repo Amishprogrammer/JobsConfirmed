@@ -4,7 +4,6 @@ import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 import time, random
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.support import expected_conditions as EC
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 
