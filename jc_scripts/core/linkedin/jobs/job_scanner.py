@@ -104,14 +104,14 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
         except NoSuchElementException:
             print("[-] No 'Next page' button found. Ending scrape.")
             break
-    print(f"\n[✔] Done collecting jobs. Saved {count} entries to DB.")
+    log.info(f"Scraping completed. Total new jobs found: {count}")
 
 
 def scrapper(driver, keyword,  latest, under10, experience, ease):
     try:
         keyword = keyword.split(',')
         for key in keyword:
-            print(f"=== Step 1: Collecting jobs... === {key}")
+            log.info(f"Starting job collection for keyword: {key}")
             search_key = key.split()
             collect_job_links_to_file(driver, search_key, latest, under10, experience, ease)
     finally:

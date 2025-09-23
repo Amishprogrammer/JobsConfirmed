@@ -17,7 +17,7 @@ def setup_logger(
     :param max_bytes: Max file size before rotation (for size-based)
     :param backup_count: Number of old log files to keep
     """
-    logger = logging.getLogger("my_project")
+    logger = logging.getLogger("jobs_confirmed")
     logger.setLevel(logging.DEBUG)
 
     if logger.hasHandlers():

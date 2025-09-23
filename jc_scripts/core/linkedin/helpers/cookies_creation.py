@@ -1,4 +1,5 @@
 import argparse
+from jc_scripts.core.logger import log
 from jc_scripts.core.linkedin.helpers.browser_helpers import create_driver, use_cookies_or_login, linkedin_login
 from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate
 
@@ -10,7 +11,7 @@ jc_profiles document structure:
     "_id": ObjectId,
     "profile": "1",
     "email": "email@address.com"
-    "password": "hashed_password",
+    "password": "password",
     "status": "ACTIVE" / "INACTIVE",
     "last_used": datetime,
     "createdAt": datetime
@@ -25,13 +26,12 @@ profile = args.profile
 email = args.email
 password = args.password
 driver, options = create_driver(session_id = profile, headless=False)
-profile_data = jc_profiles.find_one({"profile": profile, "status": "ACTIVE"})
+profile_data = jc_profiles.find_one({"profile": profile, "status": "ACTIVE", "email": {"$ne": None}, "password": {"$ne": None}})
 if profile_data:
     if not email:
         email = profile_data.get("email")
     if not password:
         password = profile_data.get("password")
-if email and password:
-    use_cookies_or_login(driver, email, password, profile, options)
-else:
-    linkedin_login(driver, email, password, profile, options)
+use_cookies_or_login(driver, email, password, profile, options)
+driver.quit()
+safe_insert(jc_profiles, {"profile": profile}, {"profile": profile, "email": email, "password": password, "status": "ACTIVE"})
