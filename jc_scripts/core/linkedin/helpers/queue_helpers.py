@@ -192,3 +192,13 @@ def push_notification(notification, company, updated_companies):
         "updated_companies": updated_companies,
     }
     send_notification_message(notification_wrapper)
+
+
+def consume_from_queue(queue_name="scraper_queue", rabbitmq_url="amqp://guest:guest@localhost:5672/", callback=None):
+    connection = pika.BlockingConnection(pika.URLParameters(rabbitmq_url))
+    channel = connection.channel()
+    channel.queue_declare(queue=queue_name, durable=True)
+    channel.basic_qos(prefetch_count=1)  # Fair dispatch
+    channel.basic_consume(queue=queue_name, on_message_callback=callback, auto_ack=True)
+    log.info(f" [*] Waiting for messages in {queue_name}. To exit press CTRL+C")
+    channel.start_consuming()

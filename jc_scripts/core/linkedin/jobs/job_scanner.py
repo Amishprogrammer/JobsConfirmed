@@ -1,43 +1,33 @@
-import re
-import os
-import pickle
+import json
+from jc_scripts.core.logger import log
 import argparse
 import datetime
-import undetected_chromedriver as uc
+from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate
 from selenium.webdriver.common.by import By
-from openpyxl import Workbook, load_workbook
 from selenium.common.exceptions import NoSuchElementException
-from jc_scripts.core.linkedin.helpers import SKIP_CLASSES
-from jc_scripts.core.linkedin.helpers.humanize_helpers import human_scroll, human_sleep
+from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
+from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, linkedin_login, create_driver, use_cookies_or_login
 from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
-def collect_job_links_to_file(driver, JOB_FILE="jobs.xlsx", key = ["developer"]):
+job_alerts = get_jc_collection('jobs_confirmed','job_alerts')
+
+def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
     latest_flag = ''
     under_10 = ''
     ease_apply = ''
-    latest_flag = 'f_TPR=r3600&'
-    under_10 = 'f_EA=true&'
-    experience_flag = 'f_E=1%2C2&'
-    # ease_apply = 'f_AL=true&'
+    if latest:
+        latest_flag = 'f_TPR=r3600&'
+    if under10:
+        under_10 = 'f_EA=true&'
+    if ease:
+        ease_apply = 'f_AL=true&'
+    if experience:
+        experience_flag = 'f_E=1%2C2&'
     search_url = f"https://www.linkedin.com/jobs/search-results/?{experience_flag}{latest_flag}{under_10}{ease_apply}keywords={'%20'.join(key)}&origin=JOB_SEARCH_PAGE_JOB_FILTER"
     driver.get(search_url)
     human_sleep(5, 8)
-    if os.path.exists(JOB_FILE):
-        wb = load_workbook(JOB_FILE)
-        ws = wb.active
-    else:
-        wb = Workbook()
-        ws = wb.active
-        ws.append(["Job Title", "Company", "Location", "Job Link"])
-        wb.save(JOB_FILE)
-    header = [cell.value for cell in ws[1]]
-    jobid_idx = header.index("Job Link")
     seen_jobs = dict()
-    for row in ws.iter_rows(min_row=2, values_only=True):
-        job_id = row[jobid_idx]
-        if job_id:
-            seen_jobs[int(re.sub(r'[\D]+','',job_id))] = ''
     count = 0
     while True:
         print(f"\n[+] Starting new results page...{count}")
@@ -72,11 +62,27 @@ def collect_job_links_to_file(driver, JOB_FILE="jobs.xlsx", key = ["developer"])
                         location = card.find_element(By.CSS_SELECTOR, ".artdeco-entity-lockup__caption").text.strip()
                     except:
                         location = "N/A"
-                    if job_id and int(job_id) not in seen_jobs:
-                        seen_jobs[int(job_id)] = ''
-                        ws.append([title, company, location, clean_link])
-                        wb.save(JOB_FILE)
-                        new_jobs_found += 1
+                    try:
+                        time = card.find_element(By.CSS_SELECTOR, "time").get_attribute("datetime").strip()
+                        time = datetime.fromisoformat(time).isoformat()
+                    except:
+                        time = datetime.datetime.now().isoformat()
+                    query = {"job_id": job_id}
+                    if job_id and check_duplicate(job_alerts, query):
+                        job_data = {
+                            "job_id": job_id,
+                            "job_title": title,
+                            "company": company,
+                            "location": location,
+                            "job_link": clean_link,
+                            "date_posted": time
+                        }
+                        log.info(f"New job found: {job_data}")
+                        if safe_insert(job_alerts,query, job_data):
+                            log.info(f"Job {job_id} inserted into DB.")
+                            new_jobs_found += 1
+                        else:
+                            log.info(f"Duplicate job {job_id} found. Skipping insertion.")
                         count += 1
                 except Exception as e:
                     print(f"[-] Error parsing job: {e}")
@@ -95,26 +101,10 @@ def collect_job_links_to_file(driver, JOB_FILE="jobs.xlsx", key = ["developer"])
         except NoSuchElementException:
             print("[-] No 'Next page' button found. Ending scrape.")
             break
-    wb.close()
-    print(f"\n[✔] Done collecting jobs. Saved {count} entries to '{JOB_FILE}'.")
-
-def create_driver(session_id):
-    options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--start-maximized")
-    options.add_argument("--headless=new")
-    options.add_argument("--disable-background-timer-throttling")
-    options.add_argument("--disable-backgrounding-occluded-windows")
-    options.add_argument("--disable-renderer-backgrounding")
-    options.add_argument("--wm-window-animations-disabled")
-    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
-    options.user_data_dir = profile_dir  
-    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
-    os.makedirs(driver_exe_dir, exist_ok=True)
-    return uc.Chrome(version_main=139, options=options), options
+    print(f"\n[✔] Done collecting jobs. Saved {count} entries to DB.")
 
 
-def main(session_id, keyword='system design,python developer,data engineer'):
+def scrapper(session_id, keyword,  latest, under10, experience, ease):
     driver, options = create_driver(session_id)
     try:
         print("Trying to login")
@@ -124,19 +114,34 @@ def main(session_id, keyword='system design,python developer,data engineer'):
         for key in keyword:
             print(f"=== Step 1: Collecting jobs... === {key}")
             search_key = key.split()
-            JOB_FILE = f"/Users/amishsingh/Downloads/custom_scripts/excel_sheets/{''.join(search_key)+datetime.datetime.strftime(datetime.datetime.now(),'%d_%m_%Y')}.xlsx"
-            collect_job_links_to_file(driver, JOB_FILE, key=search_key)
+            collect_job_links_to_file(driver, search_key, latest, under10, experience, ease)
     finally:
         driver.quit()
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run LinkedIn scraper with custom profile")
-    parser.add_argument("--session-id", type=int, default=1, help="Session ID for Chrome profile")
-    parser.add_argument("--keywords", type=str, default=1, help="Keywords , split")
-    args = parser.parse_args()
-    main(args.session_id, args.keywords)
-
 # https://www.linkedin.com/jobs/search/?currentJobId=4303586078&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC
 
 # https://www.linkedin.com/jobs/search/?currentJobId=4272491692&f_E=1%2C2&origin=JOB_SEARCH_PAGE_JOB_FILTER
+
+def callback(ch, method, properties, body):
+    try:
+        message = json.loads(body.decode("utf-8"))
+        session_id = message.get("session_id", 1)
+        keywords = message.get("keywords", "")
+        latest = message.get("latest", False)
+        under10 = message.get("under10", False)
+        experience = message.get("experience", True)
+        ease = message.get("ease", False)
+        log.info(f" [x] Received: {message}")
+        scrapper(session_id, keywords, latest, under10, experience, ease)
+    except Exception as e:
+        log.error(f"Error processing message: {e}")
+
+
+if __name__ == "__main__":
+    log.basicConfig(level=log.INFO)
+    parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
+    parser.add_argument("--queue", type=str, default="scraper_queue", help="RabbitMQ queue name")
+    parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
+    args = parser.parse_args()
+    consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
