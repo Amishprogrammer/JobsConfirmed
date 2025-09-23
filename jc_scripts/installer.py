@@ -52,4 +52,4 @@ def install_requirements(file_path):
         print(f" - {f}: {err.splitlines()[0] if err else 'Unknown error'}")
 
 # Replace with the actual path if necessary
-install_requirements('jcs\\requirements3_12.txt')
+install_requirements('jc_scripts\\requirements3_12.txt')

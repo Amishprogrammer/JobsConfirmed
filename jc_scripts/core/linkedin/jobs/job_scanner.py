@@ -7,7 +7,7 @@ from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
-from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, linkedin_login, create_driver, use_cookies_or_login
+from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
 from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
 job_alerts = get_jc_collection('jobs_confirmed','job_alerts')
@@ -104,14 +104,14 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
         except NoSuchElementException:
             print("[-] No 'Next page' button found. Ending scrape.")
             break
-    print(f"\n[✔] Done collecting jobs. Saved {count} entries to DB.")
+    log.info(f"Scraping completed. Total new jobs found: {count}")
 
 
 def scrapper(driver, keyword,  latest, under10, experience, ease):
     try:
         keyword = keyword.split(',')
         for key in keyword:
-            print(f"=== Step 1: Collecting jobs... === {key}")
+            log.info(f"Starting job collection for keyword: {key}")
             search_key = key.split()
             collect_job_links_to_file(driver, search_key, latest, under10, experience, ease)
     finally:
