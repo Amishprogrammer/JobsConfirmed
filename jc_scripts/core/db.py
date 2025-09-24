@@ -142,6 +142,7 @@ def safe_insert(coll_instance, query, data):
     """Insert only if not already present (based on query)."""
     if coll_instance.count_documents(query) == 0:
         data['createdAt'] = datetime.now(tz=ZoneInfo("Asia/Kolkata"))
+        log.info(f"Inserting new document: {data}")
         return coll_instance.insert_one(data).inserted_id
     return None
 
