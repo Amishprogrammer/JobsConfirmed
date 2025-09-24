@@ -5,6 +5,7 @@ from jc_scripts.core.logger import log
 import warnings
 from bson import ObjectId
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # ----------------------------
 # Config
@@ -140,7 +141,7 @@ def is_profile_updated(coll_instance, query):
 def safe_insert(coll_instance, query, data):
     """Insert only if not already present (based on query)."""
     if coll_instance.count_documents(query) == 0:
-        data['createdAt'] = datetime.utcnow()
+        data['createdAt'] = datetime.now(tz=ZoneInfo("Asia/Kolkata"))
         return coll_instance.insert_one(data).inserted_id
     return None
 

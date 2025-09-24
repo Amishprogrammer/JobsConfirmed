@@ -52,7 +52,7 @@ def linkedin_login(driver, email, password, profile, options):
     driver.find_element(By.ID, "password").send_keys(password)
     driver.find_element(By.XPATH, "//button[@type='submit']").click()
     human_sleep(30, 35)
-    pickle.dump(driver.get_cookies(), open(f"cookies/linkedin_cookies{profile}.pkl", "wb"))
+    pickle.dump(driver.get_cookies(), open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "wb"))
     print("[✔] Cookies saved!")
 
 
@@ -67,6 +67,7 @@ def use_cookies_or_login(driver, email, password, profile, options):
             cookies = pickle.load(open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "rb"))
             print("cookie opened successfully")
             for cookie in cookies:
+                cookie.pop("expiry", None)  # Remove expiry if present
                 try:
                     driver.add_cookie(cookie)
                 except Exception as ce:
