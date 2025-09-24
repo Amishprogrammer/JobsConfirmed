@@ -7,21 +7,37 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 
-def create_driver(session_id, headless=True):
+def create_driver(session_id: int = 1, headless: bool = False):
+    """
+    Create a robust undetected Chrome driver with fallback options.
+    """
     options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--start-maximized")
+    # Safe flags to avoid crashes
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-gpu")
     if headless:
         options.add_argument("--headless=new")
-    options.add_argument("--disable-background-timer-throttling")
-    options.add_argument("--disable-backgrounding-occluded-windows")
-    options.add_argument("--disable-renderer-backgrounding")
-    options.add_argument("--wm-window-animations-disabled")
-    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
-    options.user_data_dir = profile_dir  
-    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
-    os.makedirs(driver_exe_dir, exist_ok=True)
-    return uc.Chrome(version_main=139, options=options), options
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--remote-debugging-port=0")  # let Chrome choose a free port
+    # Optional: start maximized
+    options.add_argument("--start-maximized")
+    # Explicit Chrome binary if auto-detect fails
+    chrome_binary = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if os.path.exists(chrome_binary):
+        options.binary_location = chrome_binary
+
+    try:
+        # Try auto-detect first
+        driver = uc.Chrome(options=options)
+        print("✅ Launched Chrome (auto-detect mode)")
+    except Exception as e:
+        print("⚠️ Auto-detect failed, retrying with explicit version_main")
+        # Get Chrome version manually if needed
+        driver = uc.Chrome(version_main=140, options=options)  # adjust if your Chrome is 140.x
+        print("✅ Launched Chrome (explicit mode)")
+
+    return driver, options
 
 def linkedin_login(driver, email, password, profile, options):
     """Login manually if cookies are not available, then save cookies."""
@@ -43,12 +59,12 @@ def linkedin_login(driver, email, password, profile, options):
 def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
     driver.get("https://www.linkedin.com/")
-    if os.path.exists(f"cookies/linkedin_cookies{profile}.pkl"):
+    if os.path.exists(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl"):
         try:
             print("[*] Trying cookies login...")
             #  driver.delete_all_cookies()
             # print("driver cookie deleted successfully")
-            cookies = pickle.load(open(f"cookies/linkedin_cookies{profile}.pkl", "rb"))
+            cookies = pickle.load(open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "rb"))
             print("cookie opened successfully")
             for cookie in cookies:
                 try:
@@ -139,17 +155,3 @@ def scroll_and_click_jobs(driver, iterations=5, delay=(0.8, 1.6)):
         # print(f"[=] Done. Clicked {clicked}/{len(job_cards)} job cards.")
     driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
 
-def create_driver(session_id):
-    options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--start-maximized")
-    options.add_argument("--headless=new")
-    options.add_argument("--disable-background-timer-throttling")
-    options.add_argument("--disable-backgrounding-occluded-windows")
-    options.add_argument("--disable-renderer-backgrounding")
-    options.add_argument("--wm-window-animations-disabled")
-    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
-    options.user_data_dir = profile_dir  
-    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
-    os.makedirs(driver_exe_dir, exist_ok=True)
-    return uc.Chrome(version_main=139, options=options), options
