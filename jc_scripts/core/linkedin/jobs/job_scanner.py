@@ -7,10 +7,10 @@ from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
-from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, linkedin_login, create_driver, use_cookies_or_login
+from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
 from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
-job_alerts = get_jc_collection('jobs_confirmed','job_alerts')
+job_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
 
 driver = None
 options = None
@@ -71,7 +71,7 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
                     except:
                         time = datetime.datetime.now().isoformat()
                     query = {"job_id": job_id}
-                    if job_id and check_duplicate(job_alerts, query):
+                    if job_id and not check_duplicate(job_alerts, query):
                         job_data = {
                             "job_id": job_id,
                             "job_title": title,
@@ -104,14 +104,14 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
         except NoSuchElementException:
             print("[-] No 'Next page' button found. Ending scrape.")
             break
-    print(f"\n[✔] Done collecting jobs. Saved {count} entries to DB.")
+    log.info(f"Scraping completed. Total new jobs found: {count}")
 
 
 def scrapper(driver, keyword,  latest, under10, experience, ease):
     try:
         keyword = keyword.split(',')
         for key in keyword:
-            print(f"=== Step 1: Collecting jobs... === {key}")
+            log.info(f"Starting job collection for keyword: {key}")
             search_key = key.split()
             collect_job_links_to_file(driver, search_key, latest, under10, experience, ease)
     finally:
@@ -141,19 +141,21 @@ def callback(ch, method, properties, body):
         scrapper(driver, keywords, latest, under10, experience, ease)
     except Exception as e:
         log.error(f"Error processing message: {e}")
-
-if __name__ == "__main__":
-    log.basicConfig(level=log.INFO)
-    parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
-    parser.add_argument("--queue", type=str, default="scraper_queue", help="RabbitMQ queue name")
-    parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
-    parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
-    args = parser.parse_args()
-    driver, options = create_driver(session_id=args.session_id)
-    use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
-    log.info("Driver ready and logged in, waiting for jobs...")
-    args = parser.parse_args()
-    try:
-        consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
-    finally:
-        driver.quit()
+driver, options = create_driver(session_id=1, headless=True)
+use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, 1, options)
+callback(body=b'{"keywords": "data scientist", "latest": true, "under10": false, "experience": true, "ease": false}', ch=None, method=None, properties=None)
+# if __name__ == "__main__":
+#     log.basicConfig(level=log.INFO)
+#     parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
+#     parser.add_argument("--queue", type=str, default="scraper_queue", help="RabbitMQ queue name")
+#     parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
+#     parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
+#     args = parser.parse_args()
+#     driver, options = create_driver(session_id=args.session_id, headless=True)
+#     use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
+#     log.info("Driver ready and logged in, waiting for jobs...")
+#     args = parser.parse_args()
+#     try:
+#         consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
+#     finally:
+#         driver.quit()

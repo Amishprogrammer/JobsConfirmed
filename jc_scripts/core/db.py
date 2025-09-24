@@ -36,7 +36,7 @@ def create_mongo_connection(db_name='', address=None, read_preference=None):
     else:
         env_prefix = JC_DB_NAME_TO_ENV_PREFIX[db_name] + '_'
 
-    default_address = 'mongodb://techies'
+    default_address = 'mongodb://localhost:27017'
     if os.environ.get('MONGODB_URI'):
         default_address = os.environ.get('MONGODB_URI')
 
