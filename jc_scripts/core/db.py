@@ -4,24 +4,99 @@ import pymongo
 from jc_scripts.core.logger import log
 from bson import ObjectId
 from datetime import datetime
-from zoneinfo import ZoneInfo
+import subprocess
+import time
+import shutil
+import platform
 
-# ----------------------------
-# Internal MongoDB client
-# ----------------------------
 
 _main_client = None
+
+def _start_mongo_process():
+    """Try starting mongod or mongos in a production-safe way."""
+    system = platform.system().lower()
+
+    try:
+        if "windows" in system:
+            log.warning("MongoDB not reachable. Trying to start MongoDB service (Windows)...")
+            result = subprocess.run(
+                ["sc", "start", "MongoDB"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+            if result.returncode == 0:
+                log.info("MongoDB Windows service started successfully.")
+                time.sleep(5)
+                return
+            else:
+                log.error(f"Failed to start MongoDB service. Output: {result.stderr}")
+
+        elif "linux" in system or "darwin" in system:  # Linux or macOS
+            log.warning("MongoDB not reachable. Trying to start MongoDB service (Linux/macOS)...")
+            # First try systemctl (common in modern Linux)
+            result = subprocess.run(
+                ["systemctl", "start", "mongod"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+            if result.returncode == 0:
+                log.info("MongoDB service started successfully via systemctl.")
+                time.sleep(5)
+                return
+            else:
+                log.error(f"systemctl failed: {result.stderr}")
+                # Try older init.d
+                result = subprocess.run(
+                    ["service", "mongod", "start"],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True
+                )
+                if result.returncode == 0:
+                    log.info("MongoDB service started successfully via service command.")
+                    time.sleep(5)
+                    return
+                else:
+                    log.error(f"service start failed: {result.stderr}")
+
+        # Fallback to direct mongod/mongos
+        if shutil.which("mongod"):
+            log.warning("Falling back: starting mongod manually...")
+            subprocess.Popen(["mongod"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            time.sleep(5)
+        elif shutil.which("mongos"):
+            log.warning("Falling back: starting mongos manually...")
+            subprocess.Popen(["mongos"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            time.sleep(5)
+        else:
+            raise Exception("Neither mongod nor mongos found in PATH. Please install MongoDB.")
+
+    except Exception as e:
+        log.error(f"Failed to start MongoDB process: {e}")
+        raise
+
+def _retry_connection(address, auth_kw, retries=6, delay=5):
+    for attempt in range(retries):
+        try:
+            client = pymongo.MongoClient(address, **auth_kw)
+            client.server_info()
+            return client
+        except Exception as e:
+            log.warning(f"Retry {attempt+1}/{retries} failed: {e}")
+            time.sleep(delay)
+    raise Exception("Could not connect to MongoDB after retries")
 
 def create_mongo_connection(address=None, read_preference=None):
     """
     Create a MongoDB connection.
-    'read_preference' should be one of pymongo.ReadPreference attributes.
+    If initial connection fails, try to auto-start mongod/mongos and retry.
     """
     global _main_client
 
-    default_address = 'mongodb://localhost:27017'
-    if os.environ.get('MONGODB_URI'):
-        default_address = os.environ.get('MONGODB_URI')
+    default_address = os.environ.get('MONGODB_URI', 'mongodb://localhost:27017')
+    address = address or default_address
 
     auth_kw = {}
     if os.environ.get('MONGODB_USER') and os.environ.get('MONGODB_PW'):
@@ -34,27 +109,32 @@ def create_mongo_connection(address=None, read_preference=None):
     if not read_preference:
         read_preference = pymongo.ReadPreference.PRIMARY_PREFERRED
 
-    client = pymongo.MongoClient(
-        address,
-        read_preference=read_preference,
-        serverSelectionTimeoutMS=3000,
-        compressors="zstd",
-        **auth_kw
-    )
-
     try:
+        client = pymongo.MongoClient(
+            address,
+            read_preference=read_preference,
+            serverSelectionTimeoutMS=3000,
+            compressors="zstd",
+            **auth_kw
+        )
         client.server_info()
+        log.info("Connected to MongoDB")
+        _main_client = client
+        return client
     except pymongo.errors.ServerSelectionTimeoutError:
-        log.warning("MongoDB timeout. Retrying without options.")
+        log.warning("MongoDB not reachable. Trying to start mongod/mongos...")
+        _start_mongo_process()
+        # retry after starting process
+        _retry_connection(address, auth_kw)
         client = pymongo.MongoClient(address, **auth_kw)
         try:
             client.server_info()
-        except pymongo.errors.ServerSelectionTimeoutError:
-            raise Exception(f"MongoDB connection error connecting to {address}")
-
-    _main_client = client
-    log.info("Connected to MongoDB")
-    return client
+            log.info("Connected to MongoDB after starting process")
+            _main_client = client
+            return client
+        except Exception as e:
+            log.error(f"Final connection failure: {e}")
+            raise
 
 
 def get_jc_collection(db_name, coll_name):
