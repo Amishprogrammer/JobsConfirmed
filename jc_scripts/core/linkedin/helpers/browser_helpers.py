@@ -5,7 +5,8 @@ from selenium.webdriver.common.by import By
 import time, random
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
+from selenium.common.exceptions import TimeoutException
+from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
 from jc_scripts.core.logger import log
 from jc_scripts.core.db  import get_jc_collection, safe_insert, check_duplicate, upsert
 
@@ -27,6 +28,41 @@ def create_driver(session_id, headless=True):
     os.makedirs(driver_exe_dir, exist_ok=True)
     return uc.Chrome(version_main=139, options=options), options
 
+def collect_profiles_exhaustive(driver, company):
+    """
+    Exhaustively clicks "Show more results" until all profiles are loaded,
+    then scrapes them all at once for a complete list.
+    """
+    url = f"https://www.linkedin.com/company/{company}/people/"
+    driver.get(url)
+    human_sleep(4, 7)
+
+    # Loop to click the "Show more" button until it's gone
+    while True:
+        human_scroll(driver, iterations=2) # Scroll to trigger the button
+        try:
+            show_more_button = WebDriverWait(driver, 5).until(
+                EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
+            )
+            driver.execute_script("arguments[0].click();", show_more_button)
+            print("[+] Clicked 'Show more results'...")
+            human_sleep(4, 7) # Wait for new results to load
+        except TimeoutException:
+            print("[-] No more 'Show more results' button found. Page is fully loaded.")
+            break
+        except Exception as e:
+            print(f"[!] An error occurred while clicking 'Show more': {e}")
+            break
+
+    # After the page is fully loaded, scrape all profiles
+    print("[i] Page fully loaded. Collecting all profile links...")
+    all_links = driver.find_elements(By.XPATH, "//a[contains(@href, '/in/')]")
+    profiles = {link.get_attribute("href").split("?")[0] for link in all_links if '/in/' in link.get_attribute("href")}
+    
+    print(f"[✔] Exhaustive collection complete. Found {len(profiles)} unique profiles.")
+    return list(profiles)
+
+
 def linkedin_login(driver, email, password, profile, options):
     """Login manually if cookies are not available, then save cookies."""
     try:
@@ -44,6 +80,14 @@ def linkedin_login(driver, email, password, profile, options):
     upsert(jc_profiles, {"profile": profile, 'email': email}, {"password": password})
     print("[✔] Cookies saved!")
 
+def save_screenshot_on_error(driver, company_name):
+    """Takes a snapshot if an unexpected error occurs."""
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    folder = os.path.join("snapshots", company_name)
+    os.makedirs(folder, exist_ok=True)
+    filepath = os.path.join(folder, f"error_{timestamp}.png")
+    driver.save_screenshot(filepath)
+    print(f"[!] Snapshot saved on error: {filepath}")
 
 def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
