@@ -14,5 +14,8 @@ app.use(express.json());
 const collegeRoutes = require("./routes/collegeRoutes");
 app.use("/api/colleges", collegeRoutes);
 
+const studentRoutes = require("./routes/studentRoutes");
+app.use("/api/students", studentRoutes);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
