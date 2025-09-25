@@ -12,21 +12,37 @@ from jc_scripts.core.db  import get_jc_collection, safe_insert, check_duplicate,
 
 jc_profiles = get_jc_collection('jobs_confirmed','jc_profiles')
 
-def create_driver(session_id, headless=True):
+def create_driver(session_id: int = 1, headless: bool = False):
+    """
+    Create a robust undetected Chrome driver with fallback options.
+    """
     options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--start-maximized")
+    # Safe flags to avoid crashes
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-gpu")
     if headless:
         options.add_argument("--headless=new")
-    options.add_argument("--disable-background-timer-throttling")
-    options.add_argument("--disable-backgrounding-occluded-windows")
-    options.add_argument("--disable-renderer-backgrounding")
-    options.add_argument("--wm-window-animations-disabled")
-    profile_dir = os.path.join(os.getcwd(), f"profile_{session_id}")
-    options.user_data_dir = profile_dir  
-    driver_exe_dir = os.path.join(os.getcwd(), f"uc_driver_{session_id}")
-    os.makedirs(driver_exe_dir, exist_ok=True)
-    return uc.Chrome(version_main=139, options=options), options
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--remote-debugging-port=0")  # let Chrome choose a free port
+    # Optional: start maximized
+    options.add_argument("--start-maximized")
+    # Explicit Chrome binary if auto-detect fails
+    chrome_binary = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    if os.path.exists(chrome_binary):
+        options.binary_location = chrome_binary
+
+    try:
+        # Try auto-detect first
+        driver = uc.Chrome(options=options)
+        print("✅ Launched Chrome (auto-detect mode)")
+    except Exception as e:
+        print("⚠️ Auto-detect failed, retrying with explicit version_main")
+        # Get Chrome version manually if needed
+        driver = uc.Chrome(version_main=140, options=options)  # adjust if your Chrome is 140.x
+        print("✅ Launched Chrome (explicit mode)")
+
+    return driver, options
 
 def collect_profiles_exhaustive(driver, company):
     """
@@ -98,9 +114,10 @@ def use_cookies_or_login(driver, email, password, profile, options):
             print("[*] Trying cookies login...")
             #  driver.delete_all_cookies()
             # print("driver cookie deleted successfully")
-            cookies = pickle.load(open(f"cookies/linkedin_cookies{profile}.pkl", "rb"))
+            cookies = pickle.load(open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "rb"))
             print("cookie opened successfully")
             for cookie in cookies:
+                cookie.pop("expiry", None)  # Remove expiry if present
                 try:
                     driver.add_cookie(cookie)
                 except Exception as ce:

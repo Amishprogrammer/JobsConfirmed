@@ -1,7 +1,9 @@
 import json
 from jc_scripts.core.logger import log
 import argparse
-import datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import pickle
 from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate
 from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
@@ -10,7 +12,9 @@ from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
 from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
-job_alerts = get_jc_collection('jobs_confirmed','job_alerts')
+job_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
+
+profile = 2
 
 driver = None
 options = None
@@ -29,8 +33,14 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
         experience_flag = 'f_E=1%2C2&'
     search_url = f"https://www.linkedin.com/jobs/search-results/?{experience_flag}{latest_flag}{under_10}{ease_apply}keywords={'%20'.join(key)}&origin=JOB_SEARCH_PAGE_JOB_FILTER"
     driver.get(search_url)
+    if "session_redirect" in driver.current_url:
+        button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
+        button.click()
+        log.info("[✔] Logged in successfully after session redirect.")
+        pickle.dump(driver.get_cookies(), open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "wb"))
+        human_sleep(3, 5)
+    driver.get(search_url)
     human_sleep(5, 8)
-    seen_jobs = dict()
     count = 0
     while True:
         print(f"\n[+] Starting new results page...{count}")
@@ -67,11 +77,11 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
                         location = "N/A"
                     try:
                         time = card.find_element(By.CSS_SELECTOR, "time").get_attribute("datetime").strip()
-                        time = datetime.fromisoformat(time).isoformat()
+                        time = datetime.fromisoformat(time)
                     except:
-                        time = datetime.datetime.now().isoformat()
+                        time = datetime.now(tz=ZoneInfo("Asia/Kolkata"))
                     query = {"job_id": job_id}
-                    if job_id and check_duplicate(job_alerts, query):
+                    if job_id and not check_duplicate(job_alerts, query):
                         job_data = {
                             "job_id": job_id,
                             "job_title": title,
@@ -90,7 +100,7 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
                 except Exception as e:
                     print(f"[-] Error parsing job: {e}")
             page_new_jobs += new_jobs_found
-            print(f"[✔] Found {new_jobs_found} new jobs this page. Total seen: {len(seen_jobs)}.")
+            print(f"[✔] Found {new_jobs_found} new jobs this page.")
 
         try:
             next_button = driver.find_element(By.XPATH, "//button[@aria-label='View next page']")
@@ -141,7 +151,9 @@ def callback(ch, method, properties, body):
         scrapper(driver, keywords, latest, under10, experience, ease)
     except Exception as e:
         log.error(f"Error processing message: {e}")
-
+# driver, options = create_driver(session_id=profile, headless=True)
+# use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, profile, options)
+# callback(body=b'{"keywords": "python developer", "latest": true, "under10": false, "experience": true, "ease": false}', ch=None, method=None, properties=None)
 if __name__ == "__main__":
     log.basicConfig(level=log.INFO)
     parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
@@ -149,7 +161,7 @@ if __name__ == "__main__":
     parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
     parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
     args = parser.parse_args()
-    driver, options = create_driver(session_id=args.session_id)
+    driver, options = create_driver(session_id=args.session_id, headless=True)
     use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
     log.info("Driver ready and logged in, waiting for jobs...")
     args = parser.parse_args()
