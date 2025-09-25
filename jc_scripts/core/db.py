@@ -4,6 +4,7 @@ import pymongo
 from jc_scripts.core.logger import log
 from bson import ObjectId
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # ----------------------------
 # Internal MongoDB client
@@ -18,8 +19,9 @@ def create_mongo_connection(address=None, read_preference=None):
     """
     global _main_client
 
-    default_address = os.environ.get('MONGODB_URI', 'mongodb://techies')
-    address = address or default_address
+    default_address = 'mongodb://localhost:27017'
+    if os.environ.get('MONGODB_URI'):
+        default_address = os.environ.get('MONGODB_URI')
 
     auth_kw = {}
     if os.environ.get('MONGODB_USER') and os.environ.get('MONGODB_PW'):
