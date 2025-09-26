@@ -13,19 +13,37 @@ export default function Footer() {
           <Col md={4}>
             <h5>Quick Links</h5>
             <ul className="list-unstyled">
-              <li><a href="#" className="text-white text-decoration-none">Home</a></li>
-              <li><a href="#" className="text-white text-decoration-none">About</a></li>
+              <li>
+                <a href="#" className="text-white text-decoration-none">
+                  Home
+                </a>
+              </li>
+              <li>
+                <a href="#" className="text-white text-decoration-none">
+                  About
+                </a>
+              </li>
             </ul>
           </Col>
           <Col md={4}>
             <h5>References</h5>
             <ul className="list-unstyled">
-              <li><a href="#" className="text-white text-decoration-none">Docs</a></li>
-              <li><a href="#" className="text-white text-decoration-none">GitHub</a></li>
+              <li>
+                <a href="#" className="text-white text-decoration-none">
+                  Docs
+                </a>
+              </li>
+              <li>
+                <a href="#" className="text-white text-decoration-none">
+                  GitHub
+                </a>
+              </li>
             </ul>
           </Col>
         </Row>
-        <div className="text-center mt-3">&copy; {new Date().getFullYear()} My Company</div>
+        <div className="text-center mt-3">
+          &copy; {new Date().getFullYear()} My Company
+        </div>
       </Container>
     </footer>
   );

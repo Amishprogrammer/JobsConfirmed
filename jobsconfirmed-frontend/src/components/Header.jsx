@@ -7,16 +7,18 @@ export default function Header() {
     <Navbar bg="dark" expand="lg" className="shadow-sm px-3">
       <Navbar.Brand href="#" className="text-white">
         <img
-            src={logo}
-            alt="MyLogo"
-            height="50"
-            className="d-inline-block align-top"
-          />
+          src={logo}
+          alt="MyLogo"
+          height="50"
+          className="d-inline-block align-top"
+        />
       </Navbar.Brand>
       <Navbar.Toggle aria-controls="basic-navbar-nav" />
       <Navbar.Collapse id="basic-navbar-nav">
         <Nav className="ms-auto">
-          <Nav.Link href="#" className="text-white">Routes will go here</Nav.Link>
+          <Nav.Link href="#" className="text-white">
+            Routes will go here
+          </Nav.Link>
         </Nav>
       </Navbar.Collapse>
     </Navbar>

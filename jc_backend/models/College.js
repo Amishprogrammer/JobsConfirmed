@@ -6,8 +6,16 @@ const collegeSchema = new mongoose.Schema(
     college_website: { type: String, required: true },
 
     // Location (linked to other collections)
-    country: { type: mongoose.Schema.Types.ObjectId, ref: "Country", required: true },
-    state: { type: mongoose.Schema.Types.ObjectId, ref: "State", required: true },
+    country: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Country",
+      required: true,
+    },
+    state: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "State",
+      required: true,
+    },
     city: { type: mongoose.Schema.Types.ObjectId, ref: "City", required: true },
 
     // Address

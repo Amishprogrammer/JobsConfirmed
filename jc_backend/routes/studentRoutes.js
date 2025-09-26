@@ -1,6 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const { registerStudent, getStudents, loginStudent } = require("../controllers/studentController");
+const {
+  registerStudent,
+  getStudents,
+  loginStudent,
+} = require("../controllers/studentController");
 
 // Register student
 router.post("/register", registerStudent);

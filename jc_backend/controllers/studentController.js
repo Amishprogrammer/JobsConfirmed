@@ -4,7 +4,16 @@ const bcrypt = require("bcryptjs");
 // Register a student
 exports.registerStudent = async (req, res) => {
   try {
-    const { name, email, password, experience_level, college, linkedin_url, portfolio_url, graduation_year } = req.body;
+    const {
+      name,
+      email,
+      password,
+      experience_level,
+      college,
+      linkedin_url,
+      portfolio_url,
+      graduation_year,
+    } = req.body;
 
     // Check if already exists
     const existingStudent = await Student.findOne({ email });
@@ -28,9 +37,13 @@ exports.registerStudent = async (req, res) => {
 
     await student.save();
 
-    res.status(201).json({ message: "Student registered successfully", student });
+    res
+      .status(201)
+      .json({ message: "Student registered successfully", student });
   } catch (error) {
-    res.status(500).json({ message: "Error registering student", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error registering student", error: error.message });
   }
 };
 
@@ -40,7 +53,9 @@ exports.getStudents = async (req, res) => {
     const students = await Student.find();
     res.json(students);
   } catch (error) {
-    res.status(500).json({ message: "Error fetching students", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error fetching students", error: error.message });
   }
 };
 

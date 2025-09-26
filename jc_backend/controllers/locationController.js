@@ -15,7 +15,9 @@ exports.getCountries = async (req, res) => {
 // Get states by country
 exports.getStates = async (req, res) => {
   try {
-    const states = await State.find({ country: req.params.countryId }).select("name");
+    const states = await State.find({ country: req.params.countryId }).select(
+      "name"
+    );
     res.json(states);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch states" });
@@ -25,7 +27,9 @@ exports.getStates = async (req, res) => {
 // Get cities by state
 exports.getCities = async (req, res) => {
   try {
-    const cities = await City.find({ state: req.params.stateId }).select("name");
+    const cities = await City.find({ state: req.params.stateId }).select(
+      "name"
+    );
     res.json(cities);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch cities" });

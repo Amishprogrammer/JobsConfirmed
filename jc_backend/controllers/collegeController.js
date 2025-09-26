@@ -30,13 +30,17 @@ exports.registerCollege = async (req, res) => {
     } = req.body;
 
     if (!name || !email || !password) {
-      return res.status(400).json({ message: "Name, email, and password are required" });
+      return res
+        .status(400)
+        .json({ message: "Name, email, and password are required" });
     }
 
     // Check if email already exists
     const existing = await College.findOne({ email });
     if (existing) {
-      return res.status(400).json({ message: "College already registered with this email" });
+      return res
+        .status(400)
+        .json({ message: "College already registered with this email" });
     }
 
     // Hash password
@@ -70,7 +74,8 @@ exports.registerCollege = async (req, res) => {
       college: safeCollege,
     });
   } catch (error) {
-    res.status(500).json({ message: "Error registering college", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error registering college", error: error.message });
   }
 };
-
