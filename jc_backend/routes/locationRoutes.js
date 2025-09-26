@@ -1,5 +1,9 @@
 const express = require("express");
-const { getCountries, getStates, getCities } = require("../controllers/locationController");
+const {
+  getCountries,
+  getStates,
+  getCities,
+} = require("../controllers/locationController");
 
 const router = express.Router();
 
