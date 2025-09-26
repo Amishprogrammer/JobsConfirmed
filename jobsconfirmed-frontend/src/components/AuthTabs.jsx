@@ -1,18 +1,38 @@
 import React, { useState, useEffect } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
+import axios from "axios";
 
-// const BACKEND_API_URL = import.meta.env.REACT_APP_BACKEND_URI;
-// console.log("API URL:", BACKEND_API_URL);
+const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
+console.log("API URL:", BACKEND_API_URL);
+
 export default function AuthTabs() {
   const [isRegister, setIsRegister] = useState(false);
   const [colleges, setColleges] = useState([]);
   const [message, setMessage] = useState(null);
+  const [countries, setCountries] = useState([]);
+  const [states, setStates] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [studentRanges, setStudentRanges] = useState([]);
 
   useEffect(() => {
-    fetch(`http://192.168.1.12:5000/api/colleges/getCollegeNames`)
+    fetch(`${BACKEND_API_URL}/api/student-ranges`)
+      .then((res) => res.json())
+      .then((data) => setStudentRanges(data))
+      .catch((err) => console.error("Error fetching student ranges:", err));
+  }, []);
+
+  useEffect(() => {
+    fetch(`${BACKEND_API_URL}/api/colleges/getCollegeNames`)
       .then((res) => res.json())
       .then((data) => setColleges(data))
       .catch((err) => console.error("Error fetching colleges:", err));
+  }, []);
+
+  useEffect(() => {
+    fetch(`${BACKEND_API_URL}/api/locations/countries`)
+      .then((res) => res.json())
+      .then((data) => setCountries(data))
+      .catch((err) => console.error("Error fetching countries:", err));
   }, []);
 
   const [studentData, setStudentData] = useState({
@@ -20,7 +40,7 @@ export default function AuthTabs() {
     email: "",
     password: "",
     experience_level: "",
-    college_name: "",
+    college: "",
     linkedin_url: "",
     portfolio_url: "",
     graduation_year: ""
@@ -32,8 +52,9 @@ export default function AuthTabs() {
 
   const handleStudentRegister = async (e) => {
     e.preventDefault();
+    console.log(studentData);
     try {
-      const res = await fetch(`http://192.168.1.12:5000/api/students/register`, {
+      const res = await fetch(`${BACKEND_API_URL}/api/students/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(studentData),
@@ -44,7 +65,7 @@ export default function AuthTabs() {
         email: "",
         password: "",
         experience_level: "",
-        college_name: "",
+        college: "",
         linkedin_url: "",
         portfolio_url: "",
         graduation_year: ""
@@ -82,10 +103,10 @@ export default function AuthTabs() {
   });
 
   const handleCollegeRegister = async (e) => {
-    console.log(collegeData);
     e.preventDefault();
+
     try {
-      const res = await fetch(`http://192.168.1.12:5000/api/colleges/register`, {
+      const res = await fetch(`${BACKEND_API_URL}/api/colleges/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(collegeData),
@@ -118,6 +139,41 @@ export default function AuthTabs() {
     }
   };
 
+  const handleCountryChange = async (e) => {
+    const countryId = e.target.value;
+    setCollegeData((prev) => ({ ...prev, country: countryId, state: "", city: "" }));
+
+    setStates([]);
+    setCities([]);
+
+    if (countryId) {
+      try {
+        const res = await fetch(`${BACKEND_API_URL}/api/locations/states/${countryId}`);
+        const data = await res.json();
+        setStates(data);
+      } catch (err) {
+        console.error("Error fetching states:", err);
+      }
+    }
+  };
+
+  const handleStateChange = async (e) => {
+    const stateId = e.target.value;
+    setCollegeData((prev) => ({ ...prev, state: stateId, city: "" }));
+
+    setCities([]);
+
+    if (stateId) {
+      try {
+        const res = await fetch(`${BACKEND_API_URL}/api/locations/cities/${stateId}`);
+        const data = await res.json();
+        setCities(data);
+      } catch (err) {
+        console.error("Error fetching cities:", err);
+      }
+    }
+  };
+
   return (
     <div
       className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4"
@@ -140,16 +196,18 @@ export default function AuthTabs() {
                       placeholder="Full Name"
                       value={studentData.name}
                       onChange={handleStudentChange}
+                      minLength={10}
+                      maxLength={100}
                       required />
                   </Form.Group>
                   <Form.Group className="mb-3">
-                    <Form.Select name="college_name"
-                      value={studentData.college_name}
+                    <Form.Select name="college"
+                      value={studentData.college}
                       onChange={handleStudentChange}
                       required>
-                      <option>Select College</option>
+                      <option value="">Select College</option>
                       {colleges.map((college) => (
-                        <option key={college._id}>{college.name}</option>
+                        <option key={college._id} value={college._id}>{college.name}</option>
                       ))}
                     </Form.Select>
                   </Form.Group>
@@ -158,11 +216,11 @@ export default function AuthTabs() {
                       value={studentData.experience_level}
                       onChange={handleStudentChange}
                       required>
-                      <option>Experience Level</option>
-                      <option>Intern</option>
-                      <option>Entry level</option>
-                      <option>Mid level</option>
-                      <option>Senior level</option>
+                      <option value="">Experience Level</option>
+                      <option value="Intern">Intern</option>
+                      <option value="Entry level">Entry level</option>
+                      <option value="Mid level">Mid level</option>
+                      <option value="Senior level">Senior level</option>
                     </Form.Select>
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -172,6 +230,9 @@ export default function AuthTabs() {
                       placeholder="LinkedIn URL"
                       value={studentData.linkedin_url}
                       onChange={handleStudentChange}
+                      minLength={16}
+                      maxLength={100}
+                      required
                     />
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -181,6 +242,9 @@ export default function AuthTabs() {
                       placeholder="Portfolio URL"
                       value={studentData.portfolio_url}
                       onChange={handleStudentChange}
+                      minLength={16}
+                      maxLength={100}
+                      required
                     />
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -212,6 +276,8 @@ export default function AuthTabs() {
                   placeholder="Password"
                   value={studentData.password}
                   onChange={handleStudentChange}
+                  pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
+                  title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
                   required />
               </Form.Group>
               <Button type="submit" className="bg-dark border-0 w-100 mb-2">
@@ -236,6 +302,8 @@ export default function AuthTabs() {
                       placeholder="College Name"
                       value={collegeData.name}
                       onChange={handleCollegeChange}
+                      minLength={16}
+                      maxLength={100}
                       required />
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -244,16 +312,76 @@ export default function AuthTabs() {
                       placeholder="College Website"
                       value={collegeData.college_website}
                       onChange={handleCollegeChange}
+                      minLength={16}
+                      maxLength={100}
                       required />
                   </Form.Group>
 
                   {/* Location */}
+                  <Form.Group className="mb-3">
+        <Form.Select
+          name="country"
+          value={collegeData.country}
+          onChange={handleCountryChange}
+          required
+        >
+          <option value="">Select Country</option>
+          {countries.map((c) => (
+            <option key={c._id} value={c._id}>
+              {c.name}
+            </option>
+          ))}
+        </Form.Select>
+      </Form.Group>
+                  <Form.Group className="mb-3">
+        <Form.Select
+          name="state"
+          value={collegeData.state}
+          onChange={handleStateChange}
+          required
+        >
+          <option value="">Select State</option>
+          {states.map((s) => (
+            <option key={s._id} value={s._id}>
+              {s.name}
+            </option>
+          ))}
+        </Form.Select>
+      </Form.Group>
+                  <Form.Group className="mb-3">
+        <Form.Select
+          name="city"
+          value={collegeData.city}
+          onChange={handleCollegeChange}
+          required
+        >
+          <option value="">Select City</option>
+          {cities.map((city) => (
+            <option key={city._id} value={city._id}>
+              {city.name}
+            </option>
+          ))}
+        </Form.Select>
+      </Form.Group>
+                  <Form.Group className="mb-3">
+                    <Form.Control type="text"
+                      name="zip_code"
+                      placeholder="Zip Code"
+                      value={collegeData.zip_code}
+                      onChange={handleCollegeChange}
+                      maxLength={9}
+                      pattern="^[a-zA-Z0-9]{1,9}$"
+                      title="Zip code must be alphanumeric and up to 9 characters."
+                      required />
+                  </Form.Group>
                   <Form.Group className="mb-3">
                     <Form.Control type="text"
                       name="address_line1"
                       placeholder="Address Line 1"
                       value={collegeData.address_line1}
                       onChange={handleCollegeChange}
+                      minLength={16}
+                      maxLength={100}
                       required />
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -261,38 +389,9 @@ export default function AuthTabs() {
                       name="address_line2"
                       placeholder="Address Line 2"
                       value={collegeData.address_line2}
-                      onChange={handleCollegeChange} />
-                  </Form.Group>
-                  <Form.Group className="mb-3">
-                    <Form.Control type="text"
-                      name="city"
-                      placeholder="City"
-                      value={collegeData.city}
-                      onChange={handleCollegeChange}
-                      required />
-                  </Form.Group>
-                  <Form.Group className="mb-3">
-                    <Form.Control type="text"
-                      name="state"
-                      placeholder="State"
-                      value={collegeData.state}
-                      onChange={handleCollegeChange}
-                      required />
-                  </Form.Group>
-                  <Form.Group className="mb-3">
-                    <Form.Control type="text"
-                      name="zip_code"
-                      placeholder="Zip Code"
-                      value={collegeData.zip_code}
-                      onChange={handleCollegeChange}
-                      required />
-                  </Form.Group>
-                  <Form.Group className="mb-3">
-                    <Form.Control type="text"
-                      name="country"
-                      placeholder="Country"
-                      value={collegeData.country}
-                      onChange={handleCollegeChange}
+                      onChange={handleCollegeChange} 
+                      minLength={16}
+                      maxLength={100}
                       required />
                   </Form.Group>
 
@@ -303,6 +402,8 @@ export default function AuthTabs() {
                       placeholder="Contact Number"
                       value={collegeData.contact}
                       onChange={handleCollegeChange}
+                      pattern="^[0-9]{10}$"
+                      title="Contact number must be exactly 10 digits."
                       required />
                   </Form.Group>
 
@@ -313,6 +414,8 @@ export default function AuthTabs() {
                       placeholder="POC Name"
                       value={collegeData.poc_name}
                       onChange={handleCollegeChange}
+                      minLength={8}
+                      maxLength={50}
                       required />
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -321,27 +424,27 @@ export default function AuthTabs() {
                       placeholder="POC Number"
                       value={collegeData.poc_number}
                       onChange={handleCollegeChange}
+                      pattern="^[0-9]{10}$"
+                      title="POC number must be exactly 10 digits."
                       required />
                   </Form.Group>
 
                   {/* Institution */}
                   <Form.Group className="mb-3">
-                    <Form.Select name="range_of_number_of_students"
-                      value={collegeData.range_of_number_of_students}
-                      onChange={handleCollegeChange}>
-                      <option value="">Number of Students</option>
-                      {Array.from({ length: 10 }, (_, i) => {
-                        const start = i * 5000;
-                        const end = start + 5000;
-                        return (
-                          <option key={i}>
-                            {start === 0 ? "1" : start + 1} - {end}
-                          </option>
-                        );
-                      })}
-                      <option>50001+</option>
-                    </Form.Select>
-                  </Form.Group>
+  <Form.Select
+    name="range_of_number_of_students"
+    value={collegeData.range_of_number_of_students}
+    onChange={handleCollegeChange}
+    required
+  >
+    <option value="">Number of Students</option>
+    {studentRanges.map((range) => (
+      <option key={range._id} value={range._id}>
+        {range.label}
+      </option>
+    ))}
+  </Form.Select>
+</Form.Group>
                 </>
               )}
               <Form.Group className="mb-3">
@@ -358,6 +461,10 @@ export default function AuthTabs() {
                   placeholder="Password"
                   value={collegeData.password}
                   onChange={handleCollegeChange}
+                  minLength={8}
+                  maxLength={24}
+                  pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
+                  title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
                   required />
               </Form.Group>
               <Button type="submit" className="bg-dark border-0 w-100 mb-2">
