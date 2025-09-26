@@ -12,11 +12,12 @@ const studentSchema = new mongoose.Schema(
       required: true,
     },
 
-    college_name: { type: String, required: true },
+    // Reference College by ObjectId
+    college: { type: mongoose.Schema.Types.ObjectId, ref: "College", required: true },
 
-    linkedin_url: { type: String },
-    portfolio_url: { type: String },
-    graduation_year: { type: Number },
+    linkedin_url: { type: String, required: true },
+    portfolio_url: { type: String, required: true },
+    graduation_year: { type: Number, required: true },
   },
   { timestamps: true }
 );

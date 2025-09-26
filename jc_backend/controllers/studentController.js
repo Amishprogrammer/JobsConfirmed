@@ -4,7 +4,7 @@ const bcrypt = require("bcryptjs");
 // Register a student
 exports.registerStudent = async (req, res) => {
   try {
-    const { name, email, password, experience_level, college_name, linkedin_url, portfolio_url, graduation_year } = req.body;
+    const { name, email, password, experience_level, college, linkedin_url, portfolio_url, graduation_year } = req.body;
 
     // Check if already exists
     const existingStudent = await Student.findOne({ email });
@@ -14,13 +14,13 @@ exports.registerStudent = async (req, res) => {
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-
+    console.log(req.body);
     const student = new Student({
       name,
       email,
       password: hashedPassword,
       experience_level,
-      college_name,
+      college,
       linkedin_url,
       portfolio_url,
       graduation_year,
