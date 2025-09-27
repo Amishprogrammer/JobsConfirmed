@@ -1,7 +1,9 @@
-import jwt from "jsonwebtoken";
+const jwt = require("jsonwebtoken");
 
-export function authMiddleware(req, res, next) {
-  const token = req.cookies.token; // read token from cookie
+function authMiddleware(req, res, next) {
+  let token = req.headers.authorization?.split(" ")[1];
+
+  console.log("Token:", token);
   if (!token) return res.status(401).json({ message: "No token, authorization denied" });
 
   try {
@@ -12,3 +14,5 @@ export function authMiddleware(req, res, next) {
     res.status(403).json({ message: "Invalid token" });
   }
 }
+
+module.exports = authMiddleware;

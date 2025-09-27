@@ -193,7 +193,7 @@ export default function AuthTabs() {
         body: JSON.stringify({
           email: studentData.email,
           password: studentData.password,
-        }),
+        })
       });
 
       const data = await res.json();
@@ -201,6 +201,10 @@ export default function AuthTabs() {
 
       console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
+      const { name, email } = data.student;
+      localStorage.setItem("student", JSON.stringify({ name, email }));
+      localStorage.setItem("role", data.student.role);
+      localStorage.setItem("token", data.student.token);
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
@@ -218,7 +222,7 @@ export default function AuthTabs() {
         body: JSON.stringify({
           email: collegeData.email,
           password: collegeData.password,
-        }),
+        })
       });
 
       const data = await res.json();
@@ -226,6 +230,10 @@ export default function AuthTabs() {
 
       console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
+      const { name, email } = data.college;
+      localStorage.setItem("college", JSON.stringify({ name, email }));
+      localStorage.setItem("role", data.college.role);
+      localStorage.setItem("token", data.college.token);
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
