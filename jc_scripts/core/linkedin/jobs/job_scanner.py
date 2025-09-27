@@ -120,9 +120,6 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                     except Exception as e:
                         log.warning(f"Failed to parse time for job {job_id}: {e}")
                     query = {
-                        "job_title": title,
-                        "company": company,
-                        "location": location,
                         "job_link": clean_link
                     }
                     is_new_job = not check_duplicate(jobs, query)
@@ -204,12 +201,25 @@ def callback(ch, method, properties, body):
         keywords = message.get("keyword", "")
         latest = message.get("latest", False)
         under10 = message.get("under10", False)
+
         log.info(f" [x] Received: {message}")
+
+        # Call your scraper or processing function
         scrapper(driver, keywords, latest, under10)
+
+        # ✅ Acknowledge successful processing
+        log.info(" [✔] Done processing message.")
+        ch.basic_ack(delivery_tag=method.delivery_tag)
+        return True
+
     except Exception as e:
         log.error(f"Error processing message: {e}")
+
+        # ❌ Negative acknowledge → message will go back to queue
+        # (set requeue=False if you don’t want to retry)
         if ch and method:
-            ch.basic_nack(delivery_tag=method.delivery_tag)
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        return False
 
 # --- Initialization and Execution (for testing) ---
 # The original script had this outside the __main__ block for immediate execution:
@@ -218,10 +228,7 @@ def callback(ch, method, properties, body):
 # callback(body=b'{"keyword": "frontend developer", "latest": true, "under10": false}', ch=None, method=None, properties=None)
 
 if __name__ == "__main__":
-    log.basicConfig(level=log.INFO)
     parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
-    parser.add_argument("--queue", type=str, default="scraper_queue", help="RabbitMQ queue name")
-    parser.add_argument("--rabbitmq-url", type=str, default="amqp://guest:guest@localhost:5672/", help="RabbitMQ connection URL")
     parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
     args = parser.parse_args()
     driver, options = create_driver(session_id=args.session_id, headless=True)
@@ -229,6 +236,6 @@ if __name__ == "__main__":
     log.info("Driver ready and logged in, waiting for jobs...")
     args = parser.parse_args()
     try:
-        consume_from_queue(queue_name=args.queue, rabbitmq_url=args.rabbitmq_url, callback=callback)
+        consume_from_queue("scraper_queue", callback=callback)
     finally:
         driver.quit()
