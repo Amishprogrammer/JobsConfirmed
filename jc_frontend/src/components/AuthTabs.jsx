@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
-import axios from "axios";
+// import { useNavigate } from "react-router-dom";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
-console.log("API URL:", BACKEND_API_URL);
 
 export default function AuthTabs() {
   const [isRegister, setIsRegister] = useState(false);
@@ -13,6 +12,7 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
+  // const navigate = useNavigate();
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
@@ -183,6 +183,56 @@ export default function AuthTabs() {
     }
   };
 
+  const handleStudentLogin = async (e) => {
+    e.preventDefault();
+
+    try {
+      const res = await fetch(`${BACKEND_API_URL}/api/students/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: studentData.email,
+          password: studentData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Login failed");
+
+      console.log("Login successful:", data);
+      setMessage({ type: "success", text: data.message });
+      // navigate("/dashboard");
+    } catch (err) {
+      console.error(err.message);
+      setMessage({ type: "danger", text: err.message });
+    }
+  };
+
+  const handleCollegeLogin = async (e) => {
+    e.preventDefault();
+
+    try {
+      const res = await fetch(`${BACKEND_API_URL}/api/colleges/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: collegeData.email,
+          password: collegeData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Login failed");
+
+      console.log("Login successful:", data);
+      setMessage({ type: "success", text: data.message });
+      // navigate("/dashboard");
+    } catch (err) {
+      console.error(err.message);
+      setMessage({ type: "danger", text: err.message });
+    }
+  };
+
   return (
     <div
       className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4"
@@ -196,7 +246,9 @@ export default function AuthTabs() {
               {isRegister ? "Student Registration" : "Student Login"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
-            <Form onSubmit={isRegister ? handleStudentRegister : undefined}>
+            <Form
+              onSubmit={isRegister ? handleStudentRegister : handleStudentLogin}
+            >
               {isRegister && (
                 <>
                   <Form.Group className="mb-3">
@@ -313,7 +365,9 @@ export default function AuthTabs() {
               {isRegister ? "College Registration" : "College Login"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
-            <Form onSubmit={isRegister ? handleCollegeRegister : undefined}>
+            <Form
+              onSubmit={isRegister ? handleCollegeRegister : handleCollegeLogin}
+            >
               {isRegister && (
                 <>
                   {/* Identity */}

@@ -1,5 +1,6 @@
 const College = require("../models/College");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 
 exports.getCollegeNames = async (req, res) => {
   try {
@@ -77,5 +78,37 @@ exports.registerCollege = async (req, res) => {
     res
       .status(500)
       .json({ message: "Error registering college", error: error.message });
+  }
+};
+
+exports.loginCollege = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const college = await College.findOne({ email });
+    if (!college) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const isMatch = await bcrypt.compare(password, college.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const token = jwt.sign(
+      { id: college._id, role: "college" },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 3600000,
+      sameSite: "strict",
+    });
+    console.log("Login successful, token set in cookie", token);
+    res.json({ message: "Login successful", college: { name: college.name, email: college.email } });
+  } catch (error) {
+    res.status(500).json({ message: "Error logging in", error: error.message });
   }
 };
