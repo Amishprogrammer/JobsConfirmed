@@ -1,5 +1,6 @@
 const Student = require("../models/Student");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 
 // Register a student
 exports.registerStudent = async (req, res) => {
@@ -73,8 +74,27 @@ exports.loginStudent = async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    res.json({ message: "Login successful", student });
+    const token = jwt.sign(
+      { id: student._id, role: "student" },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    res.json({
+      message: "Login successful",
+      student: {
+        name: student.name,
+        email: student.email,
+        role: "student",
+        token: token,
+        college: student.college,
+      },
+    });
   } catch (error) {
     res.status(500).json({ message: "Error logging in", error: error.message });
   }
+};
+
+exports.logoutStudent = (req, res) => {
+  res.json({ message: "Logged out successfully" });
 };
