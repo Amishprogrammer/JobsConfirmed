@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import { formatDateTime } from "../utils/DateTimeFormatter";
+import { formatKeyword } from "../utils/KeywordFormatter";
+
+export default function DisplayKeywords({
+  token,
+  college_id,
+  onKeywordClick,
+  BACKEND_API_URL,
+}) {
+  const [keywords, setKeywords] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchKeywords = async () => {
+      try {
+        const response = await fetch(
+          `${BACKEND_API_URL}/api/keywords/${college_id}`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+        const data = await response.json();
+        setKeywords(data.keywords || []);
+      } catch (err) {
+        console.error("Error fetching keywords:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (college_id) fetchKeywords();
+  }, [college_id]);
+
+  if (loading) return <div>Loading...</div>;
+
+  // Utility function (can be defined outside your component)
+
+  return (
+    <div className="d-flex flex-wrap gap-3 pt-3">
+      {keywords.length > 0 ? (
+        keywords.map((k) => (
+          <div
+            key={k._id}
+            className="p-3 border rounded shadow-sm cursor-pointer"
+            style={{ width: "100%" }}
+            onClick={() =>
+              onKeywordClick(
+                k._id,
+                k.keyword
+              )
+            }
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                height: "100%",
+              }}
+            >
+              <h5 className="mb-2">
+                {formatKeyword(k.keyword)}
+              </h5>
+
+              <div
+                style={{
+                  marginTop: "auto",
+                  textAlign: "right",
+                  fontSize: "0.85em",
+                  color: "#6c757d",
+                }}
+              >
+                <p className="mb-1">
+                  <strong>Created:</strong> {formatDateTime(k.createdAt)}
+                </p>
+                <p className="mb-0">
+                  <strong>Updated:</strong> {formatDateTime(k.updatedAt)}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))
+      ) : (
+        <div>No keywords found</div>
+      )}
+    </div>
+  );
+}

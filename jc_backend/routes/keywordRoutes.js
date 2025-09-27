@@ -1,8 +1,10 @@
 const express = require("express");
-const { createKeyword, getKeywords } = require("../controllers/keywordController");
 const router = express.Router();
 
-router.post("/", createKeyword);
-router.get("/", getKeywords);
+const { createKeyword, getKeywordsByCollege } = require("../controllers/keywordController");
+const validateAuth = require("../middleware/authMiddleware");
+
+router.post("/add", validateAuth, createKeyword);
+router.get("/:collegeId", validateAuth, getKeywordsByCollege);
 
 module.exports = router;
