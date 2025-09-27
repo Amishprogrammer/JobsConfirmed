@@ -80,7 +80,6 @@ exports.loginStudent = async (req, res) => {
       { expiresIn: "1h" }
     );
 
-    console.log("Login successful, token set in cookie", token);
     res.json({
       message: "Login successful",
       student: {
@@ -88,6 +87,7 @@ exports.loginStudent = async (req, res) => {
         email: student.email,
         role: "student",
         token: token,
+        college: student.college,
       },
     });
   } catch (error) {
