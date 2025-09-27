@@ -82,17 +82,17 @@ def collect_profiles_exhaustive(driver, company):
 def linkedin_login(driver, email, password, profile, options):
     """Login manually if cookies are not available, then save cookies."""
     try:
-        driver.get("https://www.linkedin.com/")
+        driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
     except Exception:
         driver.quit()
         driver = uc.Chrome(version_main=139, options=options)
-        driver.get("https://www.linkedin.com/")
+        driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
     human_sleep(3, 6)
     driver.find_element(By.ID, "username").send_keys(email)
     driver.find_element(By.ID, "password").send_keys(password)
     driver.find_element(By.XPATH, "//button[@type='submit']").click()
     human_sleep(30, 35)
-    pickle.dump(driver.get_cookies(), open(f"cookies/linkedin_cookies{profile}.pkl", "wb"))
+    pickle.dump(driver.get_cookies(), open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "wb"))
     upsert(jc_profiles, {"profile": profile, 'email': email}, {"password": password})
     print("[✔] Cookies saved!")
 
@@ -109,7 +109,7 @@ def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
     driver.get("https://www.linkedin.com/")
     upsert(jc_profiles, {"profile": profile, 'email': email}, {"last_used": time.time()})
-    if os.path.exists(f"cookies/linkedin_cookies{profile}.pkl"):
+    if os.path.exists(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl"):
         try:
             print("[*] Trying cookies login...")
             #  driver.delete_all_cookies()
@@ -136,16 +136,39 @@ def use_cookies_or_login(driver, email, password, profile, options):
         linkedin_login(driver, email, password, profile, options)
 
 def get_scrollable_div(driver, timeout=10):
+    """
+    Locates the main scrollable <ul> element containing the job cards.
+    Uses a primary selector and a robust fallback if the primary fails.
+    """
     try:
+        # --- Primary Strategy (Less reliable due to class obfuscation, but direct) ---
         scrollable_div = WebDriverWait(driver, timeout).until(
         EC.presence_of_element_located((
-            By.CSS_SELECTOR, "ul.semantic-search-results-list"
-        ))
-    )
-        print("[+] Found scrollable job list <ul>")
+            # Use a more generic, layout-based selector if available, or the one you know worked before
+            # The class "semantic-search-results-list" is not in your HTML, so this is likely to fail.
+            By.CSS_SELECTOR, "ul.semantic-search-results-list" 
+        )))
+        log.info("[+] Found scrollable job list <ul> via primary selector.")
         return scrollable_div
     except Exception as e:
-        print(f"[-] Could not find scrollable div: {e}")
+        # --- Fallback Strategy (More reliable based on stable list item class) ---
+        log.warning(f"[-] Primary selector failed")
+        try:
+            first_li = WebDriverWait(driver, timeout).until(
+                EC.presence_of_element_located((
+                    By.CSS_SELECTOR, "li[data-occludable-job-id]"
+                ))
+            )
+
+            # 2. Get the parent <ul> element which is the scrollable container
+            scrollable_ul = first_li.find_element(By.XPATH, "./parent::ul/parent::div")
+            
+            # NOTE: If you need the *outer* DIV (the grandparent of the <li>),
+            # change the XPath to: ./parent::ul/parent::div
+
+            return scrollable_ul
+        except Exception as e:
+            log.error(f"[-] FATAL: Could not find scrollable div using any method: {e}")
         return None
 
 
@@ -206,3 +229,4 @@ def scroll_and_click_jobs(driver, iterations=5, delay=(0.8, 1.6)):
 
         # print(f"[=] Done. Clicked {clicked}/{len(job_cards)} job cards.")
     driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
+    return job_cards[0].get_attribute("data-job-id") if job_cards else None

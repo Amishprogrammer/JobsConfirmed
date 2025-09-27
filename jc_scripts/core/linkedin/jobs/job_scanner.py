@@ -1,60 +1,79 @@
+import re
 import json
 from jc_scripts.core.logger import log
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import pickle
 from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
 from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
-job_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
+# --- MongoDB Collection Setup ---
+jobs = get_jc_collection('jobsconfirmed','jobs')
+jobs_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
+keywords_collection = get_jc_collection('jobsconfirmed','keywords')
 
+# Test insert for keyword (kept for context, but usually happens elsewhere)
+# safe_insert(keywords_collection, {"keyword": "frontend developer"}, {"keyword": "frontend developer", "createdAt": datetime.now(tz=ZoneInfo("Asia/Kolkata"))})
 profile = 2
 
 driver = None
 options = None
 
-def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
-    latest_flag = ''
-    under_10 = ''
-    ease_apply = ''
-    if latest:
-        latest_flag = 'f_TPR=r1800&'
-    if under10:
-        under_10 = 'f_EA=true&'
-    if ease:
-        ease_apply = 'f_AL=true&'
-    if experience:
-        experience_flag = 'f_E=1%2C2&'
-    search_url = f"https://www.linkedin.com/jobs/search-results/?{experience_flag}{latest_flag}{under_10}{ease_apply}keywords={'%20'.join(key)}&origin=JOB_SEARCH_PAGE_JOB_FILTER"
-    driver.get(search_url)
-    if "session_redirect" in driver.current_url:
-        button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
-        button.click()
-        log.info("[✔] Logged in successfully after session redirect.")
-        pickle.dump(driver.get_cookies(), open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "wb"))
-        human_sleep(3, 5)
-    driver.get(search_url)
-    human_sleep(5, 8)
+def collect_job_links_to_db(driver, key, key_id, latest, under10):
+    """
+    Scrapes job links for a given keyword, iterates over experience filters,
+    and inserts a unique job alert into the database for every unique
+    combination of job, keyword, and experience filter used to find it.
+    """
+    latest_flag = 'f_TPR=r1800&' if latest else ''
+    under_10 = 'f_EA=true&' if under10 else ''
+    experience_flag = 'f_E='
     count = 0
-    while True:
-        print(f"\n[+] Starting new results page...{count}")
-        page_new_jobs = 0
-        for _ in range(1):
+    for x in range(1, 5):
+        experience_link = experience_flag + f"{x}&"
+        search_url = (
+            f"https://www.linkedin.com/jobs/search-results/?{experience_link}{latest_flag}{under_10}"
+            f"keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+        )
+        log.info(f"Navigating to search URL for experience level {x}: {search_url}")
+        driver.get(search_url)
+        if "session_redirect" in driver.current_url:
+            try:
+                button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
+                button.click()
+                log.info("[✔] Logged in successfully after session redirect.")
+                pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{profile}.pkl", "wb"))
+                human_sleep(3, 5)
+                # Re-navigate after login
+                driver.get(search_url)
+            except NoSuchElementException:
+                log.error("[X] Failed to find the 'Login as' button after session redirect.")
+                return
+        while True:
+            human_sleep(1, 3)
+            log.info(f"\n[+] Starting new results page... Total found so far: {count} (Exp: {x})")
             scroll_and_click_jobs(driver, iterations=5, delay=(1, 3))
-            human_sleep()
+            human_sleep(3, 5)
             job_cards = driver.find_elements(By.XPATH, "//div[@data-job-id]")
             new_jobs_found = 0
-            print("[+] Number of job_cards",len(job_cards))
+            log.info(f"[+] Number of job_cards on page: {len(job_cards)}")
             for card in job_cards:
+                job_objid = None
                 try:
                     job_id = card.get_attribute("data-job-id")
+                    if not job_id or job_id == 'search' or not job_id.isdigit():
+                        continue
                     clean_link = f"https://www.linkedin.com/jobs/view/{job_id}"
+                    ease_apply = "easy apply" in card.get_attribute("innerHTML").lower()
                     try:
                         title_el = card.find_element(
                             By.XPATH,
@@ -75,85 +94,129 @@ def collect_job_links_to_file(driver, key, latest, under10, experience, ease):
                         location = card.find_element(By.CSS_SELECTOR, ".artdeco-entity-lockup__caption").text.strip()
                     except:
                         location = "N/A"
+                    time = datetime.now(tz=ZoneInfo("Asia/Kolkata")) # Default to now
                     try:
-                        time = card.find_element(By.CSS_SELECTOR, "time").get_attribute("datetime").strip()
-                        time = datetime.fromisoformat(time)
-                    except:
-                        time = datetime.now(tz=ZoneInfo("Asia/Kolkata"))
-                    query = {"job_id": job_id}
-                    if job_id and not check_duplicate(job_alerts, query):
+                        time_el = card.find_element(By.CSS_SELECTOR, "time")
+                        time_iso = time_el.get_attribute("datetime").strip()
+                        relative_text = time_el.text.strip().lower()
+                        now_tz = datetime.now(tz=ZoneInfo("Asia/Kolkata"))
+                        
+                        relative_time = None
+                        if "minute" in relative_text or "hour" in relative_text or "day" in relative_text:
+                            match = re.search(r"(\d+)", relative_text)
+                            value = int(match.group(1)) if match else 1
+                            if "minute" in relative_text:
+                                relative_time = now_tz - timedelta(minutes=value)
+                            elif "hour" in relative_text:
+                                relative_time = now_tz - timedelta(hours=value)
+                            elif "day" in relative_text:
+                                relative_time = now_tz - timedelta(days=value)
+                        elif "yesterday" in relative_text:
+                            relative_time = now_tz - timedelta(days=1)
+                        elif time_iso:
+                            time_only_date = datetime.fromisoformat(time_iso).date()
+                            relative_time = now_tz.replace(hour=12, minute=0, second=0, microsecond=0).replace(month=time_only_date.month, day=time_only_date.day)
+                        time = relative_time.replace(tzinfo=now_tz.tzinfo) if relative_time else time
+                    except Exception as e:
+                        log.warning(f"Failed to parse time for job {job_id}: {e}")
+                    query = {
+                        "job_title": title,
+                        "company": company,
+                        "location": location,
+                        "job_link": clean_link
+                    }
+                    is_new_job = not check_duplicate(jobs, query)
+                    if is_new_job:
                         job_data = {
-                            "job_id": job_id,
                             "job_title": title,
                             "company": company,
                             "location": location,
                             "job_link": clean_link,
-                            "date_posted": time
+                            "time_posted": time
                         }
-                        log.info(f"New job found: {job_data}")
-                        if safe_insert(job_alerts,query, job_data):
-                            log.info(f"Job {job_id} inserted into DB.")
+                        job_objid = safe_insert(jobs, query, job_data)
+                        if job_objid:
+                            log.info(f"Job '{title}' inserted into DB with ID: {job_objid}.")
                             new_jobs_found += 1
                         else:
-                            log.info(f"Duplicate job {job_id} found. Skipping insertion.")
+                            job_objid = jobs.find_one(query)["_id"] if jobs.find_one(query) else None
+                    else:
+                        result = jobs.find_one(query)
+                        job_objid = result["_id"] if result else None
+                        log.info(f"Duplicate job '{title}' found. Fetching existing _id: {job_objid}")
+                    if job_objid and key_id:
+                        alert_data = {
+                            "keyword": key_id,
+                            "job": job_objid,
+                            "experience": x, 
+                            "under10": under10,
+                            "latest": latest,
+                            "ease": ease_apply
+                        }
+                        if safe_insert(jobs_alerts, alert_data, alert_data):
+                            log.info(f"Job alert for '{title}' (Exp: {x}) inserted into DB.")
                         count += 1
                 except Exception as e:
-                    print(f"[-] Error parsing job: {e}")
-            page_new_jobs += new_jobs_found
-            print(f"[✔] Found {new_jobs_found} new jobs this page.")
-
-        try:
-            next_button = driver.find_element(By.XPATH, "//button[@aria-label='View next page']")
-            if next_button.is_displayed() and next_button.is_enabled():
-                print("[+] Clicking 'Next page'...")
+                    log.error(f"[-] Error parsing or inserting job card (Exp: {x}): {e}")
+            log.info(f"[✔] Found {new_jobs_found} new jobs on this results page.")
+            try:
+                next_button = WebDriverWait(driver, 10).until(
+                    EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='View next page' and not(@disabled)]"))
+                )
+                
+                if next_button.get_attribute('disabled'):
+                    log.info("[-] 'Next page' button is disabled. Ending scrape for this experience level.")
+                    break
+                    
+                log.info("[+] Clicking 'Next page'...")
                 next_button.click()
                 human_sleep(4, 7)
-            else:
-                print("[-] 'Next page' button not clickable. Ending scrape.")
+            except TimeoutException:
+                log.info("[-] No clickable 'Next page' button found within timeout. Ending scrape for this experience level.")
                 break
-        except NoSuchElementException:
-            print("[-] No 'Next page' button found. Ending scrape.")
-            break
-    log.info(f"Scraping completed. Total new jobs found: {count}")
+            except Exception as e:
+                log.error(f"[-] Error clicking 'Next page' button: {e}. Ending scrape for this experience level.")
+                break
+    log.info(f"Scraping completed for keyword. Total jobs processed: {count}")
 
 
-def scrapper(driver, keyword,  latest, under10, experience, ease):
+def scrapper(driver, keyword,  latest, under10):
     try:
-        keyword = keyword.split(',')
-        for key in keyword:
-            log.info(f"Starting job collection for keyword: {key}")
-            search_key = key.split()
-            collect_job_links_to_file(driver, search_key, latest, under10, experience, ease)
-    finally:
-        driver.quit()
+        key_doc = keywords_collection.find_one({"keyword": keyword})
+        if not key_doc:
+            raise ValueError(f"Keyword '{keyword}' not found in keywords collection. Please insert it first.")
+        key_id = key_doc.get("_id")
+        log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id})")
+        search_key = keyword.strip().split() 
+        collect_job_links_to_db(driver, search_key, key_id, latest, under10)
+    except Exception as e:
+        log.error(f"Error in scrapper: {e}")
 
-
-# https://www.linkedin.com/jobs/search/?currentJobId=4303586078&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC
-
-# https://www.linkedin.com/jobs/search/?currentJobId=4272491692&f_E=1%2C2&origin=JOB_SEARCH_PAGE_JOB_FILTER
 
 def callback(ch, method, properties, body):
     """
-    ch          -> Channel object (used for ACK, NACK, publishing)
-    method      -> Delivery info (exchange, routing key, delivery_tag, etc.)
-    properties  -> Message metadata (headers, priority, correlation_id, etc.)
-    body        -> Actual message payload (bytes)
+    Consumer callback function to process messages from RabbitMQ queue.
     """
     global driver
     try:
+        # Decode body and load JSON message
         message = json.loads(body.decode("utf-8"))
-        keywords = message.get("keywords", "")
+        keywords = message.get("keyword", "")
         latest = message.get("latest", False)
         under10 = message.get("under10", False)
-        experience = message.get("experience", True)
-        ease = message.get("ease", False)
         log.info(f" [x] Received: {message}")
-        scrapper(driver, keywords, latest, under10, experience, ease)
+        scrapper(driver, keywords, latest, under10)
     except Exception as e:
         log.error(f"Error processing message: {e}")
+        if ch and method:
+            ch.basic_nack(delivery_tag=method.delivery_tag)
+
+# --- Initialization and Execution (for testing) ---
+# The original script had this outside the __main__ block for immediate execution:
 # driver, options = create_driver(session_id=profile, headless=True)
 # use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, profile, options)
-# callback(body=b'{"keywords": "python developer", "latest": true, "under10": false, "experience": true, "ease": false}', ch=None, method=None, properties=None)
+# callback(body=b'{"keyword": "frontend developer", "latest": true, "under10": false}', ch=None, method=None, properties=None)
+
 if __name__ == "__main__":
     log.basicConfig(level=log.INFO)
     parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
