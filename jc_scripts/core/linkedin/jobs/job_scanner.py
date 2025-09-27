@@ -22,7 +22,7 @@ jobs_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
 keywords_collection = get_jc_collection('jobsconfirmed','keywords')
 
 # Test insert for keyword (kept for context, but usually happens elsewhere)
-# safe_insert(keywords_collection, {"keyword": "frontend developer"}, {"keyword": "frontend developer", "createdAt": datetime.now(tz=ZoneInfo("Asia/Kolkata"))})
+# safe_insert(keywords_collection, {"keyword": "frontend developer"}, {"keyword": "frontend developer"})
 profile = 2
 
 driver = None
