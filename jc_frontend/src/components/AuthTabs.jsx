@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
-// import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -12,7 +12,7 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
@@ -201,7 +201,7 @@ export default function AuthTabs() {
 
       console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
-      // navigate("/dashboard");
+      navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
       setMessage({ type: "danger", text: err.message });
@@ -226,7 +226,7 @@ export default function AuthTabs() {
 
       console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
-      // navigate("/dashboard");
+      navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
       setMessage({ type: "danger", text: err.message });
