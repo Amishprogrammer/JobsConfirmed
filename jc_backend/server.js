@@ -35,5 +35,17 @@ app.use("/api/locations", locationRoutes);
 const studentRangeRoutes = require("./routes/studentRangeRoutes");
 app.use("/api/student-ranges", studentRangeRoutes);
 
+const keywordRoutes = require("./routes/keywordRoutes");
+app.use("/api/keywords", keywordRoutes);
+
+const jobRoutes = require("./routes/jobRoutes");
+app.use("/api/jobs", jobRoutes);
+
+const jobAlertRoutes = require("./routes/jobAlertRoutes");
+app.use("/api/job-alerts", jobAlertRoutes);
+
+const relationRoutes = require("./routes/relationRoutes");
+app.use("/api/relations", relationRoutes);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

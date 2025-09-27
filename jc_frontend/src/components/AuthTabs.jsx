@@ -205,6 +205,7 @@ export default function AuthTabs() {
       localStorage.setItem("student", JSON.stringify({ name, email }));
       localStorage.setItem("role", data.student.role);
       localStorage.setItem("token", data.student.token);
+      localStorage.setItem("college_id", data.student.college);
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
@@ -234,6 +235,7 @@ export default function AuthTabs() {
       localStorage.setItem("college", JSON.stringify({ name, email }));
       localStorage.setItem("role", data.college.role);
       localStorage.setItem("token", data.college.token);
+      localStorage.setItem("college_id", data.college.college);
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
