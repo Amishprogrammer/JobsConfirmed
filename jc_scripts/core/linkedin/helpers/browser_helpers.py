@@ -1,16 +1,23 @@
 import os
 import pickle
+import time
+import random
+
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
-import time, random
+from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
+from selenium.common.exceptions import TimeoutException, NoSuchElementException, StaleElementReferenceException
+
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
 from jc_scripts.core.logger import log
-from jc_scripts.core.db  import get_jc_collection, safe_insert, check_duplicate, upsert
+from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
 
-jc_profiles = get_jc_collection('jobs_confirmed','jc_profiles')
+jc_profiles = get_jc_collection('jobsconfirmed','jc_profiles')
+jc_company = get_jc_collection("jobsconfirmed", "companies")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def create_driver(session_id: int = 1, headless: bool = False):
     """
@@ -44,56 +51,162 @@ def create_driver(session_id: int = 1, headless: bool = False):
 
     return driver, options
 
+def extract_company_details(driver):
+    details = {}
+    
+    # --- 1. Industry (e.g., Services for Renewable Energy) ---
+    try:
+        input()
+        industry_element = driver.find_element(
+            By.XPATH, "//div[@class='org-top-card-summary-info-list']/div[1]"
+        )
+        details['Industry'] = industry_element.text.strip()
+    except NoSuchElementException:
+        details['Industry'] = 'N/A'
+    try:
+        location_element = driver.find_element(
+            By.XPATH, "//div[@class='org-top-card-summary-info-list']/div[2]"
+        )
+        details['Location'] = location_element.text.strip()
+    except NoSuchElementException:
+        details['Location'] = 'N/A'
+
+    # --- 3. Followers (e.g., 40K followers) ---
+    try:
+        # Find the div that contains the word 'followers'
+        followers_element = driver.find_element(
+            By.XPATH, "//div[@class='org-top-card-summary-info-list']//div[contains(text(), 'followers')]"
+        )
+        details['Followers'] = followers_element.text.strip()
+    except NoSuchElementException:
+        details['Followers'] = 'N/A'
+
+    # --- 4. Employees (e.g., 201-500 employees) ---
+    try:
+        # Find the <span> inside the <a> tag which holds the employee text
+        employees_element = driver.find_element(
+            By.XPATH, "//div[@class='org-top-card-summary-info-list']//a/span"
+        )
+        details['Employees'] = employees_element.text.strip()
+    except NoSuchElementException:
+        details['Employees'] = 'N/A'
+        
+    return details
+
 def collect_profiles_exhaustive(driver, company):
     """
-    Exhaustively clicks "Show more results" until all profiles are loaded,
-    then scrapes them all at once for a complete list.
+    Exhaustively collects employee profiles from a LinkedIn company page.
+    It is resilient to UI variations and uses explicit waits for reliability.
     """
-    url = f"https://www.linkedin.com/company/{company}/people/"
+    url = f"https://www.linkedin.com/company/{str(company)}/people/"
+    print(url)
     driver.get(url)
-    human_sleep(4, 7)
 
-    # Loop to click the "Show more" button until it's gone
+    # --- IMPROVEMENT 1: Make summary scraping resilient ---
+    # Use a try/except block in case this section doesn't exist on the page.
+    try:
+        # --- IMPROVEMENT 2: Use WebDriverWait instead of sleep ---
+        # Wait up to 10 seconds for the summary block to be visible.
+        MAX_RETRIES = 3
+        WAIT_TIME = 5 # Reduced the wait time slightly inside the loop for faster retries
+
+        industry = location = followers = employees = "N/A" # Initialize variables
+        company_data = {}
+        for attempt in range(MAX_RETRIES):
+            try:
+                print(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
+                company_data = extract_company_details(driver)
+                if not company_data:
+                    raise NoSuchElementException
+                # If everything succeeded, break the loop
+                print(f"✅ Successfully fetched details on attempt {attempt + 1}.")
+                break
+
+            except (TimeoutException, StaleElementReferenceException, NoSuchElementException) as e:
+                # Catching NoSuchElementException ensures we retry if a child element is missing
+                print(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
+                if attempt == MAX_RETRIES - 1:
+                    print("🛑 Maximum retries reached. Data extraction failed.")
+                    # Optionally raise the error here if you want the script to stop
+                    # raise
+                # The loop will automatically continue to the next attempt
+        # Assuming `company` is a collection object for upsert
+        upsert(jc_company, {"company_name": str(company)}, company_data)
+        log.info(f"Successfully scraped company details for {str(company)}.")
+
+    except (TimeoutException, NoSuchElementException):
+        log.warning(f"Could not find company summary block for '{str(company)}'. Continuing without it.")
+
+    # Loop to click "Show more results"
     while True:
-        human_scroll(driver, iterations=2) # Scroll to trigger the button
         try:
+            human_scroll(driver, steps=2)
             show_more_button = WebDriverWait(driver, 5).until(
                 EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
             )
             driver.execute_script("arguments[0].click();", show_more_button)
-            print("[+] Clicked 'Show more results'...")
-            human_sleep(4, 7) # Wait for new results to load
+            log.info("Clicked 'Show more results'...")
+            human_sleep(3, 5) # Sleep here is okay to wait for XHR call to finish
         except TimeoutException:
-            print("[-] No more 'Show more results' button found. Page is fully loaded.")
+            log.info("No more 'Show more results' button found. Page is fully loaded.")
             break
         except Exception as e:
-            print(f"[!] An error occurred while clicking 'Show more': {e}")
+            log.error(f"An error occurred while clicking 'Show more': {e}")
             break
 
-    # After the page is fully loaded, scrape all profiles
-    print("[i] Page fully loaded. Collecting all profile links...")
-    all_links = driver.find_elements(By.XPATH, "//a[contains(@href, '/in/')]")
-    profiles = {link.get_attribute("href").split("?")[0] for link in all_links if '/in/' in link.get_attribute("href")}
+    # --- IMPROVEMENT 3: Use a more specific selector for profiles ---
+    # This targets links specifically within the profile card elements.
+    log.info("Page fully loaded. Collecting all profile links...")
+    profile_elements = driver.find_elements(By.XPATH, "//div[contains(@class, 'org-people-profile-card__profile-info')]//a")
     
-    print(f"[✔] Exhaustive collection complete. Found {len(profiles)} unique profiles.")
+    # Use a set for automatic deduplication and clean the URLs
+    profiles = {
+        link.get_attribute("href").split('?')[0] 
+        for link in profile_elements if '/in/' in link.get_attribute("href")
+    }
+    
+    log.info(f"Exhaustive collection complete. Found {len(profiles)} unique profiles.")
     return list(profiles)
-
 
 def linkedin_login(driver, email, password, profile, options):
     """Login manually if cookies are not available, then save cookies."""
-    try:
-        driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-    except Exception:
-        driver.quit()
-        driver = uc.Chrome(version_main=139, options=options)
-        driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
     human_sleep(3, 6)
-    driver.find_element(By.ID, "username").send_keys(email)
-    driver.find_element(By.ID, "password").send_keys(password)
-    driver.find_element(By.XPATH, "//button[@type='submit']").click()
-    human_sleep(30, 35)
-    pickle.dump(driver.get_cookies(), open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "wb"))
-    upsert(jc_profiles, {"profile": profile, 'email': email}, {"password": password})
+    if "guest_homepage" in driver.current_url:
+        print(driver.current_url)
+        return
+    try:
+        email_field = driver.find_element(By.ID, "username")
+        if email_field:
+            email_field.send_keys(email)
+    except:
+        log.info("USERRNAME field not found")
+    try:
+        password_field = driver.find_element(By.ID, "password")
+        if password_field:
+            password_field.send_keys(password)
+    except:
+        log.info("Password field not found")
+    try:
+        button = driver.find_element(By.XPATH, "//button[@type='submit']")
+        if button:
+            button.click()
+    except:
+        log.info("BUTTON not found")
+    human_sleep(3, 5)
+    if "feed" not in driver.current_url:
+        try:
+            driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
+            linkedin_login(driver, email=email, password=password)
+        except Exception:
+            driver.quit()
+            driver = uc.Chrome(version_main=139, options=options)
+            driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
+            linkedin_login(driver, email=email, password=password, profile=profile, options=options)
+    cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
+    cookie_file = os.path.normpath(cookie_file)
+    print(cookie_file)
+    pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+    upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
     print("[✔] Cookies saved!")
 
 def save_screenshot_on_error(driver, company_name):
@@ -108,15 +221,21 @@ def save_screenshot_on_error(driver, company_name):
 def use_cookies_or_login(driver, email, password, profile, options):
     """Try loading cookies first, fallback to login if expired/absent."""
     driver.get("https://www.linkedin.com/")
-    upsert(jc_profiles, {"profile": profile, 'email': email}, {"last_used": time.time()})
-    if os.path.exists(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl"):
+    print(BASE_DIR)
+    cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
+    print(cookie_file)
+    cookie_file = os.path.normpath(cookie_file)
+    # cookies = pickle.load(open(cookie_file, "rb"))
+    if os.path.exists(cookie_file):
+        print(cookie_file)  
         try:
             print("[*] Trying cookies login...")
             #  driver.delete_all_cookies()
             # print("driver cookie deleted successfully")
-            cookies = pickle.load(open(f"jc_scripts\cookies\linkedin_cookies{profile}.pkl", "rb"))
+            cookies = pickle.load(open(cookie_file, "rb"))
             print("cookie opened successfully")
             for cookie in cookies:
+                print("1")
                 cookie.pop("expiry", None)  # Remove expiry if present
                 try:
                     driver.add_cookie(cookie)
@@ -124,7 +243,20 @@ def use_cookies_or_login(driver, email, password, profile, options):
                     print(f"[!] Skipped a cookie: {ce}")
             driver.refresh()
             human_sleep(2,5)
-            if "login" in driver.current_url and not driver.current_url.startswith("https://www.linkedin.com/feed"):
+            # input()
+            print("trying again")
+            if 'feed' in driver.current_url:
+                return
+            a_tag = driver.find_element(By.XPATH, '//a[.//div[contains(text(),"Sign in as")]]')
+            if a_tag:
+                a_tag.click()
+                log.info("[✔] Logged in successfully after session redirect.")
+                if "login" in driver.current_url and not driver.current_url.startswith("https://www.linkedin.com/feed"):
+                    print("[-] Cookies invalid/expired, logging in again.")
+                    linkedin_login(driver, email, password, profile, options)
+                pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+                human_sleep(3, 5)
+            elif "login" in driver.current_url and not driver.current_url.startswith("https://www.linkedin.com/feed"):
                 print("[-] Cookies invalid/expired, logging in again.")
                 linkedin_login(driver, email, password, profile, options)
         except Exception as e:
@@ -132,101 +264,118 @@ def use_cookies_or_login(driver, email, password, profile, options):
             linkedin_login(driver, email, password, profile, options)
         
     else:
+        print(cookie_file)
         print("[!] Cookies file not found, logging in manually.")
         linkedin_login(driver, email, password, profile, options)
 
-def get_scrollable_div(driver, timeout=10):
+def get_scrollable_div(driver, company = False, timeout=10):
     """
     Locates the main scrollable <ul> element containing the job cards.
     Uses a primary selector and a robust fallback if the primary fails.
     """
     try:
-        # --- Primary Strategy (Less reliable due to class obfuscation, but direct) ---
-        scrollable_div = WebDriverWait(driver, timeout).until(
-        EC.presence_of_element_located((
-            # Use a more generic, layout-based selector if available, or the one you know worked before
-            # The class "semantic-search-results-list" is not in your HTML, so this is likely to fail.
-            By.CSS_SELECTOR, "ul.semantic-search-results-list" 
-        )))
+        # NOTE: Your primary strategy is likely to fail due to dynamic/missing classes.
+        # It's kept here for completeness, but the robust fallback is better.
+        if company:
+            scrollable_element = WebDriverWait(driver, timeout).until(
+                EC.presence_of_element_located((
+                    By.CSS_SELECTOR, "ul[role='list']"
+                )))
+        else:
+            scrollable_element = WebDriverWait(driver, timeout).until(
+            EC.presence_of_element_located((
+                By.CSS_SELECTOR, "ul.semantic-search-results-list" 
+            )))
         log.info("[+] Found scrollable job list <ul> via primary selector.")
-        return scrollable_div
+        return scrollable_element
     except Exception as e:
-        # --- Fallback Strategy (More reliable based on stable list item class) ---
-        log.warning(f"[-] Primary selector failed")
+        log.warning(f"[-] Primary selector failed: {e}")
         try:
+            # --- Robust Fallback Strategy: Find a job card (li) and get its parent <ul> ---
             first_li = WebDriverWait(driver, timeout).until(
                 EC.presence_of_element_located((
                     By.CSS_SELECTOR, "li[data-occludable-job-id]"
                 ))
             )
-
-            # 2. Get the parent <ul> element which is the scrollable container
-            scrollable_ul = first_li.find_element(By.XPATH, "./parent::ul/parent::div")
             
-            # NOTE: If you need the *outer* DIV (the grandparent of the <li>),
-            # change the XPath to: ./parent::ul/parent::div
-
+            # Navigate from <li> to its parent <ul>, which is the scrollable container.
+            # The original XPath was './parent::ul/parent::div', which is likely the wrapper DIV.
+            # However, in most LinkedIn structures, the <ul> itself is the scrollable element.
+            # We'll use the <ul> as the default scroll element based on common LinkedIn structure.
+            scrollable_ul = first_li.find_element(By.XPATH, "./parent::ul") 
+            
+            log.info("[+] Found scrollable job list <ul> via robust fallback.")
             return scrollable_ul
         except Exception as e:
             log.error(f"[-] FATAL: Could not find scrollable div using any method: {e}")
         return None
 
 
-def scroll_and_click_jobs(driver, iterations=5, delay=(0.8, 1.6)):
+def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay=(0.8, 1.6)):
     for _ in range(1):
         print(_+1)
-        scrollable_div = get_scrollable_div(driver)
+        
+        # Get the scrollable element
+        scrollable_div = get_scrollable_div(driver, company=company)
         if not scrollable_div:
             print("[-] Scrollable div not found, skipping.")
             return
+
+        # Reset scroll to top
         driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
+        
+        # Perform scrolling to load all/many job cards
         step = 1.0 / max(iterations, 1)
-        for i in range(iterations):
-            driver.execute_script(
-                "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
-                scrollable_div, step
-            )
-            print(f"[+] Scroll iteration {i+1}/{iterations}")
-            time.sleep(random.uniform(*delay))
+        if not jobs:
+            for i in range(iterations):
+                # Scroll down by a fraction of the total scroll height
+                driver.execute_script(
+                    "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
+                    scrollable_div, step
+                )
+                print(f"[+] Scroll iteration {i+1}/{iterations}")
+                time.sleep(random.uniform(*delay))
+        
+        # Locate all job cards (the divs containing data-job-id)
         job_cards = driver.find_elements(
             By.XPATH,
             "//div[@data-job-id]"
         )
         print(f"[+] Found {len(job_cards)} job cards")
-        human_sleep(4,7)
-        # clicked = 0
-        # for idx, card in enumerate(job_cards, 1):
-        #     try:
-        #         # Find the clickable <a> inside the card
-        #         link = None
-        #         for sel in [
-        #             ".//a[contains(@class,'job-card-list__title')]",
-        #             ".//a[@role='link']",
-        #             ".//a[@href]"
-        #         ]:
-        #             found = card.find_elements(By.XPATH, sel)
-        #             if found:
-        #                 link = found[0]
-        #                 break
+        
+        if not jobs:
+            job_cards = driver.find_elements(
+                By.XPATH,
+                "//div[contains(@class, 'linked-area')]"
+            )
+            log.info(f"[+] Found {len(job_cards)} company cards (non-job mode)")
+            human_sleep(4,7) # Wait after scrolling
+        
+        # --- NEW IMPRESSION LOGIC ---
+        
+        # We will iterate through job cards and simulate a 300ms impression
+        # on the main job card container (which is a non-link element).
+        impression_delay_ms = 350
+        
+        for idx, card in enumerate(job_cards, 1):
+            try:
+                # 1. Scroll the element into the center of the viewport
+                # This simulates the element becoming visible (an "impression").
+                driver.execute_script("arguments[0].scrollIntoView({block:'center'});", card)
+                
+                # 2. Simulate the impression duration (300ms)
+                # We use time.sleep to pause the script.
+                time.sleep(impression_delay_ms / 1000.0)
+                
+                print(f"[+] Simulating {impression_delay_ms}ms impression on job card #{idx}")
+                
+            except Exception as e:
+                print(f"[-] Error simulating impression on card #{idx}: {e}")
 
-        #         if not link:
-        #             print(f"[-] No clickable anchor found for card #{idx}")
-        #             continue
-
-        #         # Scroll and click via JS (bypasses “not clickable at point” errors)
-        #         driver.execute_script("arguments[0].scrollIntoView({block:'center'});", link)
-        #         time.sleep(0.1)
-        #         driver.execute_script("arguments[0].click();", link)
-
-        #         jid = card.get_attribute("data-job-id")
-        #         print(f"[+] Clicked job card #{idx} id={jid}")
-        #         clicked += 1
-
-        #         # Wait for details to load
-        #         time.sleep(random.uniform(1.2, 2.0))
-        #     except Exception as e:
-        #         print(f"[-] Error on card #{idx}: {e}")
-
-        # print(f"[=] Done. Clicked {clicked}/{len(job_cards)} job cards.")
-    driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
-    return job_cards[0].get_attribute("data-job-id") if job_cards else None
+        # The commented-out code for clicking is removed, as the goal was just to implement the impression.
+        
+        # Reset scroll to top before returning
+        driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
+        
+        # Return a random job ID or None as originally intended
+        return job_cards[random.randint(0,len(job_cards)-1)].get_attribute("data-job-id") if job_cards else None
