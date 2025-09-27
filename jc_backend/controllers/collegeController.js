@@ -100,15 +100,21 @@ exports.loginCollege = async (req, res) => {
       { expiresIn: "1h" }
     );
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 3600000,
-      sameSite: "strict",
-    });
     console.log("Login successful, token set in cookie", token);
-    res.json({ message: "Login successful", college: { name: college.name, email: college.email } });
+    res.json({
+      message: "Login successful",
+      college: {
+        name: college.name,
+        email: college.email,
+        role: "college",
+        token: token,
+      },
+    });
   } catch (error) {
     res.status(500).json({ message: "Error logging in", error: error.message });
   }
+};
+
+exports.logoutCollege = (req, res) => {
+  res.json({ message: "Logged out successfully" });
 };
