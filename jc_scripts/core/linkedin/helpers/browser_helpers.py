@@ -51,54 +51,96 @@ def create_driver(session_id: int = 1, headless: bool = False):
 
     return driver, options
 
+WAIT_TIMEOUT = 10
+
 def extract_company_details(driver):
-    details = {}
+    """
+    Extracts key summary details (Industry, Location, Followers, Employees) 
+    from the company top card block, implementing a retry mechanism to handle 
+    dynamic/stale elements.
+
+    The function uses a mix of robust CSS Selectors and XPath expressions 
+    for reliable data retrieval.
+
+    Args:
+        driver: The initialized Selenium WebDriver instance.
+
+    Returns:
+        A dictionary containing the extracted data or "N/A" if extraction fails.
+    """
     
-    # --- 1. Industry (e.g., Services for Renewable Energy) ---
-    try:
-        input()
-        industry_element = driver.find_element(
-            By.XPATH, "//div[@class='org-top-card-summary-info-list']/div[1]"
-        )
-        details['Industry'] = industry_element.text.strip()
-    except NoSuchElementException:
-        details['Industry'] = 'N/A'
-    try:
-        location_element = driver.find_element(
-            By.XPATH, "//div[@class='org-top-card-summary-info-list']/div[2]"
-        )
-        details['Location'] = location_element.text.strip()
-    except NoSuchElementException:
-        details['Location'] = 'N/A'
+    MAX_RETRIES = 5
+    WAIT_TIME = 5
+    REACQUIRE_WAIT = 1 # Short wait for re-acquiring the element inside the loop
 
-    # --- 3. Followers (e.g., 40K followers) ---
-    try:
-        # Find the div that contains the word 'followers'
-        followers_element = driver.find_element(
-            By.XPATH, "//div[@class='org-top-card-summary-info-list']//div[contains(text(), 'followers')]"
-        )
-        details['Followers'] = followers_element.text.strip()
-    except NoSuchElementException:
-        details['Followers'] = 'N/A'
+    data = {
+        "industry": "",
+        "location": "",
+        "followers": "",
+        "employees": ""
+    }
 
-    # --- 4. Employees (e.g., 201-500 employees) ---
-    try:
-        # Find the <span> inside the <a> tag which holds the employee text
-        employees_element = driver.find_element(
-            By.XPATH, "//div[@class='org-top-card-summary-info-list']//a/span"
-        )
-        details['Employees'] = employees_element.text.strip()
-    except NoSuchElementException:
-        details['Employees'] = 'N/A'
-        
-    return details
+    for attempt in range(MAX_RETRIES):
+        try:
+            print(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
+            
+            # 1. Acquire the main container block (using CSS Selector)
+            summary_block = WebDriverWait(driver, WAIT_TIME).until(
+                EC.visibility_of_element_located((By.CSS_SELECTOR, "div.org-top-card-summary-info-list"))
+            )
+
+            # --- Data Extraction Steps ---
+            # NOTE: We re-acquire the summary_block before each major find to prevent StaleElementReferenceException.
+
+            # 2. Extract Industry (CSS Selector: First element in parent)
+            data["industry"] = summary_block.find_element(
+                By.CSS_SELECTOR, ":scope > div.org-top-card-summary-info-list__info-item:nth-child(1)"
+            ).text.strip()
+
+            # Re-acquire summary_block for safety
+            summary_block = WebDriverWait(driver, REACQUIRE_WAIT).until(
+                 EC.visibility_of_element_located((By.CSS_SELECTOR, "div.org-top-card-summary-info-list"))
+            )
+            # 3. Extract Location (CSS Selector: First element in .inline-block)
+            data["location"] = summary_block.find_element(
+                By.CSS_SELECTOR, ".inline-block > div.org-top-card-summary-info-list__info-item:nth-child(1)"
+            ).text.strip()
+
+            # Re-acquire summary_block
+            summary_block = WebDriverWait(driver, REACQUIRE_WAIT).until(
+                 EC.visibility_of_element_located((By.CSS_SELECTOR, "div.org-top-card-summary-info-list"))
+            )
+            # 4. Extract Followers (XPATH: Robustly targets by text content 'followers')
+            data["followers"] = summary_block.find_element(
+                By.XPATH, ".//div[text()[contains(normalize-space(), 'followers')]]"
+            ).text.strip()
+
+            # Re-acquire summary_block
+            summary_block = WebDriverWait(driver, REACQUIRE_WAIT).until(
+                 EC.visibility_of_element_located((By.CSS_SELECTOR, "div.org-top-card-summary-info-list"))
+            )
+            # 5. Extract Employees (CSS Selector: Targets the span within the unique link)
+            data["employees"] = summary_block.find_element(
+                By.CSS_SELECTOR, "a.org-top-card-summary-info-list__info-item-link > span"
+            ).text.strip()
+            
+            print(f"✅ Successfully fetched details on attempt {attempt + 1}.")
+            return data # Success! Return the data and exit the function.
+
+        except (TimeoutException, StaleElementReferenceException, NoSuchElementException) as e:
+            print(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
+            if attempt == MAX_RETRIES - 1:
+                print("🛑 Maximum retries reached. Data extraction failed.")
+                return data # Return the default/partial data if all retries fail.
+    # input(data)
+    return data # Should only be reached if loop somehow finishes without breaking or returning
 
 def collect_profiles_exhaustive(driver, company):
     """
     Exhaustively collects employee profiles from a LinkedIn company page.
     It is resilient to UI variations and uses explicit waits for reliability.
     """
-    url = f"https://www.linkedin.com/company/{str(company)}/people/"
+    url = company + 'people/'
     print(url)
     driver.get(url)
 
@@ -110,10 +152,11 @@ def collect_profiles_exhaustive(driver, company):
         MAX_RETRIES = 3
         WAIT_TIME = 5 # Reduced the wait time slightly inside the loop for faster retries
 
-        industry = location = followers = employees = "N/A" # Initialize variables
+        industry = location = followers = employees = "" # Initialize variables
         company_data = {}
         for attempt in range(MAX_RETRIES):
             try:
+                human_sleep()
                 print(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
                 company_data = extract_company_details(driver)
                 if not company_data:
@@ -131,7 +174,7 @@ def collect_profiles_exhaustive(driver, company):
                     # raise
                 # The loop will automatically continue to the next attempt
         # Assuming `company` is a collection object for upsert
-        upsert(jc_company, {"company_name": str(company)}, company_data)
+        upsert(jc_company, {"company_link": str(company)}, company_data)
         log.info(f"Successfully scraped company details for {str(company)}.")
 
     except (TimeoutException, NoSuchElementException):
