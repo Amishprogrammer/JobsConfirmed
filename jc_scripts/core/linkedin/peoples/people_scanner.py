@@ -14,7 +14,6 @@ from jc_scripts.core.db import get_jc_collection, upsert
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue, publish_to_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, take_long_break, random_browsing_action, human_scroll
 from jc_scripts.core.linkedin.helpers.browser_helpers import save_screenshot_on_error, create_driver, use_cookies_or_login, collect_profiles_exhaustive
-from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
 jc_company = get_jc_collection("jobsconfirmed", "companies")
 # --- Configuration ---
@@ -206,7 +205,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     driver, options = create_driver(session_id=args.session_id, headless=True)
-    use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
+    use_cookies_or_login(driver, args.session_id, options)
     scraper = None
     try:
         scraper = LinkedInScraper(session_id=args.session_id)

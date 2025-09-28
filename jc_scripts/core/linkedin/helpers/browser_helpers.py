@@ -211,12 +211,15 @@ def collect_profiles_exhaustive(driver, company):
     log.info(f"Exhaustive collection complete. Found {len(profiles)} unique profiles.")
     return list(profiles)
 
-def linkedin_login(driver, email, password, profile, options):
+def linkedin_login(driver, email, password, profile, options, counter=0):
     """Login manually if cookies are not available, then save cookies."""
     human_sleep(3, 6)
+    if counter > 3:
+        return False
+    if 'feed' in driver.current_url:
+        return True
     if "guest_homepage" in driver.current_url:
         print(driver.current_url)
-        return
     try:
         email_field = driver.find_element(By.ID, "username")
         if email_field:
@@ -239,18 +242,19 @@ def linkedin_login(driver, email, password, profile, options):
     if "feed" not in driver.current_url:
         try:
             driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-            linkedin_login(driver, email=email, password=password)
+            linkedin_login(driver, email=email, password=password, counter=counter+1)
         except Exception:
             driver.quit()
             driver = uc.Chrome(version_main=139, options=options)
             driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-            linkedin_login(driver, email=email, password=password, profile=profile, options=options)
+            linkedin_login(driver, email=email, password=password, profile=profile, options=options, counter=counter+1)
     cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
     cookie_file = os.path.normpath(cookie_file)
     print(cookie_file)
     pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
     upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
     print("[✔] Cookies saved!")
+    return True
 
 def save_screenshot_on_error(driver, company_name):
     """Takes a snapshot if an unexpected error occurs."""
@@ -261,55 +265,84 @@ def save_screenshot_on_error(driver, company_name):
     driver.save_screenshot(filepath)
     print(f"[!] Snapshot saved on error: {filepath}")
 
-def use_cookies_or_login(driver, email, password, profile, options):
-    """Try loading cookies first, fallback to login if expired/absent."""
+def use_cookies_or_login(driver, profile, options):
+    profile_doc = jc_profiles.find_one({"profile": f'{profile}'})
+    if profile_doc:
+        email = profile_doc.get('email')
+        password = profile_doc.get('password')
+    else:
+        return False
+    """Try loading cookies first, fallback to login if expired/absent. Returns True on success."""
+    
+    # --- Setup File Path ---
     driver.get("https://www.linkedin.com/")
-    print(BASE_DIR)
-    cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
-    print(cookie_file)
-    cookie_file = os.path.normpath(cookie_file)
-    # cookies = pickle.load(open(cookie_file, "rb"))
+    # Assuming BASE_DIR is defined and imports are correct
+    cookie_file = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "..", "cookies", f"linkedin_cookies{profile}.pkl"))
+    print(f"Cookie file path: {cookie_file}")
+
+    # --- Helper to check if the user is successfully logged in ---
+    def is_logged_in(driver):
+        # A robust check: look for a known element on the feed/home page, or 'feed' in URL
+        return 'feed' in driver.current_url or 'mynetwork' in driver.current_url
+    
+    # --- Cookie Attempt ---
     if os.path.exists(cookie_file):
-        print(cookie_file)  
         try:
             print("[*] Trying cookies login...")
-            #  driver.delete_all_cookies()
-            # print("driver cookie deleted successfully")
             cookies = pickle.load(open(cookie_file, "rb"))
-            print("cookie opened successfully")
+            
             for cookie in cookies:
-                print("1")
-                cookie.pop("expiry", None)  # Remove expiry if present
+                # Prepare and add cookie (handling expiry and potential errors)
+                cookie.pop("expiry", None)
                 try:
                     driver.add_cookie(cookie)
                 except Exception as ce:
                     print(f"[!] Skipped a cookie: {ce}")
+            
             driver.refresh()
-            human_sleep(2,5)
-            # input()
-            print("trying again")
-            if 'feed' in driver.current_url:
-                return
-            a_tag = driver.find_element(By.XPATH, '//a[.//div[contains(text(),"Sign in as")]]')
-            if a_tag:
+            human_sleep(2, 5) # Wait for page refresh and load
+
+            if is_logged_in(driver):
+                log.info("[✔] Cookies successfully loaded, session active.")
+                return True # <--- SUCCESS PATH 1 (Cookies worked)
+            
+            # Check for the 'Sign in as' redirect button (session redirect logic)
+            try:
+                a_tag = driver.find_element(By.XPATH, '//a[.//div[contains(text(),"Sign in as")]]')
                 a_tag.click()
-                log.info("[✔] Logged in successfully after session redirect.")
-                if "login" in driver.current_url and not driver.current_url.startswith("https://www.linkedin.com/feed"):
-                    print("[-] Cookies invalid/expired, logging in again.")
-                    linkedin_login(driver, email, password, profile, options)
-                pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+                log.info("[✔] Clicked 'Sign in as' redirect. Waiting for final load.")
                 human_sleep(3, 5)
-            elif "login" in driver.current_url and not driver.current_url.startswith("https://www.linkedin.com/feed"):
-                print("[-] Cookies invalid/expired, logging in again.")
-                linkedin_login(driver, email, password, profile, options)
+                
+                if is_logged_in(driver):
+                    log.info("[✔] Logged in successfully after session redirect.")
+                    # Save fresh cookies after successful login
+                    pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+                    return True # <--- SUCCESS PATH 2 (Redirect worked)
+
+            except NoSuchElementException:
+                # No 'Sign in as' button found, session is either active or expired.
+                pass
+            
+            # If still not logged in, cookies failed. Fall through to manual login.
+            if not is_logged_in(driver):
+                print("[-] Cookies invalid/expired, falling back to manual login.")
+                # The manual login will handle saving new cookies upon success
+                return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 3 (Manual login)
+
         except Exception as e:
-            print(f"[-] Could not load cookies: {e}")
-            linkedin_login(driver, email, password, profile, options)
-        
+            print(f"[-] Error during cookie load/check ({e}). Falling back to manual login.")
+            # The manual login will handle saving new cookies upon success
+            return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 4 (Manual login)
+            
+    # --- Manual Login (Cookie file did not exist) ---
     else:
-        print(cookie_file)
+        driver.get('https://www.linkedin.com/login?fromSignIn=true')
         print("[!] Cookies file not found, logging in manually.")
-        linkedin_login(driver, email, password, profile, options)
+        # The manual login will return True/False and save cookies on success
+        return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 5 (Manual login)
+
+    # --- Default/Final Return (Should only be reached if all logic fails to establish a session) ---
+    return False
 
 def get_scrollable_div(driver, company = False, timeout=10):
     """
