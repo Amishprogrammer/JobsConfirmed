@@ -76,7 +76,7 @@ if response.status_code == 200:
                             }
                             safe_insert(cities, {"name": city_name, "state": state}, city_entry)
             else:
-                print(f"Failed to fetch cities for state {state_name}")
+                log.warning(f"Failed to fetch cities for state {state_name}")
 else:
-    print(f"Error: {response.status_code}")
+    log.error(f"Error: {response.status_code}")
 

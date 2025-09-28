@@ -42,12 +42,12 @@ def create_driver(session_id: int = 1, headless: bool = False):
     try:
         # Try auto-detect first
         driver = uc.Chrome(options=options)
-        print("✅ Launched Chrome (auto-detect mode)")
+        log.info("✅ Launched Chrome (auto-detect mode)")
     except Exception as e:
-        print("⚠️ Auto-detect failed, retrying with explicit version_main")
+        log.warning("⚠️ Auto-detect failed, retrying with explicit version_main")
         # Get Chrome version manually if needed
         driver = uc.Chrome(version_main=140, options=options)  # adjust if your Chrome is 140.x
-        print("✅ Launched Chrome (explicit mode)")
+        log.info("✅ Launched Chrome (explicit mode)")
 
     return driver, options
 
@@ -82,7 +82,7 @@ def extract_company_details(driver):
 
     for attempt in range(MAX_RETRIES):
         try:
-            print(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
+            log.info(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
             
             # 1. Acquire the main container block (using CSS Selector)
             summary_block = WebDriverWait(driver, WAIT_TIME).until(
@@ -124,13 +124,13 @@ def extract_company_details(driver):
                 By.CSS_SELECTOR, "a.org-top-card-summary-info-list__info-item-link > span"
             ).text.strip()
             
-            print(f"✅ Successfully fetched details on attempt {attempt + 1}.")
+            log.info(f"✅ Successfully fetched details on attempt {attempt + 1}.")
             return data # Success! Return the data and exit the function.
 
         except (TimeoutException, StaleElementReferenceException, NoSuchElementException) as e:
-            print(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
+            log.warning(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
             if attempt == MAX_RETRIES - 1:
-                print("🛑 Maximum retries reached. Data extraction failed.")
+                log.warning("🛑 Maximum retries reached. Data extraction failed.")
                 return data # Return the default/partial data if all retries fail.
     # input(data)
     return data # Should only be reached if loop somehow finishes without breaking or returning
@@ -141,7 +141,7 @@ def collect_profiles_exhaustive(driver, company):
     It is resilient to UI variations and uses explicit waits for reliability.
     """
     url = company + 'people/'
-    print(url)
+    log.info(url)
     driver.get(url)
 
     # --- IMPROVEMENT 1: Make summary scraping resilient ---
@@ -157,19 +157,19 @@ def collect_profiles_exhaustive(driver, company):
         for attempt in range(MAX_RETRIES):
             try:
                 human_sleep()
-                print(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
+                log.info(f"--- Attempt {attempt + 1} of {MAX_RETRIES} ---")
                 company_data = extract_company_details(driver)
                 if not company_data:
                     raise NoSuchElementException
                 # If everything succeeded, break the loop
-                print(f"✅ Successfully fetched details on attempt {attempt + 1}.")
+                log.info(f"✅ Successfully fetched details on attempt {attempt + 1}.")
                 break
 
             except (TimeoutException, StaleElementReferenceException, NoSuchElementException) as e:
                 # Catching NoSuchElementException ensures we retry if a child element is missing
-                print(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
+                log.warning(f"❌ Attempt {attempt + 1} failed due to: {type(e).__name__}. Retrying...")
                 if attempt == MAX_RETRIES - 1:
-                    print("🛑 Maximum retries reached. Data extraction failed.")
+                    log.warning("🛑 Maximum retries reached. Data extraction failed.")
                     # Optionally raise the error here if you want the script to stop
                     # raise
                 # The loop will automatically continue to the next attempt
@@ -219,7 +219,7 @@ def linkedin_login(driver, email, password, profile, options, counter=0):
     if 'feed' in driver.current_url:
         return True
     if "guest_homepage" in driver.current_url:
-        print(driver.current_url)
+        log.info(driver.current_url)
     try:
         email_field = driver.find_element(By.ID, "username")
         if email_field:
@@ -250,10 +250,10 @@ def linkedin_login(driver, email, password, profile, options, counter=0):
             linkedin_login(driver, email=email, password=password, profile=profile, options=options, counter=counter+1)
     cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
     cookie_file = os.path.normpath(cookie_file)
-    print(cookie_file)
+    log.info(cookie_file)
     pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
     upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
-    print("[✔] Cookies saved!")
+    log.info("[✔] Cookies saved!")
     return True
 
 def save_screenshot_on_error(driver, company_name):
@@ -263,7 +263,7 @@ def save_screenshot_on_error(driver, company_name):
     os.makedirs(folder, exist_ok=True)
     filepath = os.path.join(folder, f"error_{timestamp}.png")
     driver.save_screenshot(filepath)
-    print(f"[!] Snapshot saved on error: {filepath}")
+    log.warning(f"[!] Snapshot saved on error: {filepath}")
 
 def use_cookies_or_login(driver, profile, options):
     profile_doc = jc_profiles.find_one({"profile": f'{profile}'})
@@ -278,7 +278,7 @@ def use_cookies_or_login(driver, profile, options):
     driver.get("https://www.linkedin.com/")
     # Assuming BASE_DIR is defined and imports are correct
     cookie_file = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "..", "cookies", f"linkedin_cookies{profile}.pkl"))
-    print(f"Cookie file path: {cookie_file}")
+    log.info(f"Cookie file path: {cookie_file}")
 
     # --- Helper to check if the user is successfully logged in ---
     def is_logged_in(driver):
@@ -288,7 +288,7 @@ def use_cookies_or_login(driver, profile, options):
     # --- Cookie Attempt ---
     if os.path.exists(cookie_file):
         try:
-            print("[*] Trying cookies login...")
+            log.info("[*] Trying cookies login...")
             cookies = pickle.load(open(cookie_file, "rb"))
             
             for cookie in cookies:
@@ -297,7 +297,7 @@ def use_cookies_or_login(driver, profile, options):
                 try:
                     driver.add_cookie(cookie)
                 except Exception as ce:
-                    print(f"[!] Skipped a cookie: {ce}")
+                    log.warning(f"[!] Skipped a cookie: {ce}")
             
             driver.refresh()
             human_sleep(2, 5) # Wait for page refresh and load
@@ -325,19 +325,19 @@ def use_cookies_or_login(driver, profile, options):
             
             # If still not logged in, cookies failed. Fall through to manual login.
             if not is_logged_in(driver):
-                print("[-] Cookies invalid/expired, falling back to manual login.")
+                log.info("[-] Cookies invalid/expired, falling back to manual login.")
                 # The manual login will handle saving new cookies upon success
                 return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 3 (Manual login)
 
         except Exception as e:
-            print(f"[-] Error during cookie load/check ({e}). Falling back to manual login.")
+            log.warning(f"[-] Error during cookie load/check ({e}). Falling back to manual login.")
             # The manual login will handle saving new cookies upon success
             return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 4 (Manual login)
             
     # --- Manual Login (Cookie file did not exist) ---
     else:
         driver.get('https://www.linkedin.com/login?fromSignIn=true')
-        print("[!] Cookies file not found, logging in manually.")
+        log.warning("[!] Cookies file not found, logging in manually.")
         # The manual login will return True/False and save cookies on success
         return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 5 (Manual login)
 
@@ -389,12 +389,12 @@ def get_scrollable_div(driver, company = False, timeout=10):
 
 def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay=(0.8, 1.6)):
     for _ in range(1):
-        print(_+1)
+        log.info(_+1)
         
         # Get the scrollable element
         scrollable_div = get_scrollable_div(driver, company=company)
         if not scrollable_div:
-            print("[-] Scrollable div not found, skipping.")
+            log.info("[-] Scrollable div not found, skipping.")
             return
 
         # Reset scroll to top
@@ -409,7 +409,7 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
                     "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
                     scrollable_div, step
                 )
-                print(f"[+] Scroll iteration {i+1}/{iterations}")
+                log.info(f"[+] Scroll iteration {i+1}/{iterations}")
                 time.sleep(random.uniform(*delay))
         
         # Locate all job cards (the divs containing data-job-id)
@@ -417,7 +417,7 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
             By.XPATH,
             "//div[@data-job-id]"
         )
-        print(f"[+] Found {len(job_cards)} job cards")
+        log.info(f"[+] Found {len(job_cards)} job cards")
         
         if not jobs:
             job_cards = driver.find_elements(
@@ -443,10 +443,10 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
                 # We use time.sleep to pause the script.
                 time.sleep(impression_delay_ms / 1000.0)
                 
-                print(f"[+] Simulating {impression_delay_ms}ms impression on job card #{idx}")
+                log.info(f"[+] Simulating {impression_delay_ms}ms impression on job card #{idx}")
                 
             except Exception as e:
-                print(f"[-] Error simulating impression on card #{idx}: {e}")
+                log.error(f"[-] Error simulating impression on card #{idx}: {e}")
 
         # The commented-out code for clicking is removed, as the goal was just to implement the impression.
         

@@ -1,5 +1,6 @@
 from jc_scripts.core.linkedin.helpers.queue_helpers import publish_to_queue
 from jc_scripts.core.db import get_jc_collection, upsert
+from jc_scripts.core.logger import log
 
 companies = get_jc_collection('jobsconfirmed', 'companies')
 
@@ -15,4 +16,4 @@ for company in companies:
         "url": company_link
     }
     publish_to_queue("companies_queue", message)
-    print(f"Queued: {message}")
+    log.info(f"Queued: {message}")

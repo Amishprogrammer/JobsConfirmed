@@ -101,7 +101,7 @@ class LinkedInScraper:
                 except Exception as e:
                     # If plain string
                     company_name = message
-                print(company_name)
+                log.info(company_name)
                 company_name = company_name.strip().replace('"','').replace("'",'')
                 log.info(f"Collecting profiles for: {company_name}")
                 profiles = collect_profiles_exhaustive(driver, company_name)

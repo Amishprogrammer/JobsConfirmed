@@ -46,7 +46,7 @@ def collect_companies(driver):
     combination of job, keyword, and experience filter used to find it.
     """
     count = 0
-    for x in "wertyuiopasdfghjklzxcvbnmq":
+    for x in "ertyuiopasdfghjklzxcvbnmqw":
         search_url = f"https://www.linkedin.com/search/results/companies/?keywords={x}&origin=GLOBAL_SEARCH_HEADER&sid=_VN"
         log.info(f"Navigating to companies with name contaning {x}: {search_url}")
         driver.get(search_url)
@@ -71,6 +71,7 @@ def collect_companies(driver):
             company_links = [a.get_attribute("href") for a in company_cards]
             new_company_found = 0
             log.info(f"[+] Number of company on page: {len(company_links)}")
+            log.info(f"Searching for {x} letter...")
             for link in company_links:
                 try:
                     company_name = extract_company_name(link)
