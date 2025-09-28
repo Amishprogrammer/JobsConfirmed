@@ -6,6 +6,8 @@ from bson import ObjectId
 import argparse
 import datetime
 import time
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, upsert
@@ -58,12 +60,22 @@ class LinkedInScraper:
         try:
             driver.get(f"{profile_url}/recent-activity/all/")
             human_sleep()
-            human_scroll(driver, steps=3)
-            page_text = driver.find_element(By.TAG_NAME, "main").text
-            if not page_text.strip():
-                page_text = driver.find_element(By.TAG_NAME, "body").text
-            page_text = page_text.lower()
-            return contains_keyword(page_text)
+            try:
+                while True:
+                    human_scroll(driver, steps=2)
+                    show_more_button = WebDriverWait(driver, 5).until(
+                        EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
+                    )
+                    driver.execute_script("arguments[0].click();", show_more_button)
+                    log.info("Clicked 'Show more results'...")
+                    human_sleep(3, 5) # Sleep here is okay to wait for XHR call to finish
+            except:
+                human_scroll(driver, steps=3)
+                page_text = driver.find_element(By.TAG_NAME, "main").text
+                if not page_text.strip():
+                    page_text = driver.find_element(By.TAG_NAME, "body").text
+                page_text = page_text.lower()
+                return contains_keyword(page_text)
         except Exception as e:
             log.error(f"Error checking profile {profile_url}: {e}")
             save_screenshot_on_error(driver, "find_resume_error")
