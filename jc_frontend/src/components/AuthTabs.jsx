@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
+import CaptchaCanvas from "./CaptchaCanvas";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -12,7 +13,13 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
+  const [captchaValueCollege, setCaptchaValueCollege] = useState("");
+  const [captchaInputCollege, setCaptchaInputCollege] = useState("");
+  const [captchaValueStudent, setCaptchaValueStudent] = useState("");
+  const [captchaInputStudent, setCaptchaInputStudent] = useState("");
   const navigate = useNavigate();
+  const captchaRefCollege = useRef();
+  const captchaRefStudent = useRef();
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
@@ -52,8 +59,12 @@ export default function AuthTabs() {
 
   const handleStudentRegister = async (e) => {
     e.preventDefault();
-    console.log(studentData);
     try {
+      if (captchaInputStudent.trim() !== captchaValueStudent.trim()) {
+        captchaRefStudent.current.regenerate();
+        setCaptchaInputStudent("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/students/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -106,6 +117,11 @@ export default function AuthTabs() {
     e.preventDefault();
 
     try {
+      if (captchaInputCollege.trim() !== captchaValueCollege.trim()) {
+        captchaRefCollege.current.regenerate();
+        setCaptchaInputCollege("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -185,15 +201,19 @@ export default function AuthTabs() {
 
   const handleStudentLogin = async (e) => {
     e.preventDefault();
-
     try {
+      if (captchaInputStudent.trim() !== captchaValueStudent.trim()) {
+        captchaRefStudent.current.regenerate();
+        setCaptchaInputStudent("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: studentData.email,
           password: studentData.password,
-        })
+        }),
       });
 
       const data = await res.json();
@@ -215,15 +235,19 @@ export default function AuthTabs() {
 
   const handleCollegeLogin = async (e) => {
     e.preventDefault();
-
     try {
+      if (captchaInputCollege.trim() !== captchaValueCollege.trim()) {
+        captchaRefCollege.current.regenerate();
+        setCaptchaInputCollege("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: collegeData.email,
           password: collegeData.password,
-        })
+        }),
       });
 
       const data = await res.json();
@@ -360,6 +384,21 @@ export default function AuthTabs() {
                   onChange={handleStudentChange}
                   pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
                   title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                  required
+                />
+              </Form.Group>
+              <Form.Group className="mb-2 d-flex justify-content-center">
+                <CaptchaCanvas ref={captchaRefStudent} onChange={setCaptchaValueStudent} />
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Control
+                  type="text"
+                  placeholder="Enter captcha"
+                  value={captchaInputStudent}
+                  onChange={(e) => setCaptchaInputStudent(e.target.value)}
+                  minLength={6}
+                  maxLength={6}
                   required
                 />
               </Form.Group>
@@ -569,6 +608,21 @@ export default function AuthTabs() {
                   maxLength={24}
                   pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
                   title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                  required
+                />
+              </Form.Group>
+              <Form.Group className="mb-2 d-flex justify-content-center">
+                <CaptchaCanvas ref={captchaRefCollege} onChange={setCaptchaValueCollege} />
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Control
+                  type="text"
+                  placeholder="Enter captcha"
+                  value={captchaInputCollege}
+                  onChange={(e) => setCaptchaInputCollege(e.target.value)}
+                  minLength={6}
+                  maxLength={6}
                   required
                 />
               </Form.Group>

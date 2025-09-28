@@ -110,12 +110,12 @@ useEffect(() => {
             className="border rounded mb-3 p-3"
           >
             <div
-              className="d-flex justify-content-between align-items-center"
+              className="d-flex flex-wrap justify-content-between align-items-center"
               style={{ cursor: "pointer" }}
               onClick={() => setOpenId(openId === alert._id ? null : alert._id)}
             >
               <h5 className="mb-0">{alert.job.job_title}</h5>
-              <div>
+              <div className="justify-content-right">
                 <Badge bg="info" className="me-2">
                   {getExperienceLabel(alert.experience)}
                 </Badge>
@@ -124,7 +124,7 @@ useEffect(() => {
                     Easy Apply
                   </Badge>
                 )}
-                {alert.latest && <Badge bg="success">Latest</Badge>}
+                {alert.latest && <Badge bg="success" className="me-2">Latest</Badge>}
               </div>
             </div>
 

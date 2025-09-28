@@ -9,8 +9,8 @@ import DisplayAlerts from "./DisplayAlerts";
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("alerts");
-  const [collapsed, setCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState("");
+  const [collapsed, setCollapsed] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
   const [keywordId, setKeywordId] = useState("");
   const [keyword, setKeyword] = useState(null);
