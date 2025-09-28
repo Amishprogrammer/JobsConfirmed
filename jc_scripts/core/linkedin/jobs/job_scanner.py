@@ -14,7 +14,6 @@ from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
-from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
 # --- MongoDB Collection Setup ---
 jobs = get_jc_collection('jobsconfirmed','jobs')
@@ -234,7 +233,7 @@ if __name__ == "__main__":
     parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
     args = parser.parse_args()
     driver, options = create_driver(session_id=args.session_id, headless=True)
-    use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
+    use_cookies_or_login(driver, args.session_id, options)
     log.info("Driver ready and logged in, waiting for jobs...")
     args = parser.parse_args()
     try:
