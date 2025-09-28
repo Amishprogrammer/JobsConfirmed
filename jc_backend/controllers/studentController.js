@@ -1,4 +1,5 @@
 const Student = require("../models/Student");
+const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -24,7 +25,6 @@ exports.registerStudent = async (req, res) => {
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    console.log(req.body);
     const student = new Student({
       name,
       email,
@@ -63,7 +63,7 @@ exports.getStudents = async (req, res) => {
 // Login student
 exports.loginStudent = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, location, deviceInfo } = req.body;
     const student = await Student.findOne({ email });
     if (!student) {
       return res.status(400).json({ message: "Invalid credentials" });
@@ -77,8 +77,23 @@ exports.loginStudent = async (req, res) => {
     const token = jwt.sign(
       { id: student._id, role: "student", email: student.email },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "12h" }
     );
+
+    LoginHistory.create({
+      userAgent: deviceInfo?.userAgent || "",
+      platform: deviceInfo?.platform || "",
+      language: deviceInfo?.language || "",
+      screenWidth: deviceInfo?.screenWidth || 0,
+      screenHeight: deviceInfo?.screenHeight || 0,
+      timezone: deviceInfo?.timezone || "",
+      isMobile: deviceInfo?.isMobile || false,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      role: "student",
+      student: student._id,
+      college: student.college,
+    });
 
     res.json({
       message: "Login successful",

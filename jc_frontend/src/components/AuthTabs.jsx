@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
+import { use } from "react";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -17,9 +18,61 @@ export default function AuthTabs() {
   const [captchaInputCollege, setCaptchaInputCollege] = useState("");
   const [captchaValueStudent, setCaptchaValueStudent] = useState("");
   const [captchaInputStudent, setCaptchaInputStudent] = useState("");
+  const [location, setLocation] = useState(null);
+  const [locationError, setLocationError] = useState("");
+  const [deviceInfo, setDeviceInfo] = useState({});
   const navigate = useNavigate();
   const captchaRefCollege = useRef();
   const captchaRefStudent = useRef();
+
+  const getLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by your browser");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+        setLocation(coords);
+      },
+      (err) => {
+        setLocationError(err.message);
+      }
+    );
+  };
+
+  useEffect(() => {
+    getLocation();
+  }, []);
+
+  function getDeviceInfo() {
+    const { userAgent, platform, language } = navigator;
+
+    const screenWidth = window.screen.width;
+    const screenHeight = window.screen.height;
+
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    const isMobile = /Mobi|Android/i.test(userAgent);
+
+    return {
+      userAgent,
+      platform,
+      language,
+      screenWidth,
+      screenHeight,
+      timezone,
+      isMobile,
+    };
+  }
+
+  useEffect(() => {
+    setDeviceInfo(getDeviceInfo());
+  }, []);
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
@@ -207,19 +260,27 @@ export default function AuthTabs() {
         setCaptchaInputStudent("");
         throw new Error("Captcha does not match. Please try again.");
       }
+
+      if (!location) {
+        throw new Error(
+          locationError || "Unable to fetch location. Refresh and try again."
+        );
+      }
+
       const res = await fetch(`${BACKEND_API_URL}/api/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: studentData.email,
           password: studentData.password,
+          location: location,
+          deviceInfo: deviceInfo,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Login failed");
 
-      console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
       const { name, email } = data.student;
       localStorage.setItem("student", JSON.stringify({ name, email }));
@@ -241,19 +302,26 @@ export default function AuthTabs() {
         setCaptchaInputCollege("");
         throw new Error("Captcha does not match. Please try again.");
       }
+
+      if (!location) {
+        throw new Error(
+          locationError || "Unable to fetch location. Refresh and try again."
+        );
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: collegeData.email,
           password: collegeData.password,
+          location: location,
+          deviceInfo: deviceInfo,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Login failed");
 
-      console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
       const { name, email } = data.college;
       localStorage.setItem("college", JSON.stringify({ name, email }));
@@ -388,7 +456,10 @@ export default function AuthTabs() {
                 />
               </Form.Group>
               <Form.Group className="mb-2 d-flex justify-content-center">
-                <CaptchaCanvas ref={captchaRefStudent} onChange={setCaptchaValueStudent} />
+                <CaptchaCanvas
+                  ref={captchaRefStudent}
+                  onChange={setCaptchaValueStudent}
+                />
               </Form.Group>
 
               <Form.Group className="mb-3">
@@ -612,7 +683,10 @@ export default function AuthTabs() {
                 />
               </Form.Group>
               <Form.Group className="mb-2 d-flex justify-content-center">
-                <CaptchaCanvas ref={captchaRefCollege} onChange={setCaptchaValueCollege} />
+                <CaptchaCanvas
+                  ref={captchaRefCollege}
+                  onChange={setCaptchaValueCollege}
+                />
               </Form.Group>
 
               <Form.Group className="mb-3">
