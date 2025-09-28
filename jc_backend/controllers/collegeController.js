@@ -1,4 +1,5 @@
 const College = require("../models/College");
+const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -83,7 +84,7 @@ exports.registerCollege = async (req, res) => {
 
 exports.loginCollege = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, location, deviceInfo } = req.body;
     const college = await College.findOne({ email });
     if (!college) {
       return res.status(400).json({ message: "Invalid credentials" });
@@ -97,8 +98,23 @@ exports.loginCollege = async (req, res) => {
     const token = jwt.sign(
       { id: college._id, role: "college", email: college.email },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "12h" }
     );
+
+    LoginHistory.create({
+      user: college._id,
+      userAgent: deviceInfo?.userAgent || "",
+      platform: deviceInfo?.platform || "",
+      language: deviceInfo?.language || "",
+      screenWidth: deviceInfo?.screenWidth || 0,
+      screenHeight: deviceInfo?.screenHeight || 0,
+      timezone: deviceInfo?.timezone || "",
+      isMobile: deviceInfo?.isMobile || false,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      role: "college",
+      college: college._id,
+    });
 
     res.json({
       message: "Login successful",
@@ -111,6 +127,7 @@ exports.loginCollege = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Login error:", error.message);
     res.status(500).json({ message: "Error logging in", error: error.message });
   }
 };
