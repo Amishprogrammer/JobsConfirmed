@@ -1,18 +1,26 @@
 import React, { useState } from "react";
-import { Button, Nav } from "react-bootstrap";
+import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { FaHome, FaUser, FaBell, FaSignOutAlt, FaBars } from "react-icons/fa";
+import { FaUser, FaBell, FaSignOutAlt, FaBars } from "react-icons/fa";
+import AddAlerts from "./AddAlerts";
+import DisplayKeywords from "./DisplayKeywords";
+import DisplayAlerts from "./DisplayAlerts";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("home");
-  const [collapsed, setCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState("");
+  const [collapsed, setCollapsed] = useState(true);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [keywordId, setKeywordId] = useState("");
+  const [keyword, setKeyword] = useState(null);
+  const [reloadKeywords, setReloadKeywords] = useState(0);
 
   const navigate = useNavigate();
   const role = localStorage.getItem("role");
   const user = JSON.parse(localStorage.getItem(role));
   const token = localStorage.getItem("token");
+  const college_id = localStorage.getItem("college_id");
 
   let rolePlural;
 
@@ -46,18 +54,61 @@ export default function Dashboard() {
     }
   };
 
+  const confirmLogout = () => {
+    setShowConfirm(false);
+    handleLogout();
+  };
+
+  const onKeywordClick = (keyword_id, keyword) => {
+    setKeywordId(keyword_id);
+    setKeyword(keyword);
+  };
+
+  const onBackClick = () => {
+    setKeyword(null);
+    setKeywordId("");
+  };
+
   const renderContent = () => {
     switch (activeTab) {
-      case "home":
-        return <div>Home Content</div>;
+      case "alerts":
+        return (
+          <div>
+            {keyword ? (
+              <DisplayAlerts
+                token={token}
+                keywordId={keywordId}
+                keyword={keyword}
+                onBackClick={onBackClick}
+                BACKEND_API_URL={BACKEND_API_URL}
+                email={user.email}
+                role={role}
+              />
+            ) : (
+              <>
+                <AddAlerts
+                  role={role}
+                  token={token}
+                  college_id={college_id}
+                  BACKEND_API_URL={BACKEND_API_URL}
+                  setReloadKeywords={setReloadKeywords}
+                  email={user.email}
+                />
+                <DisplayKeywords
+                  token={token}
+                  college_id={college_id}
+                  onKeywordClick={onKeywordClick}
+                  BACKEND_API_URL={BACKEND_API_URL}
+                  reloadKeywords={reloadKeywords}
+                  email={user.email}
+                  role={role}
+                />
+              </>
+            )}
+          </div>
+        );
       case "profile":
         return <div>Profile Content</div>;
-      case "alerts":
-        return <div>Alerts Content</div>;
-      case "other":
-        return <div>Other Content</div>;
-      default:
-        return null;
     }
   };
   return (
@@ -83,31 +134,51 @@ export default function Dashboard() {
 
         {/* Nav links */}
         <Nav className="flex-column w-100 mt-3">
-
           <Nav.Link
             className={`text-white d-flex align-items-center ${
-                activeTab === "alerts" ? "fw-bold" : ""
+              activeTab === "alerts" ? "fw-bold" : ""
             }`}
             onClick={() => setActiveTab("alerts")}
           >
             <FaBell className="me-2" /> {!collapsed && "Alerts"}
           </Nav.Link>
-            <Nav.Link
-              className={`text-white d-flex align-items-center ${
-                activeTab === "profile" ? "fw-bold" : ""
-              }`}
-              onClick={() => setActiveTab("profile")}
-            >
-              <FaUser className="me-2" /> {!collapsed && "Profile"}
-            </Nav.Link>
-  
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "profile" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("profile")}
+          >
+            <FaUser className="me-2" /> {!collapsed && "Profile"}
+          </Nav.Link>
 
           <Nav.Link
             className="text-danger mt-auto d-flex align-items-center"
-            onClick={handleLogout}
+            onClick={() => setShowConfirm(true)} // open confirm modal
           >
             <FaSignOutAlt className="me-2" /> {!collapsed && "Logout"}
           </Nav.Link>
+
+          <Modal
+            show={showConfirm}
+            onHide={() => setShowConfirm(false)}
+            centered
+            backdrop="static"
+          >
+            <Modal.Body>
+              <div>Are you sure you want to logout?</div>
+              <div className="d-flex justify-content-end gap-2">
+                <Button variant="dark" onClick={confirmLogout}>
+                  Yes
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowConfirm(false)}
+                >
+                  No
+                </Button>
+              </div>
+            </Modal.Body>
+          </Modal>
         </Nav>
       </div>
 
