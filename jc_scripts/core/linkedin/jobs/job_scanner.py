@@ -14,7 +14,6 @@ from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
-from jc_scripts.core import LINKEDIN_MAIL, LINKEDIN_PASSWORD
 
 # --- MongoDB Collection Setup ---
 jobs = get_jc_collection('jobsconfirmed','jobs')
@@ -34,16 +33,18 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
     and inserts a unique job alert into the database for every unique
     combination of job, keyword, and experience filter used to find it.
     """
+    initial_id = scroll_and_click_jobs(driver, iterations=5, delay=(1, 3), jobs=True)
     latest_flag = 'f_TPR=r1800&' if latest else ''
     under_10 = 'f_EA=true&' if under10 else ''
     experience_flag = 'f_E='
+    experience_link = experience_flag + "1&"
+    search_url = f"https://www.linkedin.com/jobs/search-results/?{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+    log.info(f"Navigating to search URL for experience level {x}: {search_url}")
+    driver.get(search_url)
     count = 0
     for x in range(1, 5):
         experience_link = experience_flag + f"{x}&"
-        search_url = (
-            f"https://www.linkedin.com/jobs/search-results/?{experience_link}{latest_flag}{under_10}"
-            f"keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
-        )
+        search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={"%20".join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
         driver.get(search_url)
         if "session_redirect" in driver.current_url:
@@ -232,7 +233,7 @@ if __name__ == "__main__":
     parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
     args = parser.parse_args()
     driver, options = create_driver(session_id=args.session_id, headless=True)
-    use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, args.session_id, options)
+    use_cookies_or_login(driver, args.session_id, options)
     log.info("Driver ready and logged in, waiting for jobs...")
     args = parser.parse_args()
     try:

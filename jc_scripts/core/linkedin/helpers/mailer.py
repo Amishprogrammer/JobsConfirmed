@@ -2,6 +2,7 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import pandas as pd
 import smtplib
+from jc_scripts.core.logger import log
 
 def load_template(path="email_template.html") -> str:
     """Load the email template from file."""
@@ -40,7 +41,7 @@ def send_all_jobs_in_one_mail(
     server.login(sender_email, sender_password)
     try:
         server.sendmail(sender_email, recipients, msg.as_string())
-        print(f"✅ Sent one email to {len(recipients)} people with {len(df)} jobs")
+        log.info(f"✅ Sent one email to {len(recipients)} people with {len(df)} jobs")
     except Exception as e:
-        print(f"❌ Failed to send: {e}")
+        log.warning(f"❌ Failed to send: {e}")
     server.quit()

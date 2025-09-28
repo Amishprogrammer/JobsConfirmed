@@ -219,7 +219,7 @@ all_institutions_data = []
 session = requests.Session()
 session.headers.update(headers)
 
-print("Starting to scrape paginated result pages...")
+log.info("Starting to scrape paginated result pages...")
 
 for debut in range(start_page, end_page + 1, step):
     payload = base_payload.copy()
@@ -229,7 +229,7 @@ for debut in range(start_page, end_page + 1, step):
     for attempt in range(1, max_retries + 1):
         try:
             resp = session.post(BASE_URL, data=payload, timeout=20)
-            print(f"[{debut}] HTTP {resp.status_code} (attempt {attempt})")
+            log.info(f"[{debut}] HTTP {resp.status_code} (attempt {attempt})")
 
             if resp.status_code == 200:
                 soup = BeautifulSoup(resp.text, "html.parser")
@@ -241,33 +241,33 @@ for debut in range(start_page, end_page + 1, step):
                         full_link = urljoin(BASE_URL, a['href'])
                         all_detail_links.add(full_link)
                 
-                print(f"[success] Collected links from debut={debut}. Total links so far: {len(all_detail_links)}")
+                log.info(f"[success] Collected links from debut={debut}. Total links so far: {len(all_detail_links)}")
                 success = True
                 break
             else:
-                print(f"[warn] Non-200 status. Sleeping {retry_delay}s then retry.")
+                log.warning(f"[warn] Non-200 status. Sleeping {retry_delay}s then retry.")
                 time.sleep(retry_delay)
         except requests.RequestException as e:
-            print(f"[error] Request failed for debut={debut}: {e}. Attempt {attempt}/{max_retries}")
+            log.error(f"[error] Request failed for debut={debut}: {e}. Attempt {attempt}/{max_retries}")
             time.sleep(retry_delay * attempt)
 
     if not success:
-        print(f"[fail] Could not fetch debut={debut} after {max_retries} attempts. Continuing to next.")
+        log.error(f"[fail] Could not fetch debut={debut} after {max_retries} attempts. Continuing to next.")
 
 
     time.sleep(random.uniform(1.0, 3.0))
 
 
 detail_links_list = list(all_detail_links)
-print(f"\nFinished collecting links. Found a total of {len(detail_links_list)} unique detail links.")
+log.info(f"\nFinished collecting links. Found a total of {len(detail_links_list)} unique detail links.")
 
 
-print("Starting to fetch and parse individual detail pages...")
+log.info("Starting to fetch and parse individual detail pages...")
 count = 0
 for i, link in enumerate(detail_links_list, 1):
     try:
         r = session.get(link, timeout=10)
-        print(f"[{i}/{len(detail_links_list)}] Fetched {link} with status: {r.status_code}")
+        log.info(f"[{i}/{len(detail_links_list)}] Fetched {link} with status: {r.status_code}")
         
         if r.status_code == 200:
 
@@ -275,12 +275,12 @@ for i, link in enumerate(detail_links_list, 1):
             if safe_insert(colleges, {"iau_id": institution_data.get("iau_id")}, institution_data):
                 count += 1
         else:
-            print(f"[warn] Non-200 status for {link}. Skipping.")
+            log.warning(f"Non-200 status for {link}. Skipping.")
         
     except requests.RequestException as e:
-        print(f"[{i}/{len(detail_links_list)}] Failed to fetch {link}, error: {e}")
+        log.error(f"[{i}/{len(detail_links_list)}] Failed to fetch {link}, error: {e}")
 
 
     time.sleep(random.uniform(0.5, 1.5))
 
-print(f"\nCompleted fetching detail pages. Successfully stored {count} new institutions in the database.")
+log.info(f"\nCompleted fetching detail pages. Successfully stored {count} new institutions in the database.")
