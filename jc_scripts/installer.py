@@ -1,5 +1,6 @@
 import subprocess
 import time
+from jc_scripts.core.logger import log
 
 def install_package(pkg):
     try:
@@ -22,34 +23,34 @@ def install_requirements(file_path):
     failed_twice = []
 
     for pkg in packages:
-        print(f"Installing {pkg} (1st attempt)...")
+        log.info(f"Installing {pkg} (1st attempt)...")
         ok, msg = install_package(pkg)
         if ok:
-            print(f"✓ Successfully installed: {pkg}")
+            log.info(f"✓ Successfully installed: {pkg}")
             success.append(pkg)
         else:
-            print(f"✗ Failed to install {pkg} on first attempt.")
+            log.warning(f"✗ Failed to install {pkg} on first attempt.")
             failed_once.append((pkg, msg))
 
     # Retry failed packages once
     for pkg, _ in failed_once:
-        print(f"Retrying {pkg} (2nd attempt)...")
+        log.info(f"Retrying {pkg} (2nd attempt)...")
         time.sleep(1) # Optional: slight delay between retries
         ok, msg = install_package(pkg)
         if ok:
-            print(f"✓ Successfully installed on retry: {pkg}")
+            log.info(f"✓ Successfully installed on retry: {pkg}")
             success.append(pkg)
         else:
-            print(f"✗ Failed again: {pkg}")
+            log.warning(f"✗ Failed again: {pkg}")
             failed_twice.append((pkg, msg))
 
-    print("\n\nSummary:")
-    print("✅ Installed successfully:")
+    log.info("Summary:")
+    log.info("✅ Installed successfully:")
     for s in success:
-        print(f" - {s}")
-    print("\n❌ Failed permanently after 2 attempts:")
+        log.info(f" - {s}")
+    log.info("❌ Failed permanently after 2 attempts:")
     for f, err in failed_twice:
-        print(f" - {f}: {err.splitlines()[0] if err else 'Unknown error'}")
+        log.error(f" - {f}: {err.splitlines()[0] if err else 'Unknown error'}")
 
 # Replace with the actual path if necessary
 install_requirements('jc_scripts\\requirements3_12.txt')

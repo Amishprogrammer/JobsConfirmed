@@ -1,5 +1,5 @@
 from jc_scripts.core.db import get_jc_collection, safe_insert
-
+from jc_scripts.core.logger import log
 ranges = [
     {"_id": "68d6c94864123f2bc8943010", "label": "1 - 5000", "value": 0, "createdAt": "2025-09-25T17:42:34.557Z", "updatedAt": "2025-09-25T17:42:34.557Z"},
     {"_id": "68d6c94864123f2bc8943011", "label": "5001 - 10000", "value": 1, "createdAt": "2025-09-25T17:42:34.557Z", "updatedAt": "2025-09-25T17:42:34.557Z"},
@@ -22,4 +22,4 @@ for r in ranges:
     doc = {k: v for k, v in r.items() if k not in ["_id", "createdAt", "updatedAt"]}
     safe_insert(student_ranges_col, {"label": doc["label"]}, doc)
 
-print("Data inserted successfully!")
+log.info("Data inserted successfully!")
