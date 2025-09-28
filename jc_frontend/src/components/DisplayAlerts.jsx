@@ -116,15 +116,15 @@ useEffect(() => {
             >
               <h5 className="mb-0">{alert.job.job_title}</h5>
               <div className="justify-content-right">
-                <Badge bg="info" className="me-2">
+                <Badge bg="info" className="m-2">
                   {getExperienceLabel(alert.experience)}
                 </Badge>
                 {alert.ease && (
-                  <Badge bg="primary" className="me-2">
+                  <Badge bg="primary" className="m-2">
                     Easy Apply
                   </Badge>
                 )}
-                {alert.latest && <Badge bg="success" className="me-2">Latest</Badge>}
+                {alert.latest && <Badge bg="success" className="m-2">Latest</Badge>}
               </div>
             </div>
 
