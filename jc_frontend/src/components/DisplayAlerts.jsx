@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
-import { Button } from "react-bootstrap";
+import React, { useEffect, useState, useRef, useCallback } from "react";
+import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaArrowLeft } from "react-icons/fa";
 import { formatKeyword } from "../utils/KeywordFormatter";
+import { formatDateTime } from "../utils/DateTimeFormatter";
 
 export default function DisplayAlerts({
   token,
@@ -9,32 +10,85 @@ export default function DisplayAlerts({
   keyword,
   onBackClick,
   BACKEND_API_URL,
+  email,
+  role
 }) {
   const [alerts, setAlerts] = useState([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [openId, setOpenId] = useState(null);
+
+  const observer = useRef();
+
+  const lastAlertRef = useCallback(
+    (node) => {
+      if (loading) return;
+      if (observer.current) observer.current.disconnect();
+      observer.current = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setPage((prevPage) => prevPage + 1);
+        }
+      });
+      if (node) observer.current.observe(node);
+    },
+    [loading, hasMore]
+  );
 
   useEffect(() => {
-    const fetchAlerts = async () => {
-      try {
-        const res = await fetch(`${BACKEND_API_URL}/api/alerts/${keywordId}`, {
-          headers: {
+    setAlerts([])
+    setPage(1);
+    setHasMore(true);
+  }, [keywordId]);
+
+useEffect(() => {
+  const fetchAlerts = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `${BACKEND_API_URL}/api/job-alerts/${keywordId}?page=${page}&limit=10`,
+        {
+          headers: { 
             Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role })
           },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setAlerts(data);
-        } else {
-          console.error("Failed to fetch alerts");
         }
-      } catch (err) {
-        console.error(err);
+      );
+      if (res.ok) {
+        const data = await res.json();
+
+        setAlerts((prev) =>
+          page === 1 ? data.alerts : [...prev, ...data.alerts] // reset for page 1
+        );
+
+        setHasMore(page < data.totalPages);
+      } else {
+        console.error("Failed to fetch alerts");
       }
-    };
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    if (keywordId) fetchAlerts();
-  }, [keywordId, keyword, token, BACKEND_API_URL]);
+  if (keywordId) fetchAlerts();
+}, [keywordId, page, token, BACKEND_API_URL]);
 
-  return (
+  const getExperienceLabel = (exp) => {
+    switch (exp) {
+      case 1:
+        return "Intern";
+      case 2:
+        return "Entry Level";
+      case 3:
+        return "Mid Level";
+      case 4:
+        return "Senior Level";
+    }
+  };
+
+ return (
     <div>
       {/* Back button */}
       <Button
@@ -45,35 +99,73 @@ export default function DisplayAlerts({
         <FaArrowLeft className="me-2" /> Back
       </Button>
 
-      <h4>
-        Alerts for{" "}
-        {formatKeyword(keyword)}
-      </h4>
-      {alerts.length > 0 ? (
-        alerts.map((alert) => (
-          <div key={alert._id} className="p-3 mb-2 border rounded">
-            <p>
-              <strong>Experience:</strong> {alert.experience}
-            </p>
-            <p>
-              <strong>Latest:</strong> {alert.latest ? "Yes" : "No"}
-            </p>
-            <p>
-              <strong>Ease:</strong> {alert.ease ? "Yes" : "No"}
-            </p>
-            <p>
-              <strong>Created:</strong>{" "}
-              {new Date(alert.createdAt).toLocaleString()}
-            </p>
-            <p>
-              <strong>Updated:</strong>{" "}
-              {new Date(alert.updatedAt).toLocaleString()}
-            </p>
+      <h4 className="mb-3">Job Alerts for {formatKeyword(keyword)}</h4>
+
+      {alerts.map((alert, index) => {
+        const isLast = index === alerts.length - 1;
+        return (
+          <div
+            key={`${alert._id}-${index}`}
+            ref={isLast ? lastAlertRef : null}
+            className="border rounded mb-3 p-3"
+          >
+            <div
+              className="d-flex justify-content-between align-items-center"
+              style={{ cursor: "pointer" }}
+              onClick={() => setOpenId(openId === alert._id ? null : alert._id)}
+            >
+              <h5 className="mb-0">{alert.job.job_title}</h5>
+              <div>
+                <Badge bg="info" className="me-2">
+                  {getExperienceLabel(alert.experience)}
+                </Badge>
+                {alert.ease && (
+                  <Badge bg="primary" className="me-2">
+                    Easy Apply
+                  </Badge>
+                )}
+                {alert.latest && <Badge bg="success">Latest</Badge>}
+              </div>
+            </div>
+
+            <Collapse in={openId === alert._id}>
+              <div className="mt-3">
+                <p>
+                  <strong>Source:</strong> {alert.job.source}
+                </p>
+                <p>
+                  <strong>Company:</strong> {alert.job.company}
+                </p>
+                <p>
+                  <strong>Location:</strong> {alert.job.location}
+                </p>
+                <p>
+                  <strong>Job Link:</strong>{" "}
+                  <a
+                    href={alert.job.job_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-decoration-none"
+                  >
+                    View Job
+                  </a>
+                </p>
+                <p>
+                  <strong>Posted On:</strong>{" "}
+                  {formatDateTime(alert.job.posted_on)}
+                </p>
+              </div>
+            </Collapse>
           </div>
-        ))
-      ) : (
-        <p>No alerts found for this keyword.</p>
+        );
+      })}
+
+      {loading && (
+        <div className="text-center">
+          <Spinner animation="border" />
+        </div>
       )}
+      {!hasMore && !loading && <p className="text-center">No more alerts</p>}
     </div>
   );
 }

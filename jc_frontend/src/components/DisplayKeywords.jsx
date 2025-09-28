@@ -7,6 +7,9 @@ export default function DisplayKeywords({
   college_id,
   onKeywordClick,
   BACKEND_API_URL,
+  reloadKeywords,
+  email,
+  role
 }) {
   const [keywords, setKeywords] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,11 +23,23 @@ export default function DisplayKeywords({
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
-            },
+              Key: JSON.stringify({ email: email, role: role })
+            }
           }
         );
         const data = await response.json();
-        setKeywords(data.keywords || []);
+        setKeywords((data.keywords || []).sort((a, b) => {
+          const keywordA = a.keyword.toLowerCase();
+          const keywordB = b.keyword.toLowerCase();
+
+          if (keywordA < keywordB) {
+            return -1;
+          }
+          if (keywordA > keywordB) {
+            return 1;
+          }
+          return 0;
+        }));
       } catch (err) {
         console.error("Error fetching keywords:", err);
       } finally {
@@ -33,7 +48,7 @@ export default function DisplayKeywords({
     };
 
     if (college_id) fetchKeywords();
-  }, [college_id]);
+  }, [college_id, reloadKeywords]);
 
   if (loading) return <div>Loading...</div>;
 
@@ -47,12 +62,7 @@ export default function DisplayKeywords({
             key={k._id}
             className="p-3 border rounded shadow-sm cursor-pointer"
             style={{ width: "100%" }}
-            onClick={() =>
-              onKeywordClick(
-                k._id,
-                k.keyword
-              )
-            }
+            onClick={() => onKeywordClick(k._id, k.keyword)}
           >
             <div
               style={{
@@ -61,9 +71,7 @@ export default function DisplayKeywords({
                 height: "100%",
               }}
             >
-              <h5 className="mb-2">
-                {formatKeyword(k.keyword)}
-              </h5>
+              <h5 className="mb-2">{formatKeyword(k.keyword)}</h5>
 
               <div
                 style={{

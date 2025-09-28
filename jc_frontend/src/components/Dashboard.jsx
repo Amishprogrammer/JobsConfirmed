@@ -9,11 +9,12 @@ import DisplayAlerts from "./DisplayAlerts";
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("home");
+  const [activeTab, setActiveTab] = useState("alerts");
   const [collapsed, setCollapsed] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [keywordId, setKeywordId] = useState("");
   const [keyword, setKeyword] = useState(null);
+  const [reloadKeywords, setReloadKeywords] = useState(0);
 
   const navigate = useNavigate();
   const role = localStorage.getItem("role");
@@ -80,6 +81,8 @@ export default function Dashboard() {
                 keyword={keyword}
                 onBackClick={onBackClick}
                 BACKEND_API_URL={BACKEND_API_URL}
+                email={user.email}
+                role={role}
               />
             ) : (
               <>
@@ -88,12 +91,17 @@ export default function Dashboard() {
                   token={token}
                   college_id={college_id}
                   BACKEND_API_URL={BACKEND_API_URL}
+                  setReloadKeywords={setReloadKeywords}
+                  email={user.email}
                 />
                 <DisplayKeywords
                   token={token}
                   college_id={college_id}
                   onKeywordClick={onKeywordClick}
                   BACKEND_API_URL={BACKEND_API_URL}
+                  reloadKeywords={reloadKeywords}
+                  email={user.email}
+                  role={role}
                 />
               </>
             )}

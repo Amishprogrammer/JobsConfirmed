@@ -95,7 +95,7 @@ exports.loginCollege = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: college._id, role: "college" },
+      { id: college._id, role: "college", email: college.email },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
