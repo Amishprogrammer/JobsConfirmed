@@ -26,6 +26,7 @@ export default function AddAlerts(props) {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${props.token}`,
+          Key: JSON.stringify({ email: props.email, role: props.role })
         },
         body: JSON.stringify({ keyword, collegeId: props.college_id }),
       });
@@ -41,6 +42,7 @@ export default function AddAlerts(props) {
           setError("");
           setMessage("");
           setKeyword("");
+          props.setReloadKeywords((prev) => prev + 1);
         }, 1500);
       } else {
         setError(data.message || "Failed to add keyword.");

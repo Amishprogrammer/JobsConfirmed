@@ -9,17 +9,19 @@ function ProtectedRoute({ children }) {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem("token")
+        const token = localStorage.getItem("token");
+        const role = localStorage.getItem("role");
+        const data = JSON.parse(localStorage.getItem(role));
         if (!token) {
           setIsAuthenticated(false);
           return;
         }
-
         const res = await fetch(`${BACKEND_API_URL}/api/auth/validate`, {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${token}`
-          },
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: data.email, role: role })
+          }
         });
 
         if (res.ok) {

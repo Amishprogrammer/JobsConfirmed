@@ -49,7 +49,6 @@ exports.createKeyword = async (req, res) => {
 exports.getKeywordsByCollege = async (req, res) => {
   try {
     const { collegeId } = req.params;
-    console.log("Fetching keywords for collegeId:", collegeId);
     if (!collegeId) {
       return res.status(400).json({ message: "collegeId is required" });
     }
