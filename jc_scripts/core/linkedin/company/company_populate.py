@@ -85,7 +85,7 @@ def collect_companies(driver):
                         "source": "linkedin"
                     }
                     safe_insert(company, {"company_link": link}, company_data)
-                    new_jobs_found += 1
+                    new_company_found += 1
                     count += 1
                 except Exception as e:
                     log.error(f"[-] Error parsing or inserting company data: {e}")
