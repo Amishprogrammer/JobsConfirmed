@@ -1,6 +1,7 @@
 import pycountry
 import phonenumbers
 from jc_scripts.core.db import safe_insert, get_jc_collection
+from jc_scripts.core.logger import log
 
 # Get collection
 countries_collection = get_jc_collection('jobsconfirmed', "countries")
@@ -23,4 +24,4 @@ for country in pycountry.countries:
     safe_insert(countries_collection, {"name": country.name}, entry)
 
     # Debug print (optional)
-    print(entry)
+    log.info(entry)
