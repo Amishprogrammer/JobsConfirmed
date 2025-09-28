@@ -11,11 +11,28 @@ exports.createJobAlert = async (req, res) => {
 
 exports.getJobAlerts = async (req, res) => {
   try {
-    const jobAlerts = await JobAlert.find()
+    const { keywordId } = req.params;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+
+    const skip = (page - 1) * limit;
+
+    const alerts = await JobAlert.find({ keyword: keywordId })
       .populate("keyword")
-      .populate("job");
-    res.json(jobAlerts);
+      .populate("job")
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    const total = await JobAlert.countDocuments({ keyword: keywordId });
+
+    res.json({
+      alerts,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    });
   } catch (err) {
-    res.status(500).json({ message: "Error fetching job alerts", error: err.message });
+    res.status(500).json({ message: err.message });
   }
 };
