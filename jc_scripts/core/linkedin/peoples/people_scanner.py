@@ -144,11 +144,11 @@ class LinkedInScraper:
                     msg = {"profile_url": body.decode("utf-8")}
 
                 # Use self.processed_today to check the daily limit
-                if self.processed_today >= DAILY_PROCESS_LIMIT:
-                    log.warning("Daily limit reached. Skipping further processing.")
-                    # ch.basic_ack(delivery_tag=method.delivery_tag)
-                    exit()
-                    return
+                # if self.processed_today >= DAILY_PROCESS_LIMIT:
+                #     log.warning("Daily limit reached. Skipping further processing.")
+                #     # ch.basic_ack(delivery_tag=method.delivery_tag)
+                #     exit()
+                #     return
 
                 company = msg.get("company", None)
                 profile_url = msg.get("profile_url")
@@ -187,7 +187,7 @@ class LinkedInScraper:
 
             except Exception as e:
                 log.error(f"Error in profile consumer: {e}")
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
                 return False
 
         consume_from_queue("profiles_queue", callback=handle_profile)

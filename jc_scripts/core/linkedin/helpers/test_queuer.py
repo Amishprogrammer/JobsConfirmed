@@ -4,7 +4,7 @@ from jc_scripts.core.logger import log
 
 companies = get_jc_collection('jobsconfirmed', 'companies')
 
-companies = companies.find({"company_link":{"$exists":True}}, {"_id": 1, "company_name": 1, "company_link":1})
+companies = companies.find({"company_link":{"$exists":True}}, {"_id": 1, "company_name": 1, "company_link":1}).sort("_id",-1)
 
 for company in companies:
     company_id = company["_id"]
