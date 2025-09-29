@@ -220,17 +220,20 @@ def linkedin_login(driver, email, password, profile, options, counter=0):
         return True
     if "guest_homepage" in driver.current_url:
         log.info(driver.current_url)
+    checker = 0
     try:
         email_field = driver.find_element(By.ID, "username")
         if email_field:
             email_field.send_keys(email)
     except:
+        checker += 1
         log.info("USERRNAME field not found")
     try:
         password_field = driver.find_element(By.ID, "password")
         if password_field:
             password_field.send_keys(password)
     except:
+        checker += 1
         log.info("Password field not found")
     try:
         button = driver.find_element(By.XPATH, "//button[@type='submit']")
@@ -238,11 +241,15 @@ def linkedin_login(driver, email, password, profile, options, counter=0):
             button.click()
     except:
         log.info("BUTTON not found")
+        checker += 1
+    if checker == 3:
+        driver.get('https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin')
+        return linkedin_login(driver=driver, email=email, password=password, profile=profile, options=options, counter=counter)
     human_sleep(3, 5)
     if "feed" not in driver.current_url:
         try:
             driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-            linkedin_login(driver, email=email, password=password, counter=counter+1)
+            linkedin_login(driver, email=email, password=password, profile=profile, counter=counter+1, options=options)
         except Exception:
             driver.quit()
             driver = uc.Chrome(version_main=139, options=options)
