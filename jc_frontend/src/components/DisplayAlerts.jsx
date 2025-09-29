@@ -11,7 +11,7 @@ export default function DisplayAlerts({
   onBackClick,
   BACKEND_API_URL,
   email,
-  role
+  role,
 }) {
   const [alerts, setAlerts] = useState([]);
   const [page, setPage] = useState(1);
@@ -36,44 +36,44 @@ export default function DisplayAlerts({
   );
 
   useEffect(() => {
-    setAlerts([])
+    setAlerts([]);
     setPage(1);
     setHasMore(true);
   }, [keywordId]);
 
-useEffect(() => {
-  const fetchAlerts = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `${BACKEND_API_URL}/api/job-alerts/${keywordId}?page=${page}&limit=10`,
-        {
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            Key: JSON.stringify({ email: email, role: role })
-          },
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-
-        setAlerts((prev) =>
-          page === 1 ? data.alerts : [...prev, ...data.alerts] // reset for page 1
+  useEffect(() => {
+    const fetchAlerts = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `${BACKEND_API_URL}/api/job-alerts/${keywordId}?page=${page}&limit=10`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+          }
         );
+        if (res.ok) {
+          const data = await res.json();
 
-        setHasMore(page < data.totalPages);
-      } else {
-        console.error("Failed to fetch alerts");
+          setAlerts(
+            (prev) => (page === 1 ? data.alerts : [...prev, ...data.alerts]) // reset for page 1
+          );
+
+          setHasMore(page < data.totalPages);
+        } else {
+          console.error("Failed to fetch alerts");
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
 
-  if (keywordId) fetchAlerts();
-}, [keywordId, page, token, BACKEND_API_URL]);
+    if (keywordId) fetchAlerts();
+  }, [keywordId, page, token, BACKEND_API_URL]);
 
   const getExperienceLabel = (exp) => {
     switch (exp) {
@@ -88,7 +88,32 @@ useEffect(() => {
     }
   };
 
- return (
+  const handleJobClick = async (alert) => {
+    try {
+      await fetch(`/api/job-alerts/${alert._id}/click`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Key: JSON.stringify({ email: email, role: role }),
+        },
+        body: JSON.stringify({
+          jobId: alert.job._id,
+          jobAlertId: alert._id,
+          collegeId: localStorage.getItem("college_id"),
+          role: role,
+          email: email,
+        }),
+      });
+
+      window.open(alert.job.job_link, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      console.error("Error saving job click:", error);
+      window.open(alert.job.job_link, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  return (
     <div>
       {/* Back button */}
       <Button
@@ -124,7 +149,11 @@ useEffect(() => {
                     Easy Apply
                   </Badge>
                 )}
-                {alert.latest && <Badge bg="success" className="m-2">Latest</Badge>}
+                {alert.latest && (
+                  <Badge bg="success" className="m-2">
+                    Latest
+                  </Badge>
+                )}
               </div>
             </div>
 
@@ -141,18 +170,16 @@ useEffect(() => {
                 </p>
                 <p>
                   <strong>Job Link:</strong>{" "}
-                  <a
-                    href={alert.job.job_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-decoration-none"
+                  <button
+                    className="btn btn-link text-decoration-none p-0"
+                    onClick={() => handleJobClick(alert)}
                   >
                     View Job
-                  </a>
+                  </button>
                 </p>
                 <p>
                   <strong>Posted On:</strong>{" "}
-                  {formatDateTime(alert.job.posted_on)}
+                  {formatDateTime(alert.job.time_posted)}
                 </p>
               </div>
             </Collapse>
