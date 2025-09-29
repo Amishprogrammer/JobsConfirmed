@@ -48,19 +48,6 @@ exports.registerStudent = async (req, res) => {
   }
 };
 
-// Get all students
-exports.getStudents = async (req, res) => {
-  try {
-    const students = await Student.find();
-    res.json(students);
-  } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Error fetching students", error: error.message });
-  }
-};
-
-// Login student
 exports.loginStudent = async (req, res) => {
   try {
     const { email, password, location, deviceInfo } = req.body;

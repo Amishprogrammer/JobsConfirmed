@@ -1,11 +1,30 @@
 const JobAlert = require("../models/JobAlert");
+const JobClick = require("../models/JobClick");
+const Student = require("../models/Student");
 
-exports.createJobAlert = async (req, res) => {
+exports.storeJobClick = async (req, res) => {
   try {
-    const jobAlert = await JobAlert.create(req.body);
-    res.status(201).json(jobAlert);
-  } catch (err) {
-    res.status(400).json({ message: "Error creating job alert", error: err.message });
+    const { jobId, collegeId, role, email } = req.body;
+    const { jobAlertId } = req.params;
+
+    let studentId = null;
+    if (role === "student"){
+      const student = await Student.findOne({ email });
+      studentId = student ? student._id : null;
+    }
+
+    const newClick = await JobClick.create({
+      jobId,
+      jobAlertId,
+      collegeId,
+      role,
+      ...(role === "student" && studentId ? { studentId } : {})
+    });
+
+    return res.status(201).json({ success: true, data: newClick });
+  } catch (error) {
+    console.error("Error storing job click:", error);
+    res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
