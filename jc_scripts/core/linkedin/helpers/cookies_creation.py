@@ -7,9 +7,7 @@ from jc_scripts.core.db import get_jc_collection, safe_insert
 # --- 1. Define the list of accounts to try (Placeholder Data) ---
 # NOTE: Replace this with your actual list of dictionaries
 LOGIN_ACCOUNTS = [
-    {"profile_id": "1", "email": "notesrepo.notehub@gmail.com", "password": "Unpxvat@12"},
-    {"profile_id": "2", "email": "videos.directory447@gmail.com", "password": "Unpxvat@12"},
-    {"profile_id": "3", "email": "videos.directory013@gmail.com", "password": "Unpxvat@12"}
+    {"profile_id": "18", "email": "amishanvi1227@gmail.com", "password": "Unpxvat@12"}
 ]
 # -----------------------------------------------------------------
 
@@ -30,25 +28,25 @@ jc_profiles document structure:
 
 # Argument parsing remains, but it's now optional to pass profile/email/password,
 # as the script will primarily use the LOGIN_ACCOUNTS list.
-args = argparse.ArgumentParser()
-args.add_argument("--profile", type=str, help="Optional profile ID to start with")
-args.add_argument("--email", type=str, help="Optional email to start with")
-args.add_argument("--password", type=str, help="Optional password to start with")
-args = args.parse_args()
+# args = argparse.ArgumentParser()
+# args.add_argument("--profile", type=str, help="Optional profile ID to start with")
+# args.add_argument("--email", type=str, help="Optional email to start with")
+# args.add_argument("--password", type=str, help="Optional password to start with")
+# args = args.parse_args()
 
 
 def process_login_list(login_list):
     """Iterates through a list of accounts, attempts login, and updates DB."""
     
     # Check for command-line arguments and prioritize them if present
-    if args.email and args.password:
-        log.info("Using command line arguments for a single login attempt.")
-        single_account = {
-            "profile_id": args.profile if args.profile else 0,
-            "email": args.email,
-            "password": args.password
-        }
-        login_list = [single_account]
+    # if args.email and args.password:
+    #     log.info("Using command line arguments for a single login attempt.")
+    #     single_account = {
+    #         "profile_id": args.profile if args.profile else 0,
+    #         "email": args.email,
+    #         "password": args.password
+    #     }
+    #     login_list = [single_account]
         
     for account in login_list:
         profile = account.get("profile_id")
@@ -72,27 +70,25 @@ def process_login_list(login_list):
                 "email": email, 
                 "password": password
             })
-            
+            db_document = {
+                    "profile": profile,
+                    "email": email,
+                    "password": password,
+                    "status": "ACTIVE",
+                    "last_used": datetime.utcnow()
+                }
+                
+                # Safe insert/update the document
+            safe_insert(jc_profiles, {"profile": profile}, db_document)
             # use_cookies_or_login handles both cookie loading and fresh login
             # It should return True/False based on whether a successful session was established
-            login_successful = use_cookies_or_login(driver, email, password, profile, options)
+            login_successful = use_cookies_or_login(driver, profile, options)
             
             if login_successful:
                 log.info(f"✅ Login successful for Profile: {profile}. Inserting/Updating DB.")
                 
                 # --- Safe Insert Logic ---
                 # Define the document structure for safe_insert
-                db_document = {
-                    "profile": profile,
-                    "email": email,
-                    "password": password,
-                    "status": "ACTIVE",
-                    "last_used": datetime.utcnow(),
-                    "createdAt": datetime.utcnow() # Keep original createdAt if it exists
-                }
-                
-                # Safe insert/update the document
-                safe_insert(jc_profiles, {"profile": profile}, db_document)
                 
             else:
                 log.warning(f"❌ Login failed for Profile: {profile}. Skipping DB update.")
