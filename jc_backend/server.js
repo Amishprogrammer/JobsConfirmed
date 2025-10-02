@@ -47,5 +47,8 @@ app.use("/api/job-alerts", jobAlertRoutes);
 const relationRoutes = require("./routes/relationRoutes");
 app.use("/api/relations", relationRoutes);
 
+const viewedJobRoutes = require("./routes/viewedJobRoutes");
+app.use("/api/viewed-jobs", viewedJobRoutes);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

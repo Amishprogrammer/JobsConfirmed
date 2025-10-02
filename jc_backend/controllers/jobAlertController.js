@@ -1,29 +1,119 @@
+const { trusted } = require("mongoose");
 const JobAlert = require("../models/JobAlert");
 const JobClick = require("../models/JobClick");
 const Student = require("../models/Student");
+const Bookmark = require("../models/Bookmark");
+const College = require("../models/College");
 
 exports.storeJobClick = async (req, res) => {
   try {
-    const { jobId, collegeId, role, email } = req.body;
+    const { jobId, collegeId, email } = req.body;
     const { jobAlertId } = req.params;
 
+    const role = req.user.role;
+
     let studentId = null;
-    if (role === "student"){
+    if (role === "student") {
       const student = await Student.findOne({ email });
       studentId = student ? student._id : null;
     }
 
-    const newClick = await JobClick.create({
-      jobId,
+    const query = {
       jobAlertId,
       collegeId,
-      role,
-      ...(role === "student" && studentId ? { studentId } : {})
+      ...(role === "student" && studentId ? { studentId } : {}),
+    };
+
+    const update = {
+      $set: {
+        clickedAt: new Date(),
+      },
+      $setOnInsert: {
+        jobId,
+        role,
+      },
+    };
+
+    const newClick = await JobClick.findOneAndUpdate(query, update, {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
     });
 
     return res.status(201).json({ success: true, data: newClick });
   } catch (error) {
     console.error("Error storing job click:", error);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+exports.bookmarkJobAlert = async (req, res) => {
+  try {
+    const { jobId, collegeId, email } = req.body;
+    const { jobAlertId } = req.params;
+
+    const role = req.user.role;
+
+    let studentId = null;
+    if (role === "student") {
+      const student = await Student.findOne({ email });
+      studentId = student ? student._id : null;
+    }
+
+    const query = {
+      jobAlertId,
+      collegeId,
+      ...(role === "student" && studentId ? { studentId } : {}),
+      role,
+    };
+
+    const update = {
+      $set: {
+        bookmarkedAt: new Date(),
+      },
+      $setOnInsert: {
+        jobId,
+      },
+    };
+
+    const newBookmark = await Bookmark.findOneAndUpdate(query, update, {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
+    });
+
+    return res.status(201).json({ success: true, data: newBookmark });
+  } catch (error) {
+    console.error("Error storing job bookmark:", error);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+exports.unBookmarkJobAlert = async (req, res) => {
+  try {
+    const { jobId, collegeId, email } = req.body;
+    const { jobAlertId } = req.params;
+
+    const role = req.user.role;
+
+    let studentId = null;
+    if (role === "student") {
+      const student = await Student.findOne({ email });
+      studentId = student ? student._id : null;
+    }
+
+    const query = {
+      jobAlertId,
+      collegeId,
+      ...(role === "student" && studentId ? { studentId } : {}),
+      role,
+    };
+
+    await Bookmark.deleteOne(query);
+
+    return res.status(201).json({ success: true });
+  } catch (error) {
+    console.error("Error removing job bookmark:", error);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -34,14 +124,56 @@ exports.getJobAlerts = async (req, res) => {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
 
+    const role = req.user.role;
+    const email = req.user.email;
+    let userId = null;
     const skip = (page - 1) * limit;
 
-    const alerts = await JobAlert.find({ keyword: keywordId })
+    if (role === "student") {
+      const student = await Student.findOne({ email: email });
+      userId = student ? student._id : null;
+    } else if (role === "college") {
+      const college = await College.findOne({ email: email });
+      userId = college ? college._id : null;
+    }
+
+    if (!userId) {
+      return res.status(404).json({
+        message: `User with email ${email} not found or role mismatch.`,
+      });
+    }
+
+    let alerts = await JobAlert.find({ keyword: keywordId })
       .populate("keyword")
       .populate("job")
       .sort({ _id: -1 })
       .skip(skip)
       .limit(limit);
+
+    const alertIds = alerts.map((a) => a._id);
+
+    let bookmarks = [];
+    if (role === "student") {
+      bookmarks = await Bookmark.find({
+        role: "student",
+        studentId: userId,
+        jobAlertId: { $in: alertIds },
+      }).select("jobAlertId");
+    } else if (role === "college") {
+      bookmarks = await Bookmark.find({
+        role: "college",
+        collegeId: userId,
+        jobAlertId: { $in: alertIds },
+      }).select("jobAlertId");
+    }
+
+    const bookmarkedAlertIds = bookmarks.map((b) => b.jobAlertId.toString());
+
+    // Add `isBookmarked` field to each alert
+    alerts = alerts.map((alert) => ({
+      ...alert.toObject(),
+      isBookmarked: bookmarkedAlertIds.includes(alert._id.toString()),
+    }));
 
     const total = await JobAlert.countDocuments({ keyword: keywordId });
 
