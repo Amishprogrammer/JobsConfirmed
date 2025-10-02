@@ -7,7 +7,7 @@ from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_r
 
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs =  get_jc_collection('jobsconfirmed', 'jobs')
-jc_jobs_alerts = get_jc_collection('jobsconfirmed', 'jobs_alerts')
+jc_jobs_alerts = get_jc_collection('jobsconfirmed', 'jobalerts')
 
 instahyre_headers = {
     "accept": "application/json, text/plain, */*",
