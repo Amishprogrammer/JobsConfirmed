@@ -1,0 +1,189 @@
+import React, { useState } from "react";
+import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
+import { useNavigate } from "react-router-dom";
+import { FaUser, FaBell, FaSignOutAlt, FaBars } from "react-icons/fa";
+import AddAlerts from "./AddAlerts";
+import DisplayKeywords from "./DisplayKeywords";
+import DisplayAlerts from "./DisplayAlerts";
+
+const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
+
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState("");
+  const [collapsed, setCollapsed] = useState(true);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [keywordId, setKeywordId] = useState("");
+  const [keyword, setKeyword] = useState(null);
+  const [reloadKeywords, setReloadKeywords] = useState(0);
+
+  const navigate = useNavigate();
+  const role = localStorage.getItem("role");
+  const user = JSON.parse(localStorage.getItem(role));
+  const token = localStorage.getItem("token");
+  const college_id = localStorage.getItem("college_id");
+
+  let rolePlural;
+
+  if (role === "college") {
+    rolePlural = "colleges";
+  } else if (role === "student") {
+    rolePlural = "students";
+  }
+
+  const handleLogout = async () => {
+    try {
+      const response = await fetch(
+        `${BACKEND_API_URL}/api/${rolePlural}/logout`,
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      );
+      if (response.ok) {
+        const role = localStorage.getItem("role");
+        localStorage.removeItem(role);
+        localStorage.removeItem("role");
+        localStorage.removeItem("token");
+        localStorage.removeItem("college_id");
+        navigate("/");
+      } else {
+        console.error("Logout failed");
+      }
+    } catch (err) {
+      console.error("Error logging out:", err);
+    }
+  };
+
+  const confirmLogout = () => {
+    setShowConfirm(false);
+    handleLogout();
+  };
+
+  const onKeywordClick = (keyword_id, keyword) => {
+    setKeywordId(keyword_id);
+    setKeyword(keyword);
+  };
+
+  const onBackClick = () => {
+    setKeyword(null);
+    setKeywordId("");
+  };
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case "alerts":
+        return (
+          <div>
+            {keyword ? (
+              <DisplayAlerts
+                token={token}
+                keywordId={keywordId}
+                keyword={keyword}
+                onBackClick={onBackClick}
+                BACKEND_API_URL={BACKEND_API_URL}
+                email={user.email}
+                role={role}
+              />
+            ) : (
+              <>
+                <AddAlerts
+                  role={role}
+                  token={token}
+                  college_id={college_id}
+                  BACKEND_API_URL={BACKEND_API_URL}
+                  setReloadKeywords={setReloadKeywords}
+                  email={user.email}
+                />
+                <DisplayKeywords
+                  token={token}
+                  college_id={college_id}
+                  onKeywordClick={onKeywordClick}
+                  BACKEND_API_URL={BACKEND_API_URL}
+                  reloadKeywords={reloadKeywords}
+                  email={user.email}
+                  role={role}
+                />
+              </>
+            )}
+          </div>
+        );
+      case "profile":
+        return <div>Profile Content</div>;
+    }
+  };
+  return (
+    <div className="d-flex" style={{ minHeight: "100vh" }}>
+      {/* Sidebar */}
+      <div
+        className={`bg-dark text-white d-flex flex-column align-items-start`}
+        style={{
+          width: collapsed ? "60px" : "20%",
+          minWidth: collapsed ? "60px" : "200px",
+          transition: "width 0.5s",
+        }}
+      >
+        {/* Top: User name or collapse toggle */}
+        <div className="w-100 d-flex align-items-center justify-content-between p-3 border-bottom">
+          {!collapsed && <h5 className="mb-0">{user.name}</h5>}
+          <FaBars
+            className="cursor-pointer"
+            onClick={() => setCollapsed(!collapsed)}
+            size={20}
+          />
+        </div>
+
+        {/* Nav links */}
+        <Nav className="flex-column w-100 mt-3">
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "alerts" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("alerts")}
+          >
+            <FaBell className="me-2" /> {!collapsed && "Alerts"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "profile" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("profile")}
+          >
+            <FaUser className="me-2" /> {!collapsed && "Profile"}
+          </Nav.Link>
+
+          <Nav.Link
+            className="text-danger mt-auto d-flex align-items-center"
+            onClick={() => setShowConfirm(true)} // open confirm modal
+          >
+            <FaSignOutAlt className="me-2" /> {!collapsed && "Logout"}
+          </Nav.Link>
+
+          <Modal
+            show={showConfirm}
+            onHide={() => setShowConfirm(false)}
+            centered
+            backdrop="static"
+          >
+            <Modal.Body>
+              <div>Are you sure you want to logout?</div>
+              <div className="d-flex justify-content-end gap-2">
+                <Button variant="dark" onClick={confirmLogout}>
+                  Yes
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowConfirm(false)}
+                >
+                  No
+                </Button>
+              </div>
+            </Modal.Body>
+          </Modal>
+        </Nav>
+      </div>
+
+      {/* Main content */}
+      <div className="flex-grow-1 p-4">{renderContent()}</div>
+    </div>
+  );
+}

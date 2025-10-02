@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
-import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import CaptchaCanvas from "./CaptchaCanvas";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
-console.log("API URL:", BACKEND_API_URL);
 
 export default function AuthTabs() {
   const [isRegister, setIsRegister] = useState(false);
@@ -13,6 +13,13 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
+  const [captchaValueCollege, setCaptchaValueCollege] = useState("");
+  const [captchaInputCollege, setCaptchaInputCollege] = useState("");
+  const [captchaValueStudent, setCaptchaValueStudent] = useState("");
+  const [captchaInputStudent, setCaptchaInputStudent] = useState("");
+  const navigate = useNavigate();
+  const captchaRefCollege = useRef();
+  const captchaRefStudent = useRef();
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
@@ -52,8 +59,12 @@ export default function AuthTabs() {
 
   const handleStudentRegister = async (e) => {
     e.preventDefault();
-    console.log(studentData);
     try {
+      if (captchaInputStudent.trim() !== captchaValueStudent.trim()) {
+        captchaRefStudent.current.regenerate();
+        setCaptchaInputStudent("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/students/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -106,6 +117,11 @@ export default function AuthTabs() {
     e.preventDefault();
 
     try {
+      if (captchaInputCollege.trim() !== captchaValueCollege.trim()) {
+        captchaRefCollege.current.regenerate();
+        setCaptchaInputCollege("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -183,6 +199,74 @@ export default function AuthTabs() {
     }
   };
 
+  const handleStudentLogin = async (e) => {
+    e.preventDefault();
+    try {
+      if (captchaInputStudent.trim() !== captchaValueStudent.trim()) {
+        captchaRefStudent.current.regenerate();
+        setCaptchaInputStudent("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
+      const res = await fetch(`${BACKEND_API_URL}/api/students/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: studentData.email,
+          password: studentData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Login failed");
+
+      console.log("Login successful:", data);
+      setMessage({ type: "success", text: data.message });
+      const { name, email } = data.student;
+      localStorage.setItem("student", JSON.stringify({ name, email }));
+      localStorage.setItem("role", data.student.role);
+      localStorage.setItem("token", data.student.token);
+      localStorage.setItem("college_id", data.student.college);
+      navigate("/dashboard");
+    } catch (err) {
+      console.error(err.message);
+      setMessage({ type: "danger", text: err.message });
+    }
+  };
+
+  const handleCollegeLogin = async (e) => {
+    e.preventDefault();
+    try {
+      if (captchaInputCollege.trim() !== captchaValueCollege.trim()) {
+        captchaRefCollege.current.regenerate();
+        setCaptchaInputCollege("");
+        throw new Error("Captcha does not match. Please try again.");
+      }
+      const res = await fetch(`${BACKEND_API_URL}/api/colleges/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: collegeData.email,
+          password: collegeData.password,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Login failed");
+
+      console.log("Login successful:", data);
+      setMessage({ type: "success", text: data.message });
+      const { name, email } = data.college;
+      localStorage.setItem("college", JSON.stringify({ name, email }));
+      localStorage.setItem("role", data.college.role);
+      localStorage.setItem("token", data.college.token);
+      localStorage.setItem("college_id", data.college.college);
+      navigate("/dashboard");
+    } catch (err) {
+      console.error(err.message);
+      setMessage({ type: "danger", text: err.message });
+    }
+  };
+
   return (
     <div
       className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4"
@@ -196,7 +280,9 @@ export default function AuthTabs() {
               {isRegister ? "Student Registration" : "Student Login"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
-            <Form onSubmit={isRegister ? handleStudentRegister : undefined}>
+            <Form
+              onSubmit={isRegister ? handleStudentRegister : handleStudentLogin}
+            >
               {isRegister && (
                 <>
                   <Form.Group className="mb-3">
@@ -301,6 +387,21 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
+              <Form.Group className="mb-2 d-flex justify-content-center">
+                <CaptchaCanvas ref={captchaRefStudent} onChange={setCaptchaValueStudent} />
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Control
+                  type="text"
+                  placeholder="Enter captcha"
+                  value={captchaInputStudent}
+                  onChange={(e) => setCaptchaInputStudent(e.target.value)}
+                  minLength={6}
+                  maxLength={6}
+                  required
+                />
+              </Form.Group>
               <Button type="submit" className="bg-dark border-0 w-100 mb-2">
                 {isRegister ? "Register" : "Login"}
               </Button>
@@ -313,7 +414,9 @@ export default function AuthTabs() {
               {isRegister ? "College Registration" : "College Login"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
-            <Form onSubmit={isRegister ? handleCollegeRegister : undefined}>
+            <Form
+              onSubmit={isRegister ? handleCollegeRegister : handleCollegeLogin}
+            >
               {isRegister && (
                 <>
                   {/* Identity */}
@@ -505,6 +608,21 @@ export default function AuthTabs() {
                   maxLength={24}
                   pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
                   title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                  required
+                />
+              </Form.Group>
+              <Form.Group className="mb-2 d-flex justify-content-center">
+                <CaptchaCanvas ref={captchaRefCollege} onChange={setCaptchaValueCollege} />
+              </Form.Group>
+
+              <Form.Group className="mb-3">
+                <Form.Control
+                  type="text"
+                  placeholder="Enter captcha"
+                  value={captchaInputCollege}
+                  onChange={(e) => setCaptchaInputCollege(e.target.value)}
+                  minLength={6}
+                  maxLength={6}
                   required
                 />
               </Form.Group>
