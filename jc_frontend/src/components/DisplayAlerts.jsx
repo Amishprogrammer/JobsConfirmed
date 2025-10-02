@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
-import { FaArrowLeft } from "react-icons/fa";
+import { FaArrowLeft, FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { formatDateTime } from "../utils/DateTimeFormatter";
+import { getExperienceLabel } from "../utils/Helpers";
 
 export default function DisplayAlerts({
   token,
@@ -75,19 +76,6 @@ export default function DisplayAlerts({
     if (keywordId) fetchAlerts();
   }, [keywordId, page, token, BACKEND_API_URL]);
 
-  const getExperienceLabel = (exp) => {
-    switch (exp) {
-      case 1:
-        return "Intern";
-      case 2:
-        return "Entry Level";
-      case 3:
-        return "Mid Level";
-      case 4:
-        return "Senior Level";
-    }
-  };
-
   const handleJobClick = async (alert) => {
     try {
       await fetch(`/api/job-alerts/${alert._id}/click`, {
@@ -101,7 +89,6 @@ export default function DisplayAlerts({
           jobId: alert.job._id,
           jobAlertId: alert._id,
           collegeId: localStorage.getItem("college_id"),
-          role: role,
           email: email,
         }),
       });
@@ -110,6 +97,65 @@ export default function DisplayAlerts({
     } catch (error) {
       console.error("Error saving job click:", error);
       window.open(alert.job.job_link, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  const handleBookmark = async (alert) => {
+    try {
+      if (alert.isBookmarked) {
+        const res = await fetch(`/api/job-alerts/${alert._id}/unbookmark`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            jobId: alert.job._id,
+            jobAlertId: alert._id,
+            collegeId: localStorage.getItem("college_id"),
+            email: email,
+          }),
+        });
+
+        if (res.ok) {
+          setAlerts((prev) =>
+            prev.map((a) =>
+              a._id === alert._id ? { ...a, isBookmarked: false } : a
+            )
+          );
+        } else {
+          console.error("Failed to unbookmark");
+        }
+      }
+      else{
+        const res = await fetch(`/api/job-alerts/${alert._id}/bookmark`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            jobId: alert.job._id,
+            jobAlertId: alert._id,
+            collegeId: localStorage.getItem("college_id"),
+            email: email,
+          }),
+        });
+
+        if (res.ok) {
+          setAlerts((prev) =>
+            prev.map((a) =>
+              a._id === alert._id ? { ...a, isBookmarked: true } : a
+            )
+          );
+        } else {
+          console.error("Failed to bookmark");
+        }
+      }
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -158,7 +204,18 @@ export default function DisplayAlerts({
             </div>
 
             <Collapse in={openId === alert._id}>
-              <div className="mt-3">
+              <div className="mt-3 position-relative">
+                <button
+                  className="btn btn-light position-absolute top-0 end-0 p-2"
+                  onClick={() => handleBookmark(alert)}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                  }}
+                >
+                  {alert.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
+                </button>
+
                 <p>
                   <strong>Source:</strong> {alert.job.source}
                 </p>

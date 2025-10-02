@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { FaUser, FaBell, FaSignOutAlt, FaBars } from "react-icons/fa";
+import { FaUser, FaBell, FaSignOutAlt, FaBars, FaEye } from "react-icons/fa";
 import AddAlerts from "./AddAlerts";
 import DisplayKeywords from "./DisplayKeywords";
 import DisplayAlerts from "./DisplayAlerts";
+import ViewedJobs from "./ViewedJobs";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -107,6 +108,15 @@ export default function Dashboard() {
             )}
           </div>
         );
+      case "viewedJobs":
+        return (
+          <ViewedJobs
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
       case "profile":
         return <div>Profile Content</div>;
     }
@@ -141,6 +151,14 @@ export default function Dashboard() {
             onClick={() => setActiveTab("alerts")}
           >
             <FaBell className="me-2" /> {!collapsed && "Alerts"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "viewedJobs" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("viewedJobs")}
+          >
+            <FaEye className="me-2" /> {!collapsed && "Viewed Jobs"}
           </Nav.Link>
           <Nav.Link
             className={`text-white d-flex align-items-center ${
