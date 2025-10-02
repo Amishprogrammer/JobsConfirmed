@@ -186,7 +186,8 @@ def is_document_updated(coll_instance, query):
 
 def safe_insert(coll_instance, query, data):
     """Insert only if not already present."""
-    if not check_duplicate(coll_instance, query):
+    existing = coll_instance.find_one(query)
+    if not existing:
         data['createdAt'] = datetime.utcnow()
         data['updatedAt'] = datetime.utcnow()
         log.info(f"Inserting into {coll_instance.name}: {data}")
