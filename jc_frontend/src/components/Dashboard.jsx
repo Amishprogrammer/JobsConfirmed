@@ -1,13 +1,14 @@
-import React, { useState } from "react";
-import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
+import { useState } from "react";
+import { lazy, Suspense } from "react";
+import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { FaUser, FaBell, FaSignOutAlt, FaBars, FaEye, FaBookmark, FaHourglassHalf } from "react-icons/fa";
-import AddAlerts from "./AddAlerts";
-import DisplayKeywords from "./DisplayKeywords";
-import DisplayAlerts from "./DisplayAlerts";
-import ViewedJobs from "./ViewedJobs";
-import Bookmarks from "./Bookmarks";
-import VerifyStudentRegistration from "./VerifyStudentRegistration";
+const AddAlerts = lazy(() => import("./AddAlerts"));
+const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
+const DisplayAlerts = lazy(() => import("./DisplayAlerts"));
+const ViewedJobs = lazy(() => import("./ViewedJobs"));
+const Bookmarks = lazy(() => import("./Bookmarks"));
+const VerifyStudentRegistration = lazy(() => import("./VerifyStudentRegistration"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 

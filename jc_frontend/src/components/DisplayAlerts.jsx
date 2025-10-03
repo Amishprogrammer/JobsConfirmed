@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaArrowLeft, FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { formatKeyword } from "../utils/KeywordFormatter";
