@@ -2,6 +2,7 @@ const Student = require("../models/Student");
 const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { name } = require("ejs");
 
 // Register a student
 exports.registerStudent = async (req, res) => {
@@ -56,6 +57,10 @@ exports.loginStudent = async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
+    if (!student.isVerified) {
+      return res.status(403).json({ message: "Please verify your email first" });
+    }
+
     const isMatch = await bcrypt.compare(password, student.password);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid credentials" });
@@ -99,4 +104,53 @@ exports.loginStudent = async (req, res) => {
 
 exports.logoutStudent = (req, res) => {
   res.json({ message: "Logged out successfully" });
+};
+
+exports.getPendingVerificationStudents = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const students = await Student.find({ isVerified: false })
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit);
+
+    const totalStudents = await Student.countDocuments({ isVerified: false });
+
+    res.json({
+      pendingStudents: students,
+      totalPages: Math.ceil(totalStudents / limit),
+      currentPage: page,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching pending verification students", error: error.message });
+  }
+};
+
+exports.verifyStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { isAccepted } = req.body;
+
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    if (student.isVerified) {
+      return res.status(200).json({ message: "Student already verified" });
+    }
+    if (!isAccepted) {
+      await Student.deleteOne({ _id: studentId });
+      return res.json({ message: "Student registration rejected and removed" });
+    }
+    else{
+      student.isVerified = true;
+      await student.save();
+      res.json({ message: "Student verified successfully" });
+    }
+  } catch (error) {
+    res.status(500).json({ message: "Error verifying student", error: error.message });
+  }
 };

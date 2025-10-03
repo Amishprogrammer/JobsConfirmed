@@ -8,7 +8,7 @@ export default function AddAlerts(props) {
   const [keyword, setKeyword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const keywordRegex = /^[A-Za-z\s#+]+$/;
+  const keywordRegex = /^[A-Za-z\s#+.-]+$/;
 
   const handleAddKeyword = async () => {
     setMessage("");

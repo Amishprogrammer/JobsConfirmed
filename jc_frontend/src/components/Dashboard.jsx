@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { FaUser, FaBell, FaSignOutAlt, FaBars, FaEye } from "react-icons/fa";
+import { FaUser, FaBell, FaSignOutAlt, FaBars, FaEye, FaBookmark, FaHourglassHalf } from "react-icons/fa";
 import AddAlerts from "./AddAlerts";
 import DisplayKeywords from "./DisplayKeywords";
 import DisplayAlerts from "./DisplayAlerts";
 import ViewedJobs from "./ViewedJobs";
+import Bookmarks from "./Bookmarks";
+import VerifyStudentRegistration from "./VerifyStudentRegistration";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -117,8 +119,26 @@ export default function Dashboard() {
             role={role}
           />
         );
+      case "bookmarks":
+        return (
+          <Bookmarks
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
       case "profile":
         return <div>Profile Content</div>;
+      case "pendingVerification":
+        return (
+          <VerifyStudentRegistration
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
     }
   };
   return (
@@ -160,6 +180,24 @@ export default function Dashboard() {
           >
             <FaEye className="me-2" /> {!collapsed && "Viewed Jobs"}
           </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "bookmarks" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("bookmarks")}
+          >
+            <FaBookmark className="me-2" /> {!collapsed && "Bookmarks"}
+          </Nav.Link>
+          {role === "college" && (
+            <Nav.Link
+              className={`text-white d-flex align-items-center ${
+                activeTab === "pendingVerification" ? "fw-bold" : ""
+              }`}
+              onClick={() => setActiveTab("pendingVerification")}
+            >
+              <FaHourglassHalf className="me-2" /> {!collapsed && "Verification Requests"}
+            </Nav.Link>
+          )}
           <Nav.Link
             className={`text-white d-flex align-items-center ${
               activeTab === "profile" ? "fw-bold" : ""

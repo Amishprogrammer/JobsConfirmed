@@ -138,7 +138,6 @@ export default function DisplayAlerts({
           },
           body: JSON.stringify({
             jobId: alert.job._id,
-            jobAlertId: alert._id,
             collegeId: localStorage.getItem("college_id"),
             email: email,
           }),

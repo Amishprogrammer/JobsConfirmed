@@ -4,6 +4,6 @@ const validateAuth = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.get("/:email", validateAuth, getViewedJobs);
+router.get("/", validateAuth, getViewedJobs);
 
 module.exports = router;

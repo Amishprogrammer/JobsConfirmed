@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
+import { FaBookmark, FaRegBookmark } from "react-icons/fa";
 
 export default function ViewedJobs({
   token,
@@ -42,7 +43,7 @@ export default function ViewedJobs({
       setLoading(true);
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/viewed-jobs/${email}?page=${page}&limit=10`,
+          `${BACKEND_API_URL}/api/viewed-jobs?page=${page}&limit=10`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -70,6 +71,63 @@ export default function ViewedJobs({
 
     fetchViewedJobs();
   }, [page, token, BACKEND_API_URL, email, role]);
+
+    const handleBookmark = async (viewedJob) => {
+    try {
+      if (viewedJob.isBookmarked) {
+        const res = await fetch(`/api/job-alerts/${viewedJob.jobAlertId._id}/unbookmark`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            jobId: viewedJob.jobId._id,
+            collegeId: localStorage.getItem("college_id"),
+            email: email,
+          }),
+        });
+
+        if (res.ok) {
+          setViewedJobs((prev) =>
+            prev.map((a) =>
+              a._id === viewedJob._id ? { ...a, isBookmarked: false } : a
+            )
+          );
+        } else {
+          console.error("Failed to unbookmark");
+        }
+      }
+      else{
+        const res = await fetch(`/api/job-alerts/${viewedJob.jobAlertId._id}/bookmark`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            jobId: viewedJob.jobId._id,
+            collegeId: localStorage.getItem("college_id"),
+            email: email,
+          }),
+        });
+
+        if (res.ok) {
+          setViewedJobs((prev) =>
+            prev.map((a) =>
+              a._id === viewedJob._id ? { ...a, isBookmarked: true } : a
+            )
+          );
+        } else {
+          console.error("Failed to bookmark");
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   return (
     <div>
@@ -102,7 +160,17 @@ export default function ViewedJobs({
             </div>
 
             <Collapse in={openId === viewedJob._id}>
-              <div className="mt-3">
+              <div className="mt-3 position-relative">
+                <button
+                  className="btn btn-light position-absolute top-0 end-0 p-2"
+                  onClick={() => handleBookmark(viewedJob)}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                  }}
+                >
+                  {viewedJob.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
+                </button>
                 <p>
                   <strong>Source:</strong> {viewedJob.jobId.source}
                 </p>
@@ -142,7 +210,7 @@ export default function ViewedJobs({
           <Spinner animation="border" />
         </div>
       )}
-      {!hasMore && !loading && <p className="text-center">No more alerts</p>}
+      {!hasMore && !loading && <p className="text-center">No more viewed jobs</p>}
     </div>
   );
 }

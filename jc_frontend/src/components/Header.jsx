@@ -4,7 +4,8 @@ import logo from "../assets/logo.png";
 
 export default function Header() {
   return (
-    <Navbar bg="dark" expand="lg" className="shadow-sm px-3">
+    <div>
+    <Navbar bg="dark" expand="lg" className="shadow-sm px-3 fixed-top">
       <Navbar.Brand href={null} className="text-white">
         <img
           src={logo}
@@ -22,5 +23,7 @@ export default function Header() {
         </Nav>
       </Navbar.Collapse>
     </Navbar>
+    <div style={{ height: "70px" }}></div>
+    </div>
   );
 }
