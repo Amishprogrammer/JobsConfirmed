@@ -5,9 +5,13 @@ const {
   registerCollege,
   loginCollege,
   logoutCollege,
+  getCollegeDetails,
+  verifyCollege,
 } = require("../controllers/collegeController");
 
 router.get("/getCollegeNames", getCollegeNames);
+router.get("/college-with-token/:token", getCollegeDetails);
+router.post("/verify", verifyCollege);
 router.post("/register", registerCollege);
 router.post("/login", loginCollege);
 router.post("/logout", logoutCollege);

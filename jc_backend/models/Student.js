@@ -8,7 +8,15 @@ const studentSchema = new mongoose.Schema(
 
     experience_level: {
       type: String,
-      enum: ["Intern", "Entry level", "Mid level", "Senior level"],
+      enum: [
+        "Intern",
+        "Entry level",
+        "Associate Level",
+        "Mid level",
+        "Senior level",
+        "Director level",
+        "Executive level",
+      ],
       required: true,
     },
 
@@ -22,6 +30,7 @@ const studentSchema = new mongoose.Schema(
     linkedin_url: { type: String, required: true },
     portfolio_url: { type: String, required: true },
     graduation_year: { type: Number, required: true },
+    isVerified: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

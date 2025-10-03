@@ -20,6 +20,8 @@ const bookmarkSchema = new mongoose.Schema(
       ref: "College",
       required: true,
     },
+    jobId: { type: mongoose.Schema.Types.ObjectId, ref: "Job", required: true },
+    bookmarkedAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );

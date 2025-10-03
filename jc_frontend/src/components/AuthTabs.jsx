@@ -135,6 +135,7 @@ export default function AuthTabs() {
         graduation_year: "",
       });
       setIsRegister(false);
+      setCaptchaInputStudent("");
       if (res.ok) {
         setMessage({ type: "success", text: data.message });
       } else {
@@ -198,6 +199,7 @@ export default function AuthTabs() {
         password: "",
       });
       setIsRegister(false);
+      setCaptchaInputCollege("");
       if (res.ok) {
         setMessage({ type: "success", text: data.message });
       } else {

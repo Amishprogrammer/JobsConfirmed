@@ -65,22 +65,10 @@ exports.bookmarkJobAlert = async (req, res) => {
       collegeId,
       ...(role === "student" && studentId ? { studentId } : {}),
       role,
+      bookmarkedAt: new Date(),
+      jobId
     };
-
-    const update = {
-      $set: {
-        bookmarkedAt: new Date(),
-      },
-      $setOnInsert: {
-        jobId,
-      },
-    };
-
-    const newBookmark = await Bookmark.findOneAndUpdate(query, update, {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
-    });
+    const newBookmark = await Bookmark.insertOne(query);
 
     return res.status(201).json({ success: true, data: newBookmark });
   } catch (error) {

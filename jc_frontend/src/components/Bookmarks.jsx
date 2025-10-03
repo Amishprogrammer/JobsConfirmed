@@ -1,0 +1,186 @@
+import React, { useEffect, useState, useRef, useCallback } from "react";
+import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
+import { formatDateTime } from "../utils/DateTimeFormatter";
+import { getExperienceLabel } from "../utils/Helpers";
+import { FaBookmark, FaRegBookmark } from "react-icons/fa";
+
+export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
+  const [bookmarks, setBookmarks] = useState([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [openId, setOpenId] = useState(null);
+
+  const observer = useRef();
+
+  const lastBookmarkRef = useCallback(
+    (node) => {
+      if (loading) return;
+      if (observer.current) observer.current.disconnect();
+      observer.current = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && hasMore) {
+          setPage((prevPage) => prevPage + 1);
+        }
+      });
+      if (node) observer.current.observe(node);
+    },
+    [loading, hasMore]
+  );
+
+  useEffect(() => {
+    setBookmarks([]);
+    setPage(1);
+    setHasMore(true);
+  }, [email, role]);
+
+  useEffect(() => {
+    const fetchBookmarks = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `${BACKEND_API_URL}/api/bookmarks?page=${page}&limit=10`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+
+          setBookmarks(
+            (prev) =>
+              page === 1 ? data.bookmarks : [...prev, ...data.bookmarks] // reset for page 1
+          );
+
+          setHasMore(page < data.totalPages);
+        } else {
+          console.error("Failed to fetch viewed jobs");
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBookmarks();
+  }, [page, token, BACKEND_API_URL, email, role]);
+
+  const handleBookmark = async (bookmark) => {
+    try {
+      const res = await fetch(
+        `/api/job-alerts/${bookmark.jobAlertId._id}/unbookmark`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            jobId: bookmark.jobId._id,
+            collegeId: localStorage.getItem("college_id"),
+            email: email,
+          }),
+        }
+      );
+
+      if (res.ok) {
+        setBookmarks((prev) => prev.filter((a) => a._id !== bookmark._id));
+      } else {
+        console.error("Failed to unbookmark");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  return (
+    <div>
+      <h4 className="mb-3">Bookmarked Jobs</h4>
+
+      {bookmarks.map((bookmark, index) => {
+        const isLast = index === bookmarks.length - 1;
+        return (
+          <div
+            key={`${bookmark._id}-${index}`}
+            ref={isLast ? lastBookmarkRef : null}
+            className="border rounded mb-3 p-3"
+          >
+            <div
+              className="d-flex flex-wrap justify-content-between align-items-center"
+              style={{ cursor: "pointer" }}
+              onClick={() =>
+                setOpenId(openId === bookmark._id ? null : bookmark._id)
+              }
+            >
+              <h5 className="mb-0">{bookmark.jobId.job_title}</h5>
+              <div className="justify-content-right">
+                <Badge bg="info" className="m-2">
+                  {getExperienceLabel(bookmark.jobAlertId.experience)}
+                </Badge>
+                {bookmark.jobAlertId.ease && (
+                  <Badge bg="primary" className="m-2">
+                    Easy Apply
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            <Collapse in={openId === bookmark._id}>
+              <div className="mt-3 position-relative">
+                <button
+                  className="btn btn-light position-absolute top-0 end-0 p-2"
+                  onClick={() => handleBookmark(bookmark)}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                  }}
+                >
+                  {bookmark.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
+                </button>
+                <p>
+                  <strong>Source:</strong> {bookmark.jobId.source}
+                </p>
+                <p>
+                  <strong>Company:</strong> {bookmark.jobId.company}
+                </p>
+                <p>
+                  <strong>Location:</strong> {bookmark.jobId.location}
+                </p>
+                <p>
+                  <strong>Job Link:</strong>{" "}
+                  <a
+                    href={bookmark.jobId.job_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-decoration-none"
+                  >
+                    View Job
+                  </a>
+                </p>
+                <p>
+                  <strong>Posted On:</strong>{" "}
+                  {formatDateTime(bookmark.jobId.time_posted)}
+                </p>
+                <p>
+                  <strong>Bookmarked On:</strong>{" "}
+                  {formatDateTime(bookmark.bookmarkedAt)}
+                </p>
+              </div>
+            </Collapse>
+          </div>
+        );
+      })}
+
+      {loading && (
+        <div className="text-center">
+          <Spinner animation="border" />
+        </div>
+      )}
+      {!hasMore && !loading && <p className="text-center">No more bookmarks</p>}
+    </div>
+  );
+}
