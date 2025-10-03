@@ -236,6 +236,17 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
        Returns True on success, False on complete failure.
     """
     human_sleep(3, 6)
+    if "session_redirect" in driver.current_url:
+        try:
+            button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
+            button.click()
+            log.info("[✔] Logged in successfully after session redirect.")
+            pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{profile}.pkl", "wb"))
+            human_sleep(3, 5)
+            # Re-navigate after login
+        except NoSuchElementException:
+            log.error("[X] Failed to find the 'Login as' button after session redirect.")
+            return
     if counter >= max_retries:
         log.error(f"❌ Max login attempts ({max_retries}) reached. Aborting login.")
         cleanup_driver(driver)
@@ -272,6 +283,7 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
     if checker == 3:
         # Retry login page
         driver.get('https://www.linkedin.com/login?fromSignIn=true')
+        time.sleep(60)
         return linkedin_login(driver, email=email, password=password,
                               profile=profile, counter=counter+1, options=options)
 

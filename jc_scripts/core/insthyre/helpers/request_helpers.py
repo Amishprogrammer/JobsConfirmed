@@ -1,3 +1,4 @@
+import time
 import re
 import requests
 from bs4 import BeautifulSoup
@@ -9,9 +10,32 @@ import urllib.error
 from urllib.parse import urlencode
 from bson import json_util as json
 from datetime import datetime, timedelta
+import random
 
 
 from jc_scripts.core.logger import log
+
+USER_AGENT = "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:118.0) Gecko/20100101 Firefox/118.0"
+
+USER_AGENT_LIST = [
+    "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:118.0) Gecko/20100101 Firefox/118.0",
+    # Chrome on Windows
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+    # Firefox on Windows
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:118.0) Gecko/20100101 Firefox/118.0",
+    # Safari on macOS
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+    # Edge on Windows
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Edge/128.0.0.0",
+    # Chrome on Linux
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+    # Firefox on macOS
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:118.0) Gecko/20100101 Firefox/118.0",
+]
+
+def get_random_user_agent():
+    """Returns a random User-Agent string from the predefined list."""
+    return random.choice(USER_AGENT_LIST)
 
 def get_session_with_retries(retries=5, backoff_factor=0.2, session=None, method_whitelist=False):
     """ Create and return a requests session with automatic retries.
@@ -36,18 +60,22 @@ def get_session_with_retries(retries=5, backoff_factor=0.2, session=None, method
 # urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
-USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.97 Safari/537.36"
-
 
 
 def session_get_response(
     forum_dir, session, url, log, headers, tout,
     data=None, json_response=None, params=None,
-    stream=None, https=True, send_response_headers=False, err={}
+    stream=None, https=True, send_response_headers=False, err={}, rate = 0
 ):
     data_to_update = {}
     content_type = ''
-    content_to_return = {} if json_response else ''
+    content_to_return = {} if json_response else b'' 
+    
+    # Calculate and apply the base rate limit delay
+    if rate > 0:
+        delay_seconds = 1.0 / rate 
+        log.info(f"Applying rate limit: {rate} req/s. Delaying for {delay_seconds:.2f} seconds.")
+        time.sleep(delay_seconds)
     if data:
         data_to_update['data'] = data
     elif params:
@@ -55,51 +83,64 @@ def session_get_response(
 
     if stream:
         data_to_update['stream'] = True
-    data_to_update['verify'] = False
+    data_to_update['verify'] = False 
 
     try:
         start_time = datetime.utcnow()
-        log.info(f"started at {start_time}")
+        log.info(f"Request started at {start_time}")
+        
         response = session.get(url, headers=headers, **data_to_update, timeout=tout)
-        log.info(f"{url} hit started at {start_time}")
+        
         status_code = response.status_code
-        content_type = response.headers['Content-Type'] if "Content-Type" in response.headers else ''
-        if not content_type:
-            content_type = response.headers['content-type'] if "content-type" in response.headers else ''
+        content_type = response.headers.get('Content-Type', response.headers.get('content-type', ''))
+        
+        # --- NEW: Handle 429 (Too Many Requests) ---
+        if status_code == 429:
+            # Sleep for a mandatory 65 seconds (more than 60)
+            sleep_time = 65
+            log.warning(f"{url} hit 429 (Too Many Requests). Sleeping for {sleep_time} seconds to cool down.")
+            time.sleep(sleep_time)
+            # After sleeping, you might want to retry the request, 
+            # but for this function's scope, we'll let it raise an exception 
+            # below if it still can't proceed, or return an error state.
+            
+        log.info(f"{url} hit finished at {datetime.utcnow()} (Started: {start_time})")
+
+        # Handle other specific status codes without raising an exception
         if status_code == 403:
-            log.warn(f"{url} hit blocked")
+            log.warning(f"{url} hit blocked (403 Forbidden).")
+        
         if status_code == 404:
-            return response.content, content_type
+            return (response.content, content_type, response.headers) if send_response_headers else (response.content, content_type)
+        
         elif status_code == 500 and forum_dir == "distcourts":
-            if send_response_headers:
-                return response.content, content_type, response.headers
-            else:
-                return response.content, content_type
-        response.raise_for_status()
+            return (response.content, content_type, response.headers) if send_response_headers else (response.content, content_type)
+        
+        # Raise an exception for other unhandled bad status codes (4xx/5xx, including 429 if not handled above)
+        response.raise_for_status() 
+
+        # --- Content Extraction ---
         if json_response:
             try:
                 content_to_return = response.json()
             except (ValueError, TypeError) as e:
-                err['Error']=e
-                if send_response_headers:
-                    return content_to_return, '', response.headers
-                else:
-                    return content_to_return, ''
+                err['Error'] = f"JSON decode failed: {e}"
+                log.error(f"JSON decode error for {url}: {e}")
+                return (content_to_return, '', response.headers) if send_response_headers else (content_to_return, '')
         else:
             content_to_return = response.content
+            
     except requests.RequestException as e:
-        err['Error']=e
-        log.error(f"{url}error: {e}")
-        if send_response_headers:
-            return content_to_return, '', None
-        else:
-            content_to_return, ''
-
+        err['Error'] = e
+        log.error(f"{url} error: {e}")
+        # Return empty content and empty/None headers on request failure
+        return (content_to_return, '', None) if send_response_headers else (content_to_return, '')
+    
+    # --- Final Successful Return ---
     if send_response_headers:
         return content_to_return, content_type, response.headers
     else:
         return content_to_return, content_type
-
 
 def session_get_response_with_post_method(
     forum_dir, session, url, log, headers, tout,
