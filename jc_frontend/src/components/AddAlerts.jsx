@@ -1,4 +1,3 @@
-import React from "react";
 import { useState } from "react";
 import { Modal, Button, Form, Alert } from "react-bootstrap";
 import {FaTimes } from "react-icons/fa";

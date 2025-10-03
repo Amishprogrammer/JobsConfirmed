@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
-import { use } from "react";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -75,25 +74,30 @@ export default function AuthTabs() {
   }, []);
 
   useEffect(() => {
+    if (!isRegister || studentRanges.length) return;
+
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
       .then((res) => res.json())
       .then((data) => setStudentRanges(data))
       .catch((err) => console.error("Error fetching student ranges:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
+    if (!isRegister || colleges.length) return;
     fetch(`${BACKEND_API_URL}/api/colleges/getCollegeNames`)
       .then((res) => res.json())
       .then((data) => setColleges(data))
       .catch((err) => console.error("Error fetching colleges:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
+    if (!isRegister || countries.length) return;
+
     fetch(`${BACKEND_API_URL}/api/locations/countries`)
       .then((res) => res.json())
       .then((data) => setCountries(data))
       .catch((err) => console.error("Error fetching countries:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   const [studentData, setStudentData] = useState({
     name: "",

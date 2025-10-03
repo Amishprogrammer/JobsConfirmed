@@ -1,7 +1,5 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
-import { formatDateTime } from "../utils/DateTimeFormatter";
-import { getExperienceLabel } from "../utils/Helpers";
 import { FaTimes, FaCheck } from "react-icons/fa";
 
 export default function VerifyStudentRegistration({

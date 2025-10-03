@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
-import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { Badge, Collapse, Spinner } from "react-bootstrap";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 import { FaBookmark, FaRegBookmark } from "react-icons/fa";
