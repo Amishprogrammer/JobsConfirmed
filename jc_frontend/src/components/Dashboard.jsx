@@ -162,6 +162,7 @@ export default function Dashboard() {
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
             role={role}
+            college_id={college_id}
           />
         ) : (
           <CollegeProfile

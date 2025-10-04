@@ -154,3 +154,30 @@ exports.verifyStudent = async (req, res) => {
     res.status(500).json({ message: "Error verifying student", error: error.message });
   }
 };
+
+exports.saveSubscribedKeywords = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "student") {
+      return res.status(403).json({ message: "Only students can save subscribed keywords" });
+    }
+
+    const { keywords } = req.body;
+    console.log("Received keywords:", keywords);
+    if (!Array.isArray(keywords) || keywords.length === 0) {
+      return res.status(400).json({ message: "Invalid keywords" });
+    }
+
+    const student = await Student.findOne({ email });
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    student.subscribed_keywords = keywords;
+    await student.save();
+
+    res.json({ message: "Subscribed keywords saved successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Error saving subscribed keywords", error: error.message });
+  }
+};

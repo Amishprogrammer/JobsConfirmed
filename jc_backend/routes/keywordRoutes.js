@@ -5,6 +5,7 @@ const {
   createKeyword,
   getKeywordsByCollege,
   getSubscribedKeywordsByStudent,
+  getUnsubscribedKeywordsByStudent,
 } = require("../controllers/keywordController");
 const validateAuth = require("../middleware/authMiddleware");
 
@@ -14,6 +15,11 @@ router.get(
   "/:collegeId/subscribed",
   validateAuth,
   getSubscribedKeywordsByStudent
+);
+router.get(
+  "/:collegeId/unsubscribed",
+  validateAuth,
+  getUnsubscribedKeywordsByStudent
 );
 
 module.exports = router;
