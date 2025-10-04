@@ -99,7 +99,7 @@ export default function VerifyStudentRegistration({
 
   return (
     <div>
-      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Students pending Verification
         </h4>

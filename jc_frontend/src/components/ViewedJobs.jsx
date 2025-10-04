@@ -132,7 +132,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
 
   return (
     <div>
-      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white">
+      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Viewed Jobs
         </h4>

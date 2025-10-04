@@ -169,7 +169,7 @@ export default function DisplayAlerts({
         <FaArrowLeft className="me-2" /> Back
       </Button>
 
-      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Job Alerts for {formatKeyword(keyword)}
         </h4>

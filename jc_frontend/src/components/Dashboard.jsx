@@ -10,6 +10,8 @@ import {
   FaEye,
   FaBookmark,
   FaHourglassHalf,
+  FaUsers,
+  FaTimes
 } from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
@@ -19,6 +21,9 @@ const Bookmarks = lazy(() => import("./Bookmarks"));
 const VerifyStudentRegistration = lazy(() =>
   import("./VerifyStudentRegistration")
 );
+const Referrals = lazy(() => import("./Referrals"));
+const StudentProfile = lazy(() => import("./StudentProfile"));
+const CollegeProfile = lazy(() => import("./CollegeProfile"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -110,12 +115,6 @@ export default function Dashboard() {
                     email={user.email}
                   />
                 )}
-                <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mt-3">
-                  <h4 className="mb-0" style={{ textAlign: "center" }}>
-                    Active Keywords
-                  </h4>
-                </div>
-
                 <DisplayKeywords
                   token={token}
                   college_id={college_id}
@@ -128,6 +127,15 @@ export default function Dashboard() {
               </>
             )}
           </div>
+        );
+      case "referrals":
+        return (
+          <Referrals
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
         );
       case "viewedJobs":
         return (
@@ -148,7 +156,21 @@ export default function Dashboard() {
           />
         );
       case "profile":
-        return <div>Profile Content</div>;
+        return role === "student" ? (
+          <StudentProfile
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        ) : (
+          <CollegeProfile
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
       case "pendingVerification":
         return (
           <VerifyStudentRegistration
@@ -168,19 +190,25 @@ export default function Dashboard() {
         style={{
           position: "fixed",
           minHeight: "100vh",
-          width: collapsed ? "60px" : "20%",
-          minWidth: collapsed ? "60px" : "200px",
+          width: collapsed ? "60px" : "100%",
+          minWidth: collapsed ? "60px" : "100%",
           transition: "width 0.5s",
+          zIndex: 1000,
         }}
       >
         {/* Top: User name or collapse toggle */}
         <div className="w-100 d-flex align-items-center justify-content-between p-3 border-bottom">
           {!collapsed && <h5 className="mb-0">{user.name}</h5>}
-          <FaBars
+          {collapsed && <FaBars
             className="cursor-pointer"
             onClick={() => setCollapsed(!collapsed)}
             size={20}
-          />
+          />}
+          {!collapsed && <FaTimes
+            className="cursor-pointer"
+            onClick={() => setCollapsed(!collapsed)}
+            size={20}
+          />}
         </div>
 
         {/* Nav links */}
@@ -192,6 +220,14 @@ export default function Dashboard() {
             onClick={() => setActiveTab("alerts")}
           >
             <FaBell className="me-2" /> {!collapsed && "Alerts"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "alerts" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("referrals")}
+          >
+            <FaUsers className="me-2" /> {!collapsed && "Referrals"}
           </Nav.Link>
           <Nav.Link
             className={`text-white d-flex align-items-center ${
@@ -264,8 +300,7 @@ export default function Dashboard() {
       <div
         className="flex-grow-1 p-4"
         style={{
-          width: collapsed ? "60px" : "20%",
-          minWidth: collapsed ? "60px" : "200px",
+          width: "60px",
         }}
       ></div>
       <div className="flex-grow-1 p-4">{renderContent()}</div>
