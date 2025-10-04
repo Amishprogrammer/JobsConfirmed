@@ -1,12 +1,15 @@
 const Keyword = require("../models/Keyword");
 const KeywordCollegeRelation = require("../models/KeywordCollegeRelation");
+const Student = require("../models/Student");
 
 exports.createKeyword = async (req, res) => {
   try {
     let { keyword, collegeId } = req.body;
     keyword = keyword.trim().toLowerCase();
     if (!keyword || !collegeId) {
-      return res.status(400).json({ message: "Keyword and collegeId are required" });
+      return res
+        .status(400)
+        .json({ message: "Keyword and collegeId are required" });
     }
 
     // Find if keyword already exists
@@ -25,7 +28,9 @@ exports.createKeyword = async (req, res) => {
     });
 
     if (existingRelation) {
-      return res.status(400).json({ message: "This keyword is already added for the college" });
+      return res
+        .status(400)
+        .json({ message: "This keyword is already added for the college" });
     }
 
     // Create relation
@@ -58,6 +63,49 @@ exports.getKeywordsByCollege = async (req, res) => {
       .lean();
 
     const keywords = relations.map(rel => ({
+      _id: rel.keyword._id,
+      keyword: rel.keyword.keyword,
+      createdAt: rel.keyword.createdAt,
+      updatedAt: rel.keyword.updatedAt,
+    }));
+
+    res.json({ keywords });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.getSubscribedKeywordsByStudent = async (req, res) => {
+  try {
+    const { collegeId } = req.params;
+    if (!collegeId) {
+      return res.status(400).json({ message: "collegeId is required" });
+    }
+
+    role = req.user.role;
+    email = req.user.email;
+
+    let subscribed_keywords = [];
+    if (role === "student") {
+      const student = await Student.findOne({ email });
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      subscribed_keywords = student.subscribed_keywords || [];
+      if (subscribed_keywords.length === 0) {
+        return res.json({ keywords: [] });
+      }
+    }
+
+    // populate keyword details in a single query
+    const relations = await KeywordCollegeRelation.find({
+      college: collegeId,
+      ...(role === "student" ? { keyword: { $in: subscribed_keywords } } : {}),
+    })
+      .populate("keyword")
+      .lean();
+
+    const keywords = relations.map((rel) => ({
       _id: rel.keyword._id,
       keyword: rel.keyword.keyword,
       createdAt: rel.keyword.createdAt,
