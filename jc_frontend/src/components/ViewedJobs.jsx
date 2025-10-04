@@ -4,12 +4,7 @@ import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 import { FaBookmark, FaRegBookmark } from "react-icons/fa";
 
-export default function ViewedJobs({
-  token,
-  BACKEND_API_URL,
-  email,
-  role,
-}) {
+export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
   const [viewedJobs, setViewedJobs] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -55,7 +50,8 @@ export default function ViewedJobs({
           const data = await res.json();
 
           setViewedJobs(
-            (prev) => (page === 1 ? data.viewedJobs : [...prev, ...data.viewedJobs]) // reset for page 1
+            (prev) =>
+              page === 1 ? data.viewedJobs : [...prev, ...data.viewedJobs] // reset for page 1
           );
 
           setHasMore(page < data.totalPages);
@@ -72,22 +68,25 @@ export default function ViewedJobs({
     fetchViewedJobs();
   }, [page, token, BACKEND_API_URL, email, role]);
 
-    const handleBookmark = async (viewedJob) => {
+  const handleBookmark = async (viewedJob) => {
     try {
       if (viewedJob.isBookmarked) {
-        const res = await fetch(`/api/job-alerts/${viewedJob.jobAlertId._id}/unbookmark`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Key: JSON.stringify({ email: email, role: role }),
-          },
-          body: JSON.stringify({
-            jobId: viewedJob.jobId._id,
-            collegeId: localStorage.getItem("college_id"),
-            email: email,
-          }),
-        });
+        const res = await fetch(
+          `/api/job-alerts/${viewedJob.jobAlertId._id}/unbookmark`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+            body: JSON.stringify({
+              jobId: viewedJob.jobId._id,
+              collegeId: localStorage.getItem("college_id"),
+              email: email,
+            }),
+          }
+        );
 
         if (res.ok) {
           setViewedJobs((prev) =>
@@ -98,21 +97,23 @@ export default function ViewedJobs({
         } else {
           console.error("Failed to unbookmark");
         }
-      }
-      else{
-        const res = await fetch(`/api/job-alerts/${viewedJob.jobAlertId._id}/bookmark`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            Key: JSON.stringify({ email: email, role: role }),
-          },
-          body: JSON.stringify({
-            jobId: viewedJob.jobId._id,
-            collegeId: localStorage.getItem("college_id"),
-            email: email,
-          }),
-        });
+      } else {
+        const res = await fetch(
+          `/api/job-alerts/${viewedJob.jobAlertId._id}/bookmark`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+            body: JSON.stringify({
+              jobId: viewedJob.jobId._id,
+              collegeId: localStorage.getItem("college_id"),
+              email: email,
+            }),
+          }
+        );
 
         if (res.ok) {
           setViewedJobs((prev) =>
@@ -131,7 +132,11 @@ export default function ViewedJobs({
 
   return (
     <div>
-      <h4 className="mb-3">Viewed Jobs</h4>
+      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white">
+        <h4 className="mb-0" style={{ textAlign: "center" }}>
+          Viewed Jobs
+        </h4>
+      </div>
 
       {viewedJobs.map((viewedJob, index) => {
         const isLast = index === viewedJobs.length - 1;
@@ -139,12 +144,14 @@ export default function ViewedJobs({
           <div
             key={`${viewedJob._id}-${index}`}
             ref={isLast ? lastViewedJobRef : null}
-            className="border rounded mb-3 p-3"
+            className="border rounded mb-3 p-3 mt-3"
           >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
               style={{ cursor: "pointer" }}
-              onClick={() => setOpenId(openId === viewedJob._id ? null : viewedJob._id)}
+              onClick={() =>
+                setOpenId(openId === viewedJob._id ? null : viewedJob._id)
+              }
             >
               <h5 className="mb-0">{viewedJob.jobId.job_title}</h5>
               <div className="justify-content-right">
@@ -210,7 +217,9 @@ export default function ViewedJobs({
           <Spinner animation="border" />
         </div>
       )}
-      {!hasMore && !loading && <p className="text-center">No more viewed jobs</p>}
+      {!hasMore && !loading && (
+        <p className="text-center">No more viewed jobs</p>
+      )}
     </div>
   );
 }

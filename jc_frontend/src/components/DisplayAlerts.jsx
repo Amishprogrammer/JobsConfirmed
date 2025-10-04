@@ -169,7 +169,11 @@ export default function DisplayAlerts({
         <FaArrowLeft className="me-2" /> Back
       </Button>
 
-      <h4 className="mb-3">Job Alerts for {formatKeyword(keyword)}</h4>
+      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mb-3">
+        <h4 className="mb-0" style={{ textAlign: "center" }}>
+          Job Alerts for {formatKeyword(keyword)}
+        </h4>
+      </div>
 
       {alerts.map((alert, index) => {
         const isLast = index === alerts.length - 1;
