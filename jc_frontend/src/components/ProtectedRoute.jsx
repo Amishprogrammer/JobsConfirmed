@@ -20,8 +20,8 @@ function ProtectedRoute({ children }) {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
-            Key: JSON.stringify({ email: data.email, role: role })
-          }
+            Key: JSON.stringify({ email: data.email, role: role }),
+          },
         });
 
         if (res.ok) {
@@ -38,7 +38,11 @@ function ProtectedRoute({ children }) {
   }, []);
 
   if (isAuthenticated === null) {
-    return <div>Loading...</div>;
+    return (
+      <div className="text-center mt-5">
+        <Spinner animation="border" />
+      </div>
+    );
   }
 
   return isAuthenticated ? children : <Navigate to="/" />;
