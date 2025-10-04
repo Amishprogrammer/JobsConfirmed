@@ -99,7 +99,11 @@ export default function VerifyStudentRegistration({
 
   return (
     <div>
-      <h4 className="mb-3">Students pending Verification</h4>
+      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mb-3">
+        <h4 className="mb-0" style={{ textAlign: "center" }}>
+          Students pending Verification
+        </h4>
+      </div>
 
       {pendingStudents.map((student, index) => {
         const isLast = index === pendingStudents.length - 1;
@@ -109,69 +113,68 @@ export default function VerifyStudentRegistration({
             ref={isLast ? lastPendingStudentRef : null}
             className="border rounded mb-3 p-3"
           >
-              <div key={student._id}>
-                <div
-                  className="d-flex justify-content-between align-items-center"
-                  style={{ cursor: "pointer" }}
-                  onClick={() =>
-                    setOpenId(openId === student._id ? null : student._id)
-                  }
-                >
-                  <h5 className="mb-0">{student.name}</h5>
-                  <Badge bg="secondary" className="ms-2">
-                    {student.experience_level}
-                  </Badge>
-                </div>
-
-                <Collapse in={openId === student._id}>
-                  <div className="mt-3">
-                    <p>
-                      <strong>Email:</strong> {student.email}
-                    </p>
-                    <p>
-                      <strong>LinkedIn:</strong>{" "}
-                      <a
-                        href={student.linkedin_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-decoration-none"
-                      >
-                        {student.linkedin_url}
-                      </a>
-                    </p>
-                    <p>
-                      <strong>Portfolio:</strong>{" "}
-                      <a
-                        href={student.portfolio_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-decoration-none"
-                      >
-                        {student.portfolio_url}
-                      </a>
-                    </p>
-                    <p>
-                      <strong>Graduation Year:</strong>{" "}
-                      {student.graduation_year}
-                    </p>
-
-                    <div className="d-flex justify-content-end gap-2 mt-3">
-                      <Button
-                        variant="success"
-                        onClick={() => updateRegistration(student, true)}
-                      >
-                        <FaCheck className="me-1" /> Accept
-                      </Button>
-                      <Button
-                        variant="danger"
-                        onClick={() => updateRegistration(student, false)}
-                      >
-                        <FaTimes className="me-1" /> Reject
-                      </Button>
-                    </div>
-                  </div>
-                </Collapse>
+            <div key={student._id}>
+              <div
+                className="d-flex justify-content-between align-items-center"
+                style={{ cursor: "pointer" }}
+                onClick={() =>
+                  setOpenId(openId === student._id ? null : student._id)
+                }
+              >
+                <h5 className="mb-0">{student.name}</h5>
+                <Badge bg="secondary" className="ms-2">
+                  {student.experience_level}
+                </Badge>
               </div>
+
+              <Collapse in={openId === student._id}>
+                <div className="mt-3">
+                  <p>
+                    <strong>Email:</strong> {student.email}
+                  </p>
+                  <p>
+                    <strong>LinkedIn:</strong>{" "}
+                    <a
+                      href={student.linkedin_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-decoration-none"
+                    >
+                      {student.linkedin_url}
+                    </a>
+                  </p>
+                  <p>
+                    <strong>Portfolio:</strong>{" "}
+                    <a
+                      href={student.portfolio_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-decoration-none"
+                    >
+                      {student.portfolio_url}
+                    </a>
+                  </p>
+                  <p>
+                    <strong>Graduation Year:</strong> {student.graduation_year}
+                  </p>
+
+                  <div className="d-flex justify-content-end gap-2 mt-3">
+                    <Button
+                      variant="success"
+                      onClick={() => updateRegistration(student, true)}
+                    >
+                      <FaCheck className="me-1" /> Accept
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => updateRegistration(student, false)}
+                    >
+                      <FaTimes className="me-1" /> Reject
+                    </Button>
+                  </div>
+                </div>
+              </Collapse>
+            </div>
           </div>
         );
       })}

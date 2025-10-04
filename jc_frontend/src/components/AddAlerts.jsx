@@ -53,11 +53,9 @@ export default function AddAlerts(props) {
 
   return (
     <div>
-      {props.role === "college" && (
-        <Button variant="dark" onClick={() => setShowModal(true)}>
-          + New Alert
-        </Button>
-      )}
+      <Button variant="dark" onClick={() => setShowModal(true)}>
+        + New Alert
+      </Button>
       {showModal && (
         <Modal
           show={showModal}

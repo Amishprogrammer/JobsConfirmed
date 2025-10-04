@@ -2,13 +2,23 @@ import { useState } from "react";
 import { lazy, Suspense } from "react";
 import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { FaUser, FaBell, FaSignOutAlt, FaBars, FaEye, FaBookmark, FaHourglassHalf } from "react-icons/fa";
+import {
+  FaUser,
+  FaBell,
+  FaSignOutAlt,
+  FaBars,
+  FaEye,
+  FaBookmark,
+  FaHourglassHalf,
+} from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
 const DisplayAlerts = lazy(() => import("./DisplayAlerts"));
 const ViewedJobs = lazy(() => import("./ViewedJobs"));
 const Bookmarks = lazy(() => import("./Bookmarks"));
-const VerifyStudentRegistration = lazy(() => import("./VerifyStudentRegistration"));
+const VerifyStudentRegistration = lazy(() =>
+  import("./VerifyStudentRegistration")
+);
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -90,14 +100,20 @@ export default function Dashboard() {
               />
             ) : (
               <>
-                <AddAlerts
-                  role={role}
-                  token={token}
-                  college_id={college_id}
-                  BACKEND_API_URL={BACKEND_API_URL}
-                  setReloadKeywords={setReloadKeywords}
-                  email={user.email}
-                />
+                {role === "college" && (
+                  <AddAlerts
+                    role={role}
+                    token={token}
+                    college_id={college_id}
+                    BACKEND_API_URL={BACKEND_API_URL}
+                    setReloadKeywords={setReloadKeywords}
+                    email={user.email}
+                  />
+                )}
+                <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mt-3">
+                  <h4 className="mb-0" style={{ textAlign: "center" }}>Active Keywords</h4>
+                </div>
+
                 <DisplayKeywords
                   token={token}
                   college_id={college_id}
@@ -196,7 +212,8 @@ export default function Dashboard() {
               }`}
               onClick={() => setActiveTab("pendingVerification")}
             >
-              <FaHourglassHalf className="me-2" /> {!collapsed && "Verification Requests"}
+              <FaHourglassHalf className="me-2" />{" "}
+              {!collapsed && "Verification Requests"}
             </Nav.Link>
           )}
           <Nav.Link

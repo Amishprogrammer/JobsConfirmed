@@ -99,7 +99,11 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
 
   return (
     <div>
-      <h4 className="mb-3">Bookmarked Jobs</h4>
+      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white">
+        <h4 className="mb-0" style={{ textAlign: "center" }}>
+          Bookmarked Jobs
+        </h4>
+      </div>
 
       {bookmarks.map((bookmark, index) => {
         const isLast = index === bookmarks.length - 1;
@@ -107,7 +111,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
           <div
             key={`${bookmark._id}-${index}`}
             ref={isLast ? lastBookmarkRef : null}
-            className="border rounded mb-3 p-3"
+            className="border rounded mb-3 p-3 mt-3"
           >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
