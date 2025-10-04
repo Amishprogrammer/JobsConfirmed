@@ -163,7 +163,6 @@ exports.saveSubscribedKeywords = async (req, res) => {
     }
 
     const { keywords } = req.body;
-    console.log("Received keywords:", keywords);
     if (!Array.isArray(keywords) || keywords.length === 0) {
       return res.status(400).json({ message: "Invalid keywords" });
     }
