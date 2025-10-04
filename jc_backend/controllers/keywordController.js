@@ -117,3 +117,46 @@ exports.getSubscribedKeywordsByStudent = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+exports.getUnsubscribedKeywordsByStudent = async (req, res) => {
+  try {
+    const { collegeId } = req.params;
+    if (!collegeId) {
+      return res.status(400).json({ message: "collegeId is required" });
+    }
+
+    role = req.user.role;
+    email = req.user.email;
+
+    let subscribed_keywords = [];
+    if (role === "student") {
+      const student = await Student.findOne({ email });
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      subscribed_keywords = student.subscribed_keywords || [];
+      if (subscribed_keywords.length === 0) {
+        return res.json({ keywords: [] });
+      }
+    }
+
+    // populate keyword details in a single query
+    const relations = await KeywordCollegeRelation.find({
+      college: collegeId,
+      ...(role === "student" ? { keyword: { $nin: subscribed_keywords } } : {}),
+    })
+      .populate("keyword")
+      .lean();
+
+    const keywords = relations.map((rel) => ({
+      _id: rel.keyword._id,
+      keyword: rel.keyword.keyword,
+      createdAt: rel.keyword.createdAt,
+      updatedAt: rel.keyword.updatedAt,
+    }));
+
+    res.json({ keywords });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

@@ -1,11 +1,17 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Form, Spinner } from "react-bootstrap";
+import KeywordSubscription from "./KeywordSubscription";
 
-export default function StudentProfile({ token, BACKEND_API_URL, email, role }) {
+export default function StudentProfile({ token, BACKEND_API_URL, email, role, college_id }) {
     return (
-        <div className="container mt-4">
-            <h2>Student Profile Component</h2>
-            <p>This is a placeholder for the Student Profile component.</p>
-        </div>
+        <>
+            <KeywordSubscription
+                token={token}
+                BACKEND_API_URL={BACKEND_API_URL}
+                email={email}
+                role={role}
+                college_id={college_id}
+            />
+        </>
     );
 }
