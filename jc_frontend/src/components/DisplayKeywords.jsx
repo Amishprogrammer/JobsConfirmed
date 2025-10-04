@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { formatKeyword } from "../utils/KeywordFormatter";
+import { Spinner } from "react-bootstrap";
 
 export default function DisplayKeywords({
   token,
@@ -50,7 +51,9 @@ export default function DisplayKeywords({
     if (college_id) fetchKeywords();
   }, [college_id, reloadKeywords]);
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <div className="text-center">
+          <Spinner animation="border" />
+        </div>;
 
   // Utility function (can be defined outside your component)
 

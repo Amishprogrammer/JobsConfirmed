@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import {
@@ -111,7 +111,9 @@ export default function Dashboard() {
                   />
                 )}
                 <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mt-3">
-                  <h4 className="mb-0" style={{ textAlign: "center" }}>Active Keywords</h4>
+                  <h4 className="mb-0" style={{ textAlign: "center" }}>
+                    Active Keywords
+                  </h4>
                 </div>
 
                 <DisplayKeywords
@@ -164,6 +166,8 @@ export default function Dashboard() {
       <div
         className={`bg-dark text-white d-flex flex-column align-items-start`}
         style={{
+          position: "fixed",
+          minHeight: "100vh",
           width: collapsed ? "60px" : "20%",
           minWidth: collapsed ? "60px" : "200px",
           transition: "width 0.5s",
@@ -257,6 +261,13 @@ export default function Dashboard() {
       </div>
 
       {/* Main content */}
+      <div
+        className="flex-grow-1 p-4"
+        style={{
+          width: collapsed ? "60px" : "20%",
+          minWidth: collapsed ? "60px" : "200px",
+        }}
+      ></div>
       <div className="flex-grow-1 p-4">{renderContent()}</div>
     </div>
   );
