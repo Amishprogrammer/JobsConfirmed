@@ -135,9 +135,6 @@ exports.getUnsubscribedKeywordsByStudent = async (req, res) => {
         return res.status(404).json({ message: "Student not found" });
       }
       subscribed_keywords = student.subscribed_keywords || [];
-      if (subscribed_keywords.length === 0) {
-        return res.json({ keywords: [] });
-      }
     }
 
     // populate keyword details in a single query
