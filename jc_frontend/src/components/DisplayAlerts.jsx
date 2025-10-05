@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import { lazy } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaArrowLeft, FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
+const AlertsFilter = lazy(() => import("./AlertsFilter"));
 
 export default function DisplayAlerts({
   token,
@@ -19,6 +21,11 @@ export default function DisplayAlerts({
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   const [openId, setOpenId] = useState(null);
+  const [alertsFilters, setAlertsFilters] = useState({
+    platform: "",
+    experience: "",
+    duration: "",
+  });
 
   const observer = useRef();
 
@@ -40,14 +47,20 @@ export default function DisplayAlerts({
     setAlerts([]);
     setPage(1);
     setHasMore(true);
-  }, [keywordId]);
+  }, [keywordId, alertsFilters]);
 
   useEffect(() => {
     const fetchAlerts = async () => {
       setLoading(true);
       try {
+        const queryParams = new URLSearchParams();
+        if (alertsFilters.platform) queryParams.append("platform", alertsFilters.platform);
+        if (alertsFilters.experience) queryParams.append("experience", alertsFilters.experience);
+        if (alertsFilters.duration) queryParams.append("duration", alertsFilters.duration);
+        queryParams.append("page", page);
+        queryParams.append("limit", 10);
         const res = await fetch(
-          `${BACKEND_API_URL}/api/job-alerts/${keywordId}?page=${page}&limit=10`,
+          `${BACKEND_API_URL}/api/job-alerts/${keywordId}?${queryParams.toString()}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -74,7 +87,7 @@ export default function DisplayAlerts({
     };
 
     if (keywordId) fetchAlerts();
-  }, [keywordId, page, token, BACKEND_API_URL]);
+  }, [keywordId, page, token, BACKEND_API_URL, alertsFilters]);
 
   const handleJobClick = async (alert) => {
     try {
@@ -161,13 +174,23 @@ export default function DisplayAlerts({
   return (
     <div>
       {/* Back button */}
+      <div className="d-flex gap-2 mb-3">
+      {/* Back Button */}
       <Button
         variant="dark"
-        className="mb-3 d-flex align-items-center"
-        onClick={onBackClick}
+        className="d-flex align-items-center"
+        onClick={() => {setAlertsFilters({
+          platform: "",
+          experience: "",
+          duration: "",
+        }); onBackClick();}}
       >
         <FaArrowLeft className="me-2" /> Back
       </Button>
+
+      {/* Filter Button */}
+      <AlertsFilter BACKEND_API_URL={BACKEND_API_URL} setAlertsFilters={setAlertsFilters} alertsFilters={alertsFilters} />
+    </div>
 
       <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
