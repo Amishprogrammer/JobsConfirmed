@@ -144,7 +144,7 @@ export default function KeywordSubscription({
       </div>
       <div className="row mt-3">
         {/* College Keywords */}
-        <div className="col-md-6 border-dark p-3 shadow-sm">
+        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Available Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {collegeKeywords.map((keyword) => (
@@ -165,7 +165,7 @@ export default function KeywordSubscription({
         </div>
 
         {/* Student Keywords */}
-        <div className="col-md-6 border-dark p-3 shadow-sm">
+        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Subscribed Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {studentKeywords.map((keyword) => (

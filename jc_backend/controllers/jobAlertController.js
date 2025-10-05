@@ -154,6 +154,9 @@ exports.getJobAlerts = async (req, res) => {
         case "12hr":
           hoursAgo = 12;
           break;
+        case "24hr":
+          hoursAgo = 24;
+          break;
         default:
           hoursAgo = null;
       }

@@ -6,6 +6,7 @@ import { formatKeyword } from "../utils/KeywordFormatter";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 const AlertsFilter = lazy(() => import("./AlertsFilter"));
+const AlertMetricCard = lazy(() => import("./AlertsMetricCard"));
 
 export default function DisplayAlerts({
   token,
@@ -191,6 +192,8 @@ export default function DisplayAlerts({
       {/* Filter Button */}
       <AlertsFilter BACKEND_API_URL={BACKEND_API_URL} setAlertsFilters={setAlertsFilters} alertsFilters={alertsFilters} />
     </div>
+
+      <AlertMetricCard BACKEND_API_URL={BACKEND_API_URL} keywordId={keywordId} role={role} email={email} token={token} setAlertsFilters={setAlertsFilters}/>
 
       <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
