@@ -3,6 +3,7 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./config/db");
+const { connectRedis } = require("./config/redis");
 
 dotenv.config();
 connectDB();
@@ -17,6 +18,10 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+(async () => {
+  await connectRedis();
+})();
 
 // Routes
 
