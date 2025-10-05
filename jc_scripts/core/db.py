@@ -1,3 +1,4 @@
+import pytz
 import os
 import copy
 import pymongo
@@ -155,7 +156,7 @@ def get_jc_collection(db_name, coll_name):
 
 def save_document(coll_instance, data):
     """Insert document with createdAt timestamp."""
-    data['createdAt'] = datetime.utcnow()
+    data['createdAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
     log.info(f"Inserting into {coll_instance.name}: {data}")
     return coll_instance.insert_one(data).inserted_id
 
@@ -188,8 +189,8 @@ def safe_insert(coll_instance, query, data):
     """Insert only if not already present."""
     existing = coll_instance.find_one(query)
     if not existing:
-        data['createdAt'] = datetime.utcnow()
-        data['updatedAt'] = datetime.utcnow()
+        data['createdAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
+        data['updatedAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"Inserting into {coll_instance.name}: {data}")
         return coll_instance.insert_one(data).inserted_id
     return None
@@ -204,7 +205,7 @@ def bulk_insert(coll_instance, data_list, ordered=False):
 
 def upsert(coll_instance, query, data):
     """Update if exists, otherwise insert."""
-    data['updatedAt'] = datetime.utcnow()
+    data['updatedAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
     result = coll_instance.update_one(query, {"$set": data}, upsert=True)
     log.info(f"Upserted {coll_instance} with query {query}: {data}")
     return result.upserted_id or result.modified_count

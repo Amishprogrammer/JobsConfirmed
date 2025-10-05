@@ -1,3 +1,4 @@
+import pytz
 import time
 import re
 import requests
@@ -85,9 +86,8 @@ def session_get_response(
     if stream:
         data_to_update['stream'] = True
     data_to_update['verify'] = False 
-
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"Request started at {start_time}")
         
         response = session.get(url, headers=headers, **data_to_update, timeout=tout)
@@ -106,7 +106,7 @@ def session_get_response(
             # but for this function's scope, we'll let it raise an exception 
             # below if it still can't proceed, or return an error state.
             
-        log.info(f"{url} hit finished at {datetime.utcnow()} (Started: {start_time})")
+        log.info(f"{url} hit finished at {datetime.now(pytz.timezone('Asia/Kolkata'))} (Started: {start_time})")
 
         # Handle other specific status codes without raising an exception
         if status_code == 403:
@@ -160,7 +160,7 @@ def session_get_response_with_post_method(
     data_to_update['verify'] = False
     content_to_return = {} if json_response else ''
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"{url} hit started at {start_time}")
         response = session.post(url, headers=headers, **data_to_update, timeout=tout)
         status_code = response.status_code
@@ -203,7 +203,7 @@ def request_get_response(
     data_to_update['verify'] = False
 
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"started at {start_time}")
         response = requests.get(url, headers=headers, **data_to_update, timeout=tout)
         log.url_hit(url=url, start_time=start_time)
@@ -245,7 +245,7 @@ def request_get_response_with_post_method(
         data_to_update['stream'] = True
     data_to_update['verify'] = False
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"started at {start_time}")
         response = requests.post(url, headers=headers, **data_to_update, timeout=tout)
         log.url_hit(url=url, start_time=start_time)

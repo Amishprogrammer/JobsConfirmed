@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import pytz
 import re
 from bson import ObjectId
 import argparse
@@ -122,8 +123,8 @@ class LinkedInScraper:
                         time.sleep(0.2)
 
                     log.warning(f"done publishing for {company_name}.")
-                    target_time = datetime.datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-                    now = datetime.datetime.utcnow()
+                    target_time = datetime.datetime.now(pytz.timezone('Asia/Kolkata')).replace(hour=0, minute=0, second=0, microsecond=0)
+                    now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
                     if now > target_time:
                         target_time += datetime.timedelta(days=1)
                     seconds_left = int((target_time - now).total_seconds())
@@ -166,8 +167,8 @@ class LinkedInScraper:
                 # Use self.processed_today to check the daily limit
                 if self.processed_today >= DAILY_PROCESS_LIMIT:
                     log.warning("Daily limit reached. log out and wait then restart next day for further processing.")
-                    target_time = datetime.datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-                    now = datetime.datetime.utcnow()
+                    target_time = datetime.datetime.now(pytz.timezone('Asia/Kolkata')).replace(hour=0, minute=0, second=0, microsecond=0)
+                    now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
                     if now > target_time:
                         target_time += datetime.timedelta(days=1)
                     seconds_left = int((target_time - now).total_seconds())
@@ -201,7 +202,7 @@ class LinkedInScraper:
                     "link": profile_url,
                     "resume_found": resume_found,
                     "company": ObjectId(company),
-                    "updatedAt": datetime.datetime.utcnow(),
+                    "updatedAt": datetime.datetime.now(pytz.timezone('Asia/Kolkata')),
                 }
 
                 upsert(self.jc_profiles, {"link": profile_url}, data)
