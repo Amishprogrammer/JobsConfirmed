@@ -1,3 +1,4 @@
+import pytz
 import re
 import requests
 from bs4 import BeautifulSoup
@@ -56,9 +57,8 @@ def session_get_response(
     if stream:
         data_to_update['stream'] = True
     data_to_update['verify'] = False
-
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"started at {start_time}")
         response = session.get(url, headers=headers, **data_to_update, timeout=tout)
         log.info(f"{url} hit started at {start_time}")
@@ -117,7 +117,7 @@ def session_get_response_with_post_method(
     data_to_update['verify'] = False
     content_to_return = {} if json_response else ''
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"{url} hit started at {start_time}")
         response = session.post(url, headers=headers, **data_to_update, timeout=tout)
         status_code = response.status_code
@@ -160,7 +160,7 @@ def request_get_response(
     data_to_update['verify'] = False
 
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"started at {start_time}")
         response = requests.get(url, headers=headers, **data_to_update, timeout=tout)
         log.url_hit(url=url, start_time=start_time)
@@ -202,7 +202,7 @@ def request_get_response_with_post_method(
         data_to_update['stream'] = True
     data_to_update['verify'] = False
     try:
-        start_time = datetime.utcnow()
+        start_time = datetime.now(pytz.timezone('Asia/Kolkata'))
         log.info(f"started at {start_time}")
         response = requests.post(url, headers=headers, **data_to_update, timeout=tout)
         log.url_hit(url=url, start_time=start_time)

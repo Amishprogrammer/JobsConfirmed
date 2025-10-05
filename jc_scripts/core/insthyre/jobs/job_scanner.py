@@ -6,7 +6,7 @@ from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_retries, get_random_user_agent,
     session_get_response, session_get_response_with_post_method)
-
+import pytz
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs =  get_jc_collection('jobsconfirmed', 'jobs')
 jc_jobs_alerts = get_jc_collection('jobsconfirmed', 'jobalerts')
@@ -60,10 +60,10 @@ def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-456
 def collect_job_links_to_db(keywords):
     # session = get_session_with_retries()
     replaced = False
-    for years in range(21, 5, -1):
-        if years<21:
+    for years in range(6, 13):
+        if years>6:
             random_time = random.randint(600,1200)
-            time_now = datetime.now() + timedelta(seconds=random_time)
+            time_now = datetime.now(pytz.timezone('Asia/Kolkata')) + timedelta(seconds=random_time)
             log.info(f"Waiting for {random_time} seconds, will start at {time_now}")
             session.close()
             time.sleep(random_time)
@@ -113,11 +113,7 @@ def collect_job_links_to_db(keywords):
                             if safe_insert(jc_jobs_alerts, job_alert_doc,job_alert_doc):
                                 log.info(f"Job alert: {job_alert_doc}")
             if meta_data:
-                if years == 4 and not replaced:
-                    replaced = True
-                    next_link = meta_data.get('next').replace('offset=20', 'offset=3160')
-                else:
-                    next_link = meta_data.get('next')
+                next_link = meta_data.get('next')
                 if next_link:
                     search_url = base_url + next_link
         

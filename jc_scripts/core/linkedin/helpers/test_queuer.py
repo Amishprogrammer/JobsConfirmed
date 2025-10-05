@@ -1,3 +1,4 @@
+import pytz
 from datetime import datetime
 from bson import ObjectId
 from jc_scripts.core.linkedin.helpers.queue_helpers import publish_to_queue
@@ -177,10 +178,9 @@ companies_to_insert = [
     "company_link": "https://www.linkedin.com/company/10clouds/"
   }]
 
-
 # 1️⃣ Insert or update companies in DB
 for company in companies_to_insert:
-    now = datetime.utcnow()
+    now = datetime.now(pytz.timezone('Asia/Kolkata'))
     doc = {
         "company_name": company["company_name"],
         "company_link": company["company_link"],

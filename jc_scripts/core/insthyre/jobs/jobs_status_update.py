@@ -1,3 +1,4 @@
+import pytz
 import re
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
@@ -12,6 +13,7 @@ from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_r
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs =  get_jc_collection('jobsconfirmed', 'jobs')
 jc_jobs_alerts = get_jc_collection('jobsconfirmed', 'jobalerts')
+
 
 instahyre_headers = {
     "priority": "u=1, i",
@@ -44,18 +46,6 @@ def get_experience_key(value: int) -> str | None:
         if value in years:
             return key
     return None
-def generate_simple_cookie(session):
-    # Get csrftoken from the session cookies (if exists)
-    csrftoken = session.cookies.get("csrftoken", "")
-    if not csrftoken:
-        # fallback: generate a random 64-char token if not in session
-        csrftoken = ''.join(random.choices(string.ascii_letters + string.digits, k=64))
-
-    # Create a fake sessionid (32 chars of letters + digits)
-    sessionid = ''.join(random.choices(string.ascii_lowercase + string.digits, k=32))
-
-    cookie_string = f"csrftoken={csrftoken}; sessionid={sessionid}"
-    return cookie_string
 
 def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-45611607-3"):
     now = int(time.time())
@@ -74,10 +64,7 @@ def update_active_jobs():
     cursor = jc_jobs.find(
         {
             "source": 'Instahyre',
-            '$or': [
-                {'is_active': {"$exists": False}},
-                {'is_active': False}
-            ]
+            'company_img': {"$exists": False}
         }
     ).batch_size(30)
 
@@ -111,11 +98,11 @@ def update_active_jobs():
                 )
                 session.close()
             except Exception as e:
-                log.error(f"Failed to fetch extra details for {job_id}: {e}")
+                log.error(f"Failed to fetch extra details for {doc.get('_id')}: {e}")
                 continue
 
             if not response:
-                log.warning(f"No extra details for {job_id}")
+                log.warning(f"No extra details for {doc.get('_id')}")
                 continue
 
             keywords = response.get('agency_function_names', []) or []
@@ -124,17 +111,17 @@ def update_active_jobs():
 
             company_img = response.get('employer_profile_url', '')
             try:
-                if upsert(jc_jobs,
-                          {'_id': doc.get('_id'), 'company_img': {"$exists": False}},
-                          {'company_img': company_img}):
-                    log.info(f"Company logo added for {job_id}")
+                existing_doc = jc_jobs.find_one({'_id': doc.get('_id')})
+                if existing_doc and 'company_img' not in existing_doc:
+                    result = jc_jobs.update_one({'_id': doc.get('_id')}, {'$set': {'company_img': company_img, 'updatedAt': datetime.now(pytz.timezone('Asia/Kolkata'))}})
+                    log.info(f"Company logo added for {doc.get('_id')}")
             except Exception as e:
-                log.error(f"Failed to update company_img for {job_id}: {e}")
+                log.error(f"Failed to update company_img for {doc.get('_id')}: {e}")
 
             workex_min = response.get('workex_min')
             workex_max = response.get('workex_max')
             if workex_min is None or workex_max is None:
-                log.warning(f"No workex range for {job_id}")
+                log.warn(f"No workex range for {doc.get('_id')}")
                 continue
 
             for experience in range(workex_min, workex_max + 1):
@@ -147,23 +134,25 @@ def update_active_jobs():
                         if keyword_doc:
                             job_alert_doc = {
                                 'keyword': keyword_doc.get('_id'),
-                                'job': job_id,
+                                'job': doc.get('_id'),
                                 'experience': int(exp_key)
                             }
                             if safe_insert(jc_jobs_alerts, job_alert_doc, job_alert_doc):
+                                print(key)
                                 log.info(f"Job alert added: {job_alert_doc}")
                         else:
                             keyword_doc_id = safe_insert(jc_keywords, {'keyword': key.lower()}, {'keyword': key.lower()})
                             if keyword_doc_id:
                                 job_alert_doc = {
                                     'keyword': keyword_doc_id,
-                                    'job': job_id,
+                                    'job': doc.get('_id'),
                                     'experience': int(exp_key)
                                 }
                                 if safe_insert(jc_jobs_alerts, job_alert_doc, job_alert_doc):
+                                    print(key)
                                     log.info(f"Job alert added: {job_alert_doc}")
                     except Exception as e:
-                        log.error(f"Failed keyword insert for {job_id} / {key}: {e}")
+                        log.error(f"Failed keyword insert for {doc.get('_id')} / {key}: {e}")
 
         except Exception as outer_e:
             log.error(f"Unhandled error for job {doc.get('_id')}: {outer_e}")

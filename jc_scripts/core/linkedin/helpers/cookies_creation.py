@@ -1,3 +1,4 @@
+import pytz
 import argparse
 from datetime import datetime
 from jc_scripts.core.logger import log
@@ -75,9 +76,8 @@ def process_login_list(login_list):
                     "email": email,
                     "password": password,
                     "status": "ACTIVE",
-                    "last_used": datetime.utcnow()
+                    "last_used": datetime.now(pytz.timezone('Asia/Kolkata'))
                 }
-                
                 # Safe insert/update the document
             safe_insert(jc_profiles, {"profile": profile}, db_document)
             # use_cookies_or_login handles both cookie loading and fresh login

@@ -1,3 +1,4 @@
+import pytz
 # aria-label="React Like"
 
 import random
@@ -160,9 +161,8 @@ def process_login_list(login_list):
                     "email": email,
                     "password": password,
                     "status": "ACTIVE",
-                    "last_used": datetime.utcnow()
+                    "last_used": datetime.now(pytz.timezone('Asia/Kolkata'))
                 }
-                
                 # Safe insert/update the document
             # use_cookies_or_login handles both cookie loading and fresh login
             # It should return True/False based on whether a successful session was established
