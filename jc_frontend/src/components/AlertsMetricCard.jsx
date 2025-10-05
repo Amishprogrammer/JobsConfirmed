@@ -14,11 +14,6 @@ export default function AlertMetricCard({
   const [linkedInClicked, setLinkedInClicked] = useState(false);
   const [instahyreClicked, setInstahyreClicked] = useState(false);
   const [todaysClicked, setTodaysClicked] = useState(false);
-  const [filters, setFilters] = useState({
-    platform: "",
-    experience: "",
-    duration: "",
-  });
 
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/metrics/${keywordId}`, {
@@ -50,7 +45,6 @@ export default function AlertMetricCard({
     if (instahyreClicked) setInstahyreClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setLinkedInClicked(value);
-    setFilters({ platform: value ? "LinkedIn" : "", experience: "", duration: value ? "1hr" : "" });
     setAlertsFilters({ platform: value ? "LinkedIn" : "", experience: "", duration: value ? "1hr" : "" });
   };
 
@@ -58,7 +52,6 @@ export default function AlertMetricCard({
     if (linkedInClicked) setLinkedInClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setInstahyreClicked(value);
-    setFilters({ platform: value ? "Instahyre" : "", experience: "", duration: value ? "1hr" : "" });
     setAlertsFilters({ platform: value ? "Instahyre" : "", experience: "", duration: value ? "1hr" : "" });
   };
 
@@ -66,7 +59,6 @@ export default function AlertMetricCard({
     if (linkedInClicked) setLinkedInClicked(false);
     if (instahyreClicked) setInstahyreClicked(false);
     setTodaysClicked(value);
-    setFilters({ platform: "", experience: "", duration: value ? "24hr" : "" });
     setAlertsFilters({ platform: "", experience: "", duration: value ? "24hr" : "" });
   };
 
