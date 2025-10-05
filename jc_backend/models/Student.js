@@ -7,16 +7,8 @@ const studentSchema = new mongoose.Schema(
     password: { type: String, required: true },
 
     experience_level: {
-      type: String,
-      enum: [
-        "Intern",
-        "Entry level",
-        "Associate Level",
-        "Mid level",
-        "Senior level",
-        "Director level",
-        "Executive level",
-      ],
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ProfessionalLevel",
       required: true,
     },
 

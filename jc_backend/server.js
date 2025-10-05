@@ -35,6 +35,9 @@ app.use("/api/locations", locationRoutes);
 const studentRangeRoutes = require("./routes/studentRangeRoutes");
 app.use("/api/student-ranges", studentRangeRoutes);
 
+const professionalLevelRoutes = require("./routes/professionalLevelRoutes");
+app.use("/api/professional-levels", professionalLevelRoutes);
+
 const keywordRoutes = require("./routes/keywordRoutes");
 app.use("/api/keywords", keywordRoutes);
 

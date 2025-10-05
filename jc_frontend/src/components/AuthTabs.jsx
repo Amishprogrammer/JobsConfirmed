@@ -13,6 +13,7 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
+  const [professionalLevels, setProfessionalLevels] = useState([]);
   const [captchaValueCollege, setCaptchaValueCollege] = useState("");
   const [captchaInputCollege, setCaptchaInputCollege] = useState("");
   const [captchaValueStudent, setCaptchaValueStudent] = useState("");
@@ -80,6 +81,15 @@ export default function AuthTabs() {
       .then((res) => res.json())
       .then((data) => setStudentRanges(data))
       .catch((err) => console.error("Error fetching student ranges:", err));
+  }, [isRegister, BACKEND_API_URL]);
+
+  useEffect(() => {
+    if (!isRegister || professionalLevels.length) return;
+
+    fetch(`${BACKEND_API_URL}/api/professional-levels`)
+      .then((res) => res.json())
+      .then((data) => setProfessionalLevels(data))
+      .catch((err) => console.error("Error fetching professional levels:", err));
   }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
@@ -394,10 +404,11 @@ export default function AuthTabs() {
                       required
                     >
                       <option value="">Experience Level</option>
-                      <option value="Intern">Intern</option>
-                      <option value="Entry level">Entry level</option>
-                      <option value="Mid level">Mid level</option>
-                      <option value="Senior level">Senior level</option>
+                      {professionalLevels.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.label}
+                        </option>
+                      ))}
                     </Form.Select>
                   </Form.Group>
                   <Form.Group className="mb-3">
