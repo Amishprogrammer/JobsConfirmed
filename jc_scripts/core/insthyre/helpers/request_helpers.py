@@ -73,6 +73,7 @@ def session_get_response(
     
     # Calculate and apply the base rate limit delay
     if rate > 0:
+        rate = rate * random.randint(1,2) * 0.01
         delay_seconds = 1.0 / rate 
         log.info(f"Applying rate limit: {rate} req/s. Delaying for {delay_seconds:.2f} seconds.")
         time.sleep(delay_seconds)
@@ -92,6 +93,7 @@ def session_get_response(
         response = session.get(url, headers=headers, **data_to_update, timeout=tout)
         
         status_code = response.status_code
+        log.info(f"Response Status: {status_code}")
         content_type = response.headers.get('Content-Type', response.headers.get('content-type', ''))
         
         # --- NEW: Handle 429 (Too Many Requests) ---

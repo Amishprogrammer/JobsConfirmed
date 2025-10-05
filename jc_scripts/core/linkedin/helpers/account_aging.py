@@ -171,7 +171,7 @@ def process_login_list(login_list):
             if login_successful:
                 upsert(jc_profiles, {"profile": profile}, db_document)
                 log.info(f"✅ Login successful for Profile: {profile}. Inserting/Updating DB.")
-                for x in range(random.randint(5,15)):
+                for x in range(random.randint(15,20)):
                     # if click_show_more_updates_contains(driver):
                     #     print("[Scrolled]")
                     # human_sleep(5,8)
@@ -211,8 +211,8 @@ def fetch_login_profiles():
     query = {
         "status": "ACTIVE",
         "email": {"$ne": None},
-        "password": {"$ne": None},
-        "profile": {"$nin": ['20']}
+        "password": {"$ne": None}
+        # "profile": {"$nin": ['20']}
     }
     projection = {
         "_id": 0,  # Exclude the MongoDB ObjectId
