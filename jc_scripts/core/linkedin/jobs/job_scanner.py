@@ -17,7 +17,7 @@ from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jo
 
 # --- MongoDB Collection Setup ---
 jobs = get_jc_collection('jobsconfirmed','jobs')
-jobs_alerts = get_jc_collection('jobsconfirmed','jobs_alerts')
+jobs_alerts = get_jc_collection('jobsconfirmed','jobalerts')
 keywords_collection = get_jc_collection('jobsconfirmed','keywords')
 
 # Test insert for keyword (kept for context, but usually happens elsewhere)
@@ -42,7 +42,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
     log.info(f"Navigating to search URL for experience level {x}: {search_url}")
     driver.get(search_url)
     count = 0
-    for x in range(1, 5):
+    for x in range(0, 7):
         experience_link = experience_flag + f"{x}&"
         search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={"%20".join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
@@ -128,6 +128,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                         job_data = {
                             "job_title": title,
                             "company": company,
+                            "source": "Linkedin",
                             "location": location,
                             "job_link": clean_link,
                             "time_posted": time
@@ -146,9 +147,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                         alert_data = {
                             "keyword": key_id,
                             "job": job_objid,
-                            "experience": x, 
-                            "under10": under10,
-                            "latest": latest,
+                            "experience": x,
                             "ease": ease_apply
                         }
                         if safe_insert(jobs_alerts, alert_data, alert_data):

@@ -13,11 +13,29 @@ from selenium.common.exceptions import TimeoutException, NoSuchElementException,
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
+import psutil
 
-jc_profiles = get_jc_collection('jobsconfirmed','jc_profiles')
+
+jc_profiles = get_jc_collection('jobsconfirmed','admin_profiles')
 jc_company = get_jc_collection("jobsconfirmed", "companies")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+def cleanup_driver(driver):
+    """Safely quit the Selenium driver and kill orphan processes if needed."""
+    try:
+        driver.quit()
+        log.info("Driver.quit() called successfully.")
+    except Exception as e:
+        log.warning(f"⚠️ driver.quit() failed: {e}")
+
+    # Extra cleanup (Windows especially leaves orphaned chrome.exe)
+    for proc in psutil.process_iter(['pid', 'name']):
+        try:
+            if proc.info['name'] in ('chromedriver.exe', 'chrome.exe'):
+                proc.kill()
+                log.info(f"Killed orphan process: {proc.info['name']} (PID {proc.info['pid']})")
+        except Exception:
+            continue
 
 def create_driver(session_id: int = 1, headless: bool = False):
     """
@@ -48,7 +66,9 @@ def create_driver(session_id: int = 1, headless: bool = False):
         # Get Chrome version manually if needed
         driver = uc.Chrome(version_main=140, options=options)  # adjust if your Chrome is 140.x
         log.info("✅ Launched Chrome (explicit mode)")
-
+    resolutions = [(1920, 1080), (1366, 768), (1440, 900), (1536, 864)]
+    width, height = random.choice(resolutions)
+    driver.set_window_size(width, height)
     return driver, options
 
 WAIT_TIMEOUT = 10
@@ -211,46 +231,70 @@ def collect_profiles_exhaustive(driver, company):
     log.info(f"Exhaustive collection complete. Found {len(profiles)} unique profiles.")
     return list(profiles)
 
-def linkedin_login(driver, email, password, profile, options, counter=0):
-    """Login manually if cookies are not available, then save cookies."""
+def linkedin_login(driver, email, password, profile, options, counter=0, max_retries=3):
+    """Login manually if cookies are not available, then save cookies.
+       Returns True on success, False on complete failure.
+    """
     human_sleep(3, 6)
-    if counter > 3:
+    if "session_redirect" in driver.current_url:
+        try:
+            button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
+            button.click()
+            log.info("[✔] Logged in successfully after session redirect.")
+            pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{profile}.pkl", "wb"))
+            human_sleep(3, 5)
+            # Re-navigate after login
+        except NoSuchElementException:
+            log.error("[X] Failed to find the 'Login as' button after session redirect.")
+            return
+    if counter >= max_retries:
+        log.error(f"❌ Max login attempts ({max_retries}) reached. Aborting login.")
+        cleanup_driver(driver)
         return False
+
     if 'feed' in driver.current_url:
         return True
-    if "guest_homepage" in driver.current_url:
-        log.info(driver.current_url)
+
+    checker = 0
     try:
         email_field = driver.find_element(By.ID, "username")
         if email_field:
             email_field.send_keys(email)
     except:
-        log.info("USERRNAME field not found")
+        checker += 1
+        log.info("USERNAME field not found")
+
     try:
         password_field = driver.find_element(By.ID, "password")
         if password_field:
             password_field.send_keys(password)
     except:
+        checker += 1
         log.info("Password field not found")
+
     try:
         button = driver.find_element(By.XPATH, "//button[@type='submit']")
         if button:
             button.click()
     except:
         log.info("BUTTON not found")
+        checker += 1
+
+    if checker == 3:
+        # Retry login page
+        driver.get('https://www.linkedin.com/login?fromSignIn=true')
+        time.sleep(60)
+        return linkedin_login(driver, email=email, password=password,
+                              profile=profile, counter=counter+1, options=options)
+
     human_sleep(3, 5)
     if "feed" not in driver.current_url:
-        try:
-            driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-            linkedin_login(driver, email=email, password=password, counter=counter+1)
-        except Exception:
-            driver.quit()
-            driver = uc.Chrome(version_main=139, options=options)
-            driver.get("https://www.linkedin.com/login?fromSignIn=true&trk=guest_homepage-basic_nav-header-signin")
-            linkedin_login(driver, email=email, password=password, profile=profile, options=options, counter=counter+1)
+        log.warning("[-] Login failed, retrying...")
+        return linkedin_login(driver, email=email, password=password,
+                              profile=profile, counter=counter+1, options=options)
+
     cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
     cookie_file = os.path.normpath(cookie_file)
-    log.info(cookie_file)
     pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
     upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
     log.info("[✔] Cookies saved!")
@@ -266,83 +310,58 @@ def save_screenshot_on_error(driver, company_name):
     log.warning(f"[!] Snapshot saved on error: {filepath}")
 
 def use_cookies_or_login(driver, profile, options):
-    profile_doc = jc_profiles.find_one({"profile": f'{profile}'})
-    if profile_doc:
-        email = profile_doc.get('email')
-        password = profile_doc.get('password')
-    else:
+    profile_doc = jc_profiles.find_one({"profile": profile})
+    if not profile_doc:
+        log.error("[-] No credentials found in DB for this profile.")
+        cleanup_driver(driver)
         return False
-    """Try loading cookies first, fallback to login if expired/absent. Returns True on success."""
-    
-    # --- Setup File Path ---
+
+    email = profile_doc.get('email')
+    password = profile_doc.get('password')
+
     driver.get("https://www.linkedin.com/")
-    # Assuming BASE_DIR is defined and imports are correct
     cookie_file = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "..", "cookies", f"linkedin_cookies{profile}.pkl"))
     log.info(f"Cookie file path: {cookie_file}")
 
-    # --- Helper to check if the user is successfully logged in ---
     def is_logged_in(driver):
-        # A robust check: look for a known element on the feed/home page, or 'feed' in URL
         return 'feed' in driver.current_url or 'mynetwork' in driver.current_url
-    
-    # --- Cookie Attempt ---
+
     if os.path.exists(cookie_file):
         try:
             log.info("[*] Trying cookies login...")
             cookies = pickle.load(open(cookie_file, "rb"))
-            
             for cookie in cookies:
-                # Prepare and add cookie (handling expiry and potential errors)
                 cookie.pop("expiry", None)
                 try:
                     driver.add_cookie(cookie)
                 except Exception as ce:
                     log.warning(f"[!] Skipped a cookie: {ce}")
-            
             driver.refresh()
-            human_sleep(2, 5) # Wait for page refresh and load
+            human_sleep(10, 15)
 
             if is_logged_in(driver):
                 log.info("[✔] Cookies successfully loaded, session active.")
-                return True # <--- SUCCESS PATH 1 (Cookies worked)
-            
-            # Check for the 'Sign in as' redirect button (session redirect logic)
-            try:
-                a_tag = driver.find_element(By.XPATH, '//a[.//div[contains(text(),"Sign in as")]]')
-                a_tag.click()
-                log.info("[✔] Clicked 'Sign in as' redirect. Waiting for final load.")
-                human_sleep(3, 5)
-                
-                if is_logged_in(driver):
-                    log.info("[✔] Logged in successfully after session redirect.")
-                    # Save fresh cookies after successful login
-                    pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
-                    return True # <--- SUCCESS PATH 2 (Redirect worked)
+                return True
 
-            except NoSuchElementException:
-                # No 'Sign in as' button found, session is either active or expired.
-                pass
-            
-            # If still not logged in, cookies failed. Fall through to manual login.
-            if not is_logged_in(driver):
-                log.info("[-] Cookies invalid/expired, falling back to manual login.")
-                # The manual login will handle saving new cookies upon success
-                return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 3 (Manual login)
+            log.info("[-] Cookies invalid, falling back to manual login.")
+            success = linkedin_login(driver, email, password, profile, options)
+            if not success:
+                cleanup_driver(driver)
+            return success
 
         except Exception as e:
-            log.warning(f"[-] Error during cookie load/check ({e}). Falling back to manual login.")
-            # The manual login will handle saving new cookies upon success
-            return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 4 (Manual login)
-            
-    # --- Manual Login (Cookie file did not exist) ---
-    else:
-        driver.get('https://www.linkedin.com/login?fromSignIn=true')
-        log.warning("[!] Cookies file not found, logging in manually.")
-        # The manual login will return True/False and save cookies on success
-        return linkedin_login(driver, email, password, profile, options) # <--- SUCCESS PATH 5 (Manual login)
+            log.warning(f"[-] Error during cookie load ({e}). Falling back to manual login.")
+            success = linkedin_login(driver, email, password, profile, options)
+            if not success:
+                cleanup_driver(driver)
+            return success
 
-    # --- Default/Final Return (Should only be reached if all logic fails to establish a session) ---
-    return False
+    else:
+        log.warning("[!] Cookies file not found, logging in manually.")
+        success = linkedin_login(driver, email, password, profile, options)
+        if not success:
+            cleanup_driver(driver)
+        return success
 
 def get_scrollable_div(driver, company = False, timeout=10):
     """

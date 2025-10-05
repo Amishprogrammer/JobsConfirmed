@@ -46,7 +46,7 @@ def collect_companies(driver):
     combination of job, keyword, and experience filter used to find it.
     """
     count = 0
-    for x in "ertyuiopasdfghjklzxcvbnmqw":
+    for x in "xcvbnmqwertyuiopasdfghjklz":
         search_url = f"https://www.linkedin.com/search/results/companies/?keywords={x}&origin=GLOBAL_SEARCH_HEADER&sid=_VN"
         log.info(f"Navigating to companies with name contaning {x}: {search_url}")
         driver.get(search_url)
@@ -64,7 +64,7 @@ def collect_companies(driver):
                 return
         while True:
             human_sleep(1, 3)
-            log.info(f"\n[+] Starting new results page... Total companies found so far: {count} (string: {x})")
+            log.info(f"[+] Starting new results page... Total companies found so far: {count} (string: {x})")
             scroll_and_click_jobs(driver, company=True, iterations=5, delay=(1, 3))
             human_sleep(3, 5)
             company_cards = driver.find_elements(By.XPATH, "//a[contains(@href, 'company/')]")
@@ -85,7 +85,7 @@ def collect_companies(driver):
                         "source": "linkedin"
                     }
                     safe_insert(company, {"company_link": link}, company_data)
-                    new_jobs_found += 1
+                    new_company_found += 1
                     count += 1
                 except Exception as e:
                     log.error(f"[-] Error parsing or inserting company data: {e}")
