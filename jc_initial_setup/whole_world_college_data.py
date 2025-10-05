@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, upsert, safe_insert
 
-colleges = get_jc_collection('jobsconfirmed', 'colleges')
+colleges = get_jc_collection('jobsconfirmed', 'collegedata')
 
 
 BASE_URL = "https://www.whed.net/results_institutions.php"
