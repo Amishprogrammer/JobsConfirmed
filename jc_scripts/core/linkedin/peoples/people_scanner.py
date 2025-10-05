@@ -1,11 +1,13 @@
 import os
 import json
 import random
+import pytz
 import re
 from bson import ObjectId
 import argparse
 import datetime
 import time
+import undetected_chromedriver as uc
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
@@ -17,7 +19,7 @@ from jc_scripts.core.linkedin.helpers.browser_helpers import save_screenshot_on_
 
 jc_company = get_jc_collection("jobsconfirmed", "companies")
 # --- Configuration ---
-DAILY_PROCESS_LIMIT = 200
+DAILY_PROCESS_LIMIT = random.randint(170, 230)
 KEYWORDS = [
     "referral", "recommendation", "recommend someone", "refer", "refer a candidate",
     "resume", " cv ", "portfolio", "projects", "work samples",
@@ -41,10 +43,13 @@ class LinkedInScraper:
     A class to manage LinkedIn scraping operations, encapsulating the driver,
     database connection, and consumer logic.
     """
-    def __init__(self, session_id):
+    def __init__(self, session_id, driver):
+        self.driver = driver
+        global DAILY_PROCESS_LIMIT
         self.session_id = session_id
         self.jc_profiles = get_jc_collection("jobsconfirmed", "profiles")
         self.processed_today = self._get_processed_today_count()
+        self.published_today = 0 
         log.info(f"Already processed {self.processed_today} profiles today.")
 
     def _get_processed_today_count(self):
@@ -65,19 +70,19 @@ class LinkedInScraper:
                     show_more_button = WebDriverWait(driver, 5).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
                     )
-                    driver.execute_script("arguments[0].click();", show_more_button)
+                    self.driver.execute_script("arguments[0].click();", show_more_button)
                     log.info("Clicked 'Show more results'...")
                     human_sleep(3, 5) # Sleep here is okay to wait for XHR call to finish
             except:
-                human_scroll(driver, steps=3)
-                page_text = driver.find_element(By.TAG_NAME, "main").text
+                human_scroll(self.driver, steps=3)
+                page_text = self.driver.find_element(By.TAG_NAME, "main").text
                 if not page_text.strip():
-                    page_text = driver.find_element(By.TAG_NAME, "body").text
+                    page_text = self.driver.find_element(By.TAG_NAME, "body").text
                 page_text = page_text.lower()
                 return contains_keyword(page_text)
         except Exception as e:
             log.error(f"Error checking profile {profile_url}: {e}")
-            save_screenshot_on_error(driver, "find_resume_error")
+            save_screenshot_on_error(self.driver, "find_resume_error")
             return False
 
     def company_consumer(self, driver):
@@ -91,6 +96,8 @@ class LinkedInScraper:
             # ch.basic_ack(delivery_tag=method.delivery_tag)
             # return True
             try:
+                global DAILY_PROCESS_LIMIT
+
                 # Decode message
                 message = body.decode("utf-8")
                 # return True
@@ -104,7 +111,7 @@ class LinkedInScraper:
                 log.info(company_name)
                 company_name = company_name.strip().replace('"','').replace("'",'')
                 log.info(f"Collecting profiles for: {company_name}")
-                profiles = collect_profiles_exhaustive(driver, company_name)
+                profiles = collect_profiles_exhaustive(self.driver, company_name)
                 log.info(f"Collected {len(profiles)} profiles for {company_name}")
                 log.info(f"{profiles}")
                 company_id = jc_company.find_one({"company_link": company_name}, {"_id": 1})
@@ -112,7 +119,21 @@ class LinkedInScraper:
                     for p_url in profiles:
                         msg = {"company": str(company_id.get('_id')), "profile_url": p_url}
                         publish_to_queue("profiles_queue", msg)
+                        self.published_today += 1
                         time.sleep(0.2)
+
+                    log.warning(f"done publishing for {company_name}.")
+                    target_time = datetime.datetime.now(pytz.timezone('Asia/Kolkata')).replace(hour=0, minute=0, second=0, microsecond=0)
+                    now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
+                    if now > target_time:
+                        target_time += datetime.timedelta(days=1)
+                    seconds_left = int((target_time - now).total_seconds())
+                    self.driver.quit()
+                    log.info(f"Waiting for {seconds_left} seconds")
+                    time.sleep(seconds_left)
+                    self.driver, options = create_driver(args.session_id, headless=True)
+                    self.published_today = 0
+                    use_cookies_or_login(self.driver, args.session_id, options)
 
                 # ✅ Acknowledge message after success
                 ch.basic_ack(delivery_tag=method.delivery_tag)
@@ -142,13 +163,22 @@ class LinkedInScraper:
                     msg = json.loads(body.decode("utf-8"))
                 except json.JSONDecodeError:
                     msg = {"profile_url": body.decode("utf-8")}
-
+                global DAILY_PROCESS_LIMIT
                 # Use self.processed_today to check the daily limit
                 if self.processed_today >= DAILY_PROCESS_LIMIT:
-                    log.warning("Daily limit reached. Skipping further processing.")
-                    # ch.basic_ack(delivery_tag=method.delivery_tag)
-                    exit()
-                    return
+                    log.warning("Daily limit reached. log out and wait then restart next day for further processing.")
+                    target_time = datetime.datetime.now(pytz.timezone('Asia/Kolkata')).replace(hour=0, minute=0, second=0, microsecond=0)
+                    now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
+                    if now > target_time:
+                        target_time += datetime.timedelta(days=1)
+                    seconds_left = int((target_time - now).total_seconds())
+                    self.driver.quit()
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+                    time.sleep(seconds_left)
+                    self.driver, options = create_driver(args.session_id, headless=True)
+                    use_cookies_or_login(self.driver, args.session_id, options)
+                    DAILY_PROCESS_LIMIT = random.randint(170, 230)
+                    self.processed_today = self._get_processed_today_count()
 
                 company = msg.get("company", None)
                 profile_url = msg.get("profile_url")
@@ -159,12 +189,12 @@ class LinkedInScraper:
                     return
 
                 log.info(f"Processing profile: {profile_url}")
-                random_browsing_action(driver)
+                random_browsing_action(self.driver)
 
                 # Extract name from URL (simple but effective)
                 name = profile_url.strip("/").split("/")[-1]
                 
-                resume_found = self.find_resume_on_profile(driver, profile_url)
+                resume_found = self.find_resume_on_profile(self.driver, profile_url)
                 timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
 
                 data = {
@@ -172,7 +202,7 @@ class LinkedInScraper:
                     "link": profile_url,
                     "resume_found": resume_found,
                     "company": ObjectId(company),
-                    "updatedAt": timestamp,
+                    "updatedAt": datetime.datetime.now(pytz.timezone('Asia/Kolkata')),
                 }
 
                 upsert(self.jc_profiles, {"link": profile_url}, data)
@@ -187,7 +217,7 @@ class LinkedInScraper:
 
             except Exception as e:
                 log.error(f"Error in profile consumer: {e}")
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
+                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
                 return False
 
         consume_from_queue("profiles_queue", callback=handle_profile)
@@ -208,7 +238,7 @@ if __name__ == "__main__":
     use_cookies_or_login(driver, args.session_id, options)
     scraper = None
     try:
-        scraper = LinkedInScraper(session_id=args.session_id)
+        scraper = LinkedInScraper(session_id=args.session_id, driver=driver)
         
         if args.mode == "company":
             scraper.company_consumer(driver)
@@ -218,6 +248,5 @@ if __name__ == "__main__":
     except Exception as e:
         log.error(f"A fatal error occurred in the main execution block: {e}")
     finally:
-        if scraper:
-            if driver:
-                driver.quit()
+        if scraper and scraper.driver:
+                scraper.driver.quit()
