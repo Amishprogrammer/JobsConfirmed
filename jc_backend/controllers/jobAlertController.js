@@ -1,4 +1,4 @@
-const { trusted } = require("mongoose");
+const { mongoose } = require("mongoose");
 const JobAlert = require("../models/JobAlert");
 const JobClick = require("../models/JobClick");
 const Student = require("../models/Student");
@@ -66,7 +66,7 @@ exports.bookmarkJobAlert = async (req, res) => {
       ...(role === "student" && studentId ? { studentId } : {}),
       role,
       bookmarkedAt: new Date(),
-      jobId
+      jobId,
     };
     const newBookmark = await Bookmark.insertOne(query);
 
@@ -111,6 +111,9 @@ exports.getJobAlerts = async (req, res) => {
     const { keywordId } = req.params;
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
+    const platform = req.query.platform || null;
+    const experience = req.query.experience || null;
+    const duration = req.query.duration || null;
 
     const role = req.user.role;
     const email = req.user.email;
@@ -131,12 +134,57 @@ exports.getJobAlerts = async (req, res) => {
       });
     }
 
-    let alerts = await JobAlert.find({ keyword: keywordId })
+    const query = { keyword: keywordId };
+    if (experience) {
+      query.experience = experience;
+    }
+
+    if (duration) {
+      let hoursAgo;
+      switch (duration) {
+        case "30min":
+          hoursAgo = 0.5;
+          break;
+        case "1hr":
+          hoursAgo = 1;
+          break;
+        case "6hr":
+          hoursAgo = 6;
+          break;
+        case "12hr":
+          hoursAgo = 12;
+          break;
+        default:
+          hoursAgo = null;
+      }
+
+      if (hoursAgo !== null) {
+        const sinceDate = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+        query._id = {
+          $gt: mongoose.Types.ObjectId.createFromTime(
+            Math.floor(sinceDate.getTime() / 1000)
+          ),
+        };
+      }
+    }
+
+    let totalQuery = await JobAlert.find(query);
+    let total = totalQuery.length;
+    if (platform) {
+      total = totalQuery.filter((a) => a.job.source === platform);
+    }
+
+
+    let alerts = await JobAlert.find(query)
       .populate("keyword")
       .populate("job")
       .sort({ _id: -1 })
       .skip(skip)
       .limit(limit);
+
+    if (platform) {
+      alerts = alerts.filter((a) => a.job.source === platform);
+    }
 
     const alertIds = alerts.map((a) => a._id);
 
@@ -162,8 +210,6 @@ exports.getJobAlerts = async (req, res) => {
       ...alert.toObject(),
       isBookmarked: bookmarkedAlertIds.includes(alert._id.toString()),
     }));
-
-    const total = await JobAlert.countDocuments({ keyword: keywordId });
 
     res.json({
       alerts,
