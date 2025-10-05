@@ -3,6 +3,7 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./config/db");
+const { connectRedis } = require("./config/redis");
 
 dotenv.config();
 connectDB();
@@ -17,6 +18,10 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+(async () => {
+  await connectRedis();
+})();
 
 // Routes
 
@@ -35,6 +40,9 @@ app.use("/api/locations", locationRoutes);
 const studentRangeRoutes = require("./routes/studentRangeRoutes");
 app.use("/api/student-ranges", studentRangeRoutes);
 
+const professionalLevelRoutes = require("./routes/professionalLevelRoutes");
+app.use("/api/professional-levels", professionalLevelRoutes);
+
 const keywordRoutes = require("./routes/keywordRoutes");
 app.use("/api/keywords", keywordRoutes);
 
@@ -46,6 +54,18 @@ app.use("/api/job-alerts", jobAlertRoutes);
 
 const relationRoutes = require("./routes/relationRoutes");
 app.use("/api/relations", relationRoutes);
+
+const viewedJobRoutes = require("./routes/viewedJobRoutes");
+app.use("/api/viewed-jobs", viewedJobRoutes);
+
+const bookmarkRoutes = require("./routes/bookmarkRoutes");
+app.use("/api/bookmarks", bookmarkRoutes);
+
+const companyRoutes = require("./routes/companyRoutes");
+app.use("/api/companies", companyRoutes);
+
+const metricRoutes = require("./routes/metricRoutes");
+app.use("/api/metrics", metricRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
@@ -13,34 +13,101 @@ export default function AuthTabs() {
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
   const [studentRanges, setStudentRanges] = useState([]);
+  const [professionalLevels, setProfessionalLevels] = useState([]);
   const [captchaValueCollege, setCaptchaValueCollege] = useState("");
   const [captchaInputCollege, setCaptchaInputCollege] = useState("");
   const [captchaValueStudent, setCaptchaValueStudent] = useState("");
   const [captchaInputStudent, setCaptchaInputStudent] = useState("");
+  const [location, setLocation] = useState(null);
+  const [locationError, setLocationError] = useState("");
+  const [deviceInfo, setDeviceInfo] = useState({});
   const navigate = useNavigate();
   const captchaRefCollege = useRef();
   const captchaRefStudent = useRef();
 
+  const getLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported by your browser");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        };
+        setLocation(coords);
+      },
+      (err) => {
+        setLocationError(err.message);
+      }
+    );
+  };
+
   useEffect(() => {
+    getLocation();
+  }, []);
+
+  function getDeviceInfo() {
+    const { userAgent, platform, language } = navigator;
+
+    const screenWidth = window.screen.width;
+    const screenHeight = window.screen.height;
+
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    const isMobile = /Mobi|Android/i.test(userAgent);
+
+    return {
+      userAgent,
+      platform,
+      language,
+      screenWidth,
+      screenHeight,
+      timezone,
+      isMobile,
+    };
+  }
+
+  useEffect(() => {
+    setDeviceInfo(getDeviceInfo());
+  }, []);
+
+  useEffect(() => {
+    if (!isRegister || studentRanges.length) return;
+
     fetch(`${BACKEND_API_URL}/api/student-ranges`)
       .then((res) => res.json())
       .then((data) => setStudentRanges(data))
       .catch((err) => console.error("Error fetching student ranges:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
+    if (!isRegister || professionalLevels.length) return;
+
+    fetch(`${BACKEND_API_URL}/api/professional-levels`)
+      .then((res) => res.json())
+      .then((data) => setProfessionalLevels(data))
+      .catch((err) => console.error("Error fetching professional levels:", err));
+  }, [isRegister, BACKEND_API_URL]);
+
+  useEffect(() => {
+    if (!isRegister || colleges.length) return;
     fetch(`${BACKEND_API_URL}/api/colleges/getCollegeNames`)
       .then((res) => res.json())
       .then((data) => setColleges(data))
       .catch((err) => console.error("Error fetching colleges:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
+    if (!isRegister || countries.length) return;
+
     fetch(`${BACKEND_API_URL}/api/locations/countries`)
       .then((res) => res.json())
       .then((data) => setCountries(data))
       .catch((err) => console.error("Error fetching countries:", err));
-  }, []);
+  }, [isRegister, BACKEND_API_URL]);
 
   const [studentData, setStudentData] = useState({
     name: "",
@@ -82,6 +149,7 @@ export default function AuthTabs() {
         graduation_year: "",
       });
       setIsRegister(false);
+      setCaptchaInputStudent("");
       if (res.ok) {
         setMessage({ type: "success", text: data.message });
       } else {
@@ -145,6 +213,7 @@ export default function AuthTabs() {
         password: "",
       });
       setIsRegister(false);
+      setCaptchaInputCollege("");
       if (res.ok) {
         setMessage({ type: "success", text: data.message });
       } else {
@@ -207,19 +276,27 @@ export default function AuthTabs() {
         setCaptchaInputStudent("");
         throw new Error("Captcha does not match. Please try again.");
       }
+
+      if (!location) {
+        throw new Error(
+          locationError || "Unable to fetch location. Refresh and try again."
+        );
+      }
+
       const res = await fetch(`${BACKEND_API_URL}/api/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: studentData.email,
           password: studentData.password,
+          location: location,
+          deviceInfo: deviceInfo,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Login failed");
 
-      console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
       const { name, email } = data.student;
       localStorage.setItem("student", JSON.stringify({ name, email }));
@@ -241,19 +318,26 @@ export default function AuthTabs() {
         setCaptchaInputCollege("");
         throw new Error("Captcha does not match. Please try again.");
       }
+
+      if (!location) {
+        throw new Error(
+          locationError || "Unable to fetch location. Refresh and try again."
+        );
+      }
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: collegeData.email,
           password: collegeData.password,
+          location: location,
+          deviceInfo: deviceInfo,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Login failed");
 
-      console.log("Login successful:", data);
       setMessage({ type: "success", text: data.message });
       const { name, email } = data.college;
       localStorage.setItem("college", JSON.stringify({ name, email }));
@@ -320,10 +404,11 @@ export default function AuthTabs() {
                       required
                     >
                       <option value="">Experience Level</option>
-                      <option value="Intern">Intern</option>
-                      <option value="Entry level">Entry level</option>
-                      <option value="Mid level">Mid level</option>
-                      <option value="Senior level">Senior level</option>
+                      {professionalLevels.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.label}
+                        </option>
+                      ))}
                     </Form.Select>
                   </Form.Group>
                   <Form.Group className="mb-3">
@@ -388,7 +473,10 @@ export default function AuthTabs() {
                 />
               </Form.Group>
               <Form.Group className="mb-2 d-flex justify-content-center">
-                <CaptchaCanvas ref={captchaRefStudent} onChange={setCaptchaValueStudent} />
+                <CaptchaCanvas
+                  ref={captchaRefStudent}
+                  onChange={setCaptchaValueStudent}
+                />
               </Form.Group>
 
               <Form.Group className="mb-3">
@@ -612,7 +700,10 @@ export default function AuthTabs() {
                 />
               </Form.Group>
               <Form.Group className="mb-2 d-flex justify-content-center">
-                <CaptchaCanvas ref={captchaRefCollege} onChange={setCaptchaValueCollege} />
+                <CaptchaCanvas
+                  ref={captchaRefCollege}
+                  onChange={setCaptchaValueCollege}
+                />
               </Form.Group>
 
               <Form.Group className="mb-3">

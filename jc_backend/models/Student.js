@@ -7,8 +7,8 @@ const studentSchema = new mongoose.Schema(
     password: { type: String, required: true },
 
     experience_level: {
-      type: String,
-      enum: ["Intern", "Entry level", "Mid level", "Senior level"],
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ProfessionalLevel",
       required: true,
     },
 
@@ -22,6 +22,8 @@ const studentSchema = new mongoose.Schema(
     linkedin_url: { type: String, required: true },
     portfolio_url: { type: String, required: true },
     graduation_year: { type: Number, required: true },
+    isVerified: { type: Boolean, default: false },
+    subscribed_keywords: [{ type: mongoose.Schema.Types.ObjectId, ref: "Keyword" }],
   },
   { timestamps: true }
 );

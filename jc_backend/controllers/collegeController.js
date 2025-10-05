@@ -1,6 +1,8 @@
 const College = require("../models/College");
+const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { sendCollegeVerificationEmail } = require("../service/emailService");
 
 exports.getCollegeNames = async (req, res) => {
   try {
@@ -62,6 +64,7 @@ exports.registerCollege = async (req, res) => {
       poc_number,
       range_of_number_of_students,
       password: hashedPassword,
+      token: jwt.sign({ email }, process.env.JWT_SECRET, { expiresIn: "7d" }),
     });
 
     await college.save();
@@ -70,8 +73,10 @@ exports.registerCollege = async (req, res) => {
     const safeCollege = college.toObject();
     delete safeCollege.password;
 
+    await sendCollegeVerificationEmail(email, safeCollege.token, name);
+
     res.status(201).json({
-      message: "College registered successfully",
+      message: "College registered successfully, please verify your email",
       college: safeCollege,
     });
   } catch (error) {
@@ -83,10 +88,14 @@ exports.registerCollege = async (req, res) => {
 
 exports.loginCollege = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, location, deviceInfo } = req.body;
     const college = await College.findOne({ email });
     if (!college) {
       return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    if (!college.isVerified) {
+      return res.status(403).json({ message: "Please verify your email first" });
     }
 
     const isMatch = await bcrypt.compare(password, college.password);
@@ -97,8 +106,23 @@ exports.loginCollege = async (req, res) => {
     const token = jwt.sign(
       { id: college._id, role: "college", email: college.email },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "12h" }
     );
+
+    LoginHistory.create({
+      user: college._id,
+      userAgent: deviceInfo?.userAgent || "",
+      platform: deviceInfo?.platform || "",
+      language: deviceInfo?.language || "",
+      screenWidth: deviceInfo?.screenWidth || 0,
+      screenHeight: deviceInfo?.screenHeight || 0,
+      timezone: deviceInfo?.timezone || "",
+      isMobile: deviceInfo?.isMobile || false,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      role: "college",
+      college: college._id,
+    });
 
     res.json({
       message: "Login successful",
@@ -111,10 +135,55 @@ exports.loginCollege = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error("Login error:", error.message);
     res.status(500).json({ message: "Error logging in", error: error.message });
   }
 };
 
 exports.logoutCollege = (req, res) => {
   res.json({ message: "Logged out successfully" });
+};
+
+exports.getCollegeDetails = async (req, res) => {
+  try {
+    const { token } = req.params;
+    if (!token) {
+      return res.status(400).json({ message: "Token is required" });
+    }
+
+    const college = await College.findOne({ token });
+    if (!college) {
+      return res.status(404).json({ message: "College not found" });
+    }
+    console.log("Fetched college for verification:", college.email);
+    if (college.isVerified) {
+      return res.status(400).json({ message: "College already verified" });
+    }
+    res.json({ college });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching college details", error: error.message });
+  }
+};
+
+exports.verifyCollege = async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token) {
+      return res.status(400).json({ message: "Token is required" });
+    }
+
+    const college = await College.findOne({ token });
+    if (!college) {
+      console.error("College not found for token:", token);
+      return res.status(404).json({ message: "College not found" });
+    }
+
+    college.isVerified = true;
+    await college.save();
+
+    res.json({ message: "College verified successfully" });
+  } catch (error) {
+    console.error("Error verifying college:", error.message);
+    res.status(500).json({ message: "Error verifying college", error: error.message });
+  }
 };
