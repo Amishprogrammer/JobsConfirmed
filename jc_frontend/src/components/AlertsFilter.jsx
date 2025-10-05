@@ -114,6 +114,7 @@ export default function AlertsFilter({
                 <option value="1hr">Last 1 hour</option>
                 <option value="6hr">Last 6 hours</option>
                 <option value="12hr">Last 12 hours</option>
+                <option value="24hr">Last 24 hours</option>
               </Form.Select>
             </Form.Group>
           </Form>
