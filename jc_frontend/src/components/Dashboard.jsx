@@ -1,10 +1,29 @@
-import React, { useState } from "react";
-import { Modal, Button, Form, Alert, Nav } from "react-bootstrap";
+import { useState } from "react";
+import { lazy } from "react";
+import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { FaUser, FaBell, FaSignOutAlt, FaBars } from "react-icons/fa";
-import AddAlerts from "./AddAlerts";
-import DisplayKeywords from "./DisplayKeywords";
-import DisplayAlerts from "./DisplayAlerts";
+import {
+  FaUser,
+  FaBell,
+  FaSignOutAlt,
+  FaBars,
+  FaEye,
+  FaBookmark,
+  FaHourglassHalf,
+  FaUsers,
+  FaTimes
+} from "react-icons/fa";
+const AddAlerts = lazy(() => import("./AddAlerts"));
+const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
+const DisplayAlerts = lazy(() => import("./DisplayAlerts"));
+const ViewedJobs = lazy(() => import("./ViewedJobs"));
+const Bookmarks = lazy(() => import("./Bookmarks"));
+const VerifyStudentRegistration = lazy(() =>
+  import("./VerifyStudentRegistration")
+);
+const Referrals = lazy(() => import("./Referrals"));
+const StudentProfile = lazy(() => import("./StudentProfile"));
+const CollegeProfile = lazy(() => import("./CollegeProfile"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -86,14 +105,16 @@ export default function Dashboard() {
               />
             ) : (
               <>
-                <AddAlerts
-                  role={role}
-                  token={token}
-                  college_id={college_id}
-                  BACKEND_API_URL={BACKEND_API_URL}
-                  setReloadKeywords={setReloadKeywords}
-                  email={user.email}
-                />
+                {role === "college" && (
+                  <AddAlerts
+                    role={role}
+                    token={token}
+                    college_id={college_id}
+                    BACKEND_API_URL={BACKEND_API_URL}
+                    setReloadKeywords={setReloadKeywords}
+                    email={user.email}
+                  />
+                )}
                 <DisplayKeywords
                   token={token}
                   college_id={college_id}
@@ -107,8 +128,59 @@ export default function Dashboard() {
             )}
           </div>
         );
+      case "referrals":
+        return (
+          <Referrals
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
+      case "viewedJobs":
+        return (
+          <ViewedJobs
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
+      case "bookmarks":
+        return (
+          <Bookmarks
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
       case "profile":
-        return <div>Profile Content</div>;
+        return role === "student" ? (
+          <StudentProfile
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+            college_id={college_id}
+          />
+        ) : (
+          <CollegeProfile
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
+      case "pendingVerification":
+        return (
+          <VerifyStudentRegistration
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
     }
   };
   return (
@@ -117,19 +189,27 @@ export default function Dashboard() {
       <div
         className={`bg-dark text-white d-flex flex-column align-items-start`}
         style={{
-          width: collapsed ? "60px" : "20%",
-          minWidth: collapsed ? "60px" : "200px",
+          position: "fixed",
+          minHeight: "100vh",
+          width: collapsed ? "60px" : "100%",
+          minWidth: collapsed ? "60px" : "100%",
           transition: "width 0.5s",
+          zIndex: 1000,
         }}
       >
         {/* Top: User name or collapse toggle */}
         <div className="w-100 d-flex align-items-center justify-content-between p-3 border-bottom">
           {!collapsed && <h5 className="mb-0">{user.name}</h5>}
-          <FaBars
+          {collapsed && <FaBars
             className="cursor-pointer"
             onClick={() => setCollapsed(!collapsed)}
             size={20}
-          />
+          />}
+          {!collapsed && <FaTimes
+            className="cursor-pointer"
+            onClick={() => setCollapsed(!collapsed)}
+            size={20}
+          />}
         </div>
 
         {/* Nav links */}
@@ -142,6 +222,41 @@ export default function Dashboard() {
           >
             <FaBell className="me-2" /> {!collapsed && "Alerts"}
           </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "alerts" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("referrals")}
+          >
+            <FaUsers className="me-2" /> {!collapsed && "Referrals"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "viewedJobs" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("viewedJobs")}
+          >
+            <FaEye className="me-2" /> {!collapsed && "Viewed Jobs"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "bookmarks" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("bookmarks")}
+          >
+            <FaBookmark className="me-2" /> {!collapsed && "Bookmarks"}
+          </Nav.Link>
+          {role === "college" && (
+            <Nav.Link
+              className={`text-white d-flex align-items-center ${
+                activeTab === "pendingVerification" ? "fw-bold" : ""
+              }`}
+              onClick={() => setActiveTab("pendingVerification")}
+            >
+              <FaHourglassHalf className="me-2" />{" "}
+              {!collapsed && "Verification Requests"}
+            </Nav.Link>
+          )}
           <Nav.Link
             className={`text-white d-flex align-items-center ${
               activeTab === "profile" ? "fw-bold" : ""
@@ -183,6 +298,12 @@ export default function Dashboard() {
       </div>
 
       {/* Main content */}
+      <div
+        className="flex-grow-1 p-4"
+        style={{
+          width: "60px",
+        }}
+      ></div>
       <div className="flex-grow-1 p-4">{renderContent()}</div>
     </div>
   );

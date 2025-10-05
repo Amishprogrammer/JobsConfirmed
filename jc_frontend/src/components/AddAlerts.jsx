@@ -1,4 +1,3 @@
-import React from "react";
 import { useState } from "react";
 import { Modal, Button, Form, Alert } from "react-bootstrap";
 import {FaTimes } from "react-icons/fa";
@@ -8,7 +7,7 @@ export default function AddAlerts(props) {
   const [keyword, setKeyword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const keywordRegex = /^[A-Za-z\s#+]+$/;
+  const keywordRegex = /^[A-Za-z\s#+.-]+$/;
 
   const handleAddKeyword = async () => {
     setMessage("");
@@ -54,11 +53,9 @@ export default function AddAlerts(props) {
 
   return (
     <div>
-      {props.role === "college" && (
-        <Button variant="dark" onClick={() => setShowModal(true)}>
-          + New Alert
-        </Button>
-      )}
+      <Button variant="dark" onClick={() => setShowModal(true)}>
+        + New Alert
+      </Button>
       {showModal && (
         <Modal
           show={showModal}
