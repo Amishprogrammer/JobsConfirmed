@@ -40,6 +40,10 @@ const collegeSchema = new mongoose.Schema(
 
     // Auth
     password: { type: String, required: true },
+
+    // Verification
+    isVerified: { type: Boolean, default: false },
+    token: { type: String, required: true },
   },
   { timestamps: true }
 );
