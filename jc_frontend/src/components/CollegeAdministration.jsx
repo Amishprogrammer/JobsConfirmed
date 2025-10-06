@@ -1,0 +1,50 @@
+import { useState } from "react";
+import { lazy } from "react";
+const StudentManagement = lazy(() => import("./StudentManagement"));
+
+export default function CollegeAdministration({
+  token,
+  BACKEND_API_URL,
+  email,
+  role,
+}) {
+  const [activeSection, setActiveSection] = useState(null);
+
+  // Map section names to components
+  const sections = {
+    StudentManagement,
+  };
+
+  if (activeSection) {
+    const ActiveComponent = sections[activeSection];
+    return (
+      <ActiveComponent
+        onBack={() => setActiveSection(null)}
+        token={token}
+        BACKEND_API_URL={BACKEND_API_URL}
+        email={email}
+        role={role}
+      />
+    );
+  }
+
+  // Default menu view
+  return (
+    <div className="d-flex flex-wrap gap-3 p-3">
+      {Object.keys(sections).map((key) => (
+        <div
+          key={key}
+          className="fw-bold bg-dark text-white p-3 rounded"
+          style={{
+            textAlign: "center",
+            cursor: "pointer",
+            minWidth: "200px",
+          }}
+          onClick={() => setActiveSection(key)}
+        >
+          {key.replace(/([A-Z])/g, " $1").trim()}
+        </div>
+      ))}
+    </div>
+  );
+}

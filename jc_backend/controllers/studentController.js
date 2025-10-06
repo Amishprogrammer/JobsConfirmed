@@ -58,7 +58,13 @@ exports.loginStudent = async (req, res) => {
     }
 
     if (!student.isVerified) {
-      return res.status(403).json({ message: "Please verify your email first" });
+      return res
+        .status(403)
+        .json({ message: "Please verify your email first" });
+    }
+
+    if (student.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked" });
     }
 
     const isMatch = await bcrypt.compare(password, student.password);
@@ -125,7 +131,12 @@ exports.getPendingVerificationStudents = async (req, res) => {
       currentPage: page,
     });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching pending verification students", error: error.message });
+    res
+      .status(500)
+      .json({
+        message: "Error fetching pending verification students",
+        error: error.message,
+      });
   }
 };
 
@@ -144,14 +155,15 @@ exports.verifyStudent = async (req, res) => {
     if (!isAccepted) {
       await Student.deleteOne({ _id: studentId });
       return res.json({ message: "Student registration rejected and removed" });
-    }
-    else{
+    } else {
       student.isVerified = true;
       await student.save();
       res.json({ message: "Student verified successfully" });
     }
   } catch (error) {
-    res.status(500).json({ message: "Error verifying student", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error verifying student", error: error.message });
   }
 };
 
@@ -159,7 +171,9 @@ exports.saveSubscribedKeywords = async (req, res) => {
   try {
     const { email, role } = req.user;
     if (role !== "student") {
-      return res.status(403).json({ message: "Only students can save subscribed keywords" });
+      return res
+        .status(403)
+        .json({ message: "Only students can save subscribed keywords" });
     }
 
     const { keywords } = req.body;
@@ -177,6 +191,39 @@ exports.saveSubscribedKeywords = async (req, res) => {
 
     res.json({ message: "Subscribed keywords saved successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error saving subscribed keywords", error: error.message });
+    res
+      .status(500)
+      .json({
+        message: "Error saving subscribed keywords",
+        error: error.message,
+      });
+  }
+};
+
+exports.getSearchedStudents = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can search for students" });
+    }
+
+    const { searchTerm } = req.query;
+    if (!searchTerm) {
+      return res.status(400).json({ message: "Search term is required" });
+    }
+
+    let students = await Student.find({
+      name: { $regex: searchTerm, $options: "i" },
+    }).lean();
+
+    students = students.map(({ password, subscribed_keywords, ...rest }) => rest);
+
+    res.json(students);
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error searching for students", error: error.message });
   }
 };
