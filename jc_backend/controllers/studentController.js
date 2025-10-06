@@ -1,6 +1,8 @@
 const Student = require("../models/Student");
+const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { name } = require("ejs");
 
 // Register a student
 exports.registerStudent = async (req, res) => {
@@ -24,7 +26,6 @@ exports.registerStudent = async (req, res) => {
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    console.log(req.body);
     const student = new Student({
       name,
       email,
@@ -48,25 +49,16 @@ exports.registerStudent = async (req, res) => {
   }
 };
 
-// Get all students
-exports.getStudents = async (req, res) => {
-  try {
-    const students = await Student.find();
-    res.json(students);
-  } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Error fetching students", error: error.message });
-  }
-};
-
-// Login student
 exports.loginStudent = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, location, deviceInfo } = req.body;
     const student = await Student.findOne({ email });
     if (!student) {
       return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    if (!student.isVerified) {
+      return res.status(403).json({ message: "Please verify your email first" });
     }
 
     const isMatch = await bcrypt.compare(password, student.password);
@@ -77,8 +69,23 @@ exports.loginStudent = async (req, res) => {
     const token = jwt.sign(
       { id: student._id, role: "student", email: student.email },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "12h" }
     );
+
+    LoginHistory.create({
+      userAgent: deviceInfo?.userAgent || "",
+      platform: deviceInfo?.platform || "",
+      language: deviceInfo?.language || "",
+      screenWidth: deviceInfo?.screenWidth || 0,
+      screenHeight: deviceInfo?.screenHeight || 0,
+      timezone: deviceInfo?.timezone || "",
+      isMobile: deviceInfo?.isMobile || false,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      role: "student",
+      student: student._id,
+      college: student.college,
+    });
 
     res.json({
       message: "Login successful",
@@ -97,4 +104,79 @@ exports.loginStudent = async (req, res) => {
 
 exports.logoutStudent = (req, res) => {
   res.json({ message: "Logged out successfully" });
+};
+
+exports.getPendingVerificationStudents = async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const students = await Student.find({ isVerified: false })
+      .sort({ name: 1 })
+      .skip(skip)
+      .limit(limit);
+
+    const totalStudents = await Student.countDocuments({ isVerified: false });
+
+    res.json({
+      pendingStudents: students,
+      totalPages: Math.ceil(totalStudents / limit),
+      currentPage: page,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching pending verification students", error: error.message });
+  }
+};
+
+exports.verifyStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { isAccepted } = req.body;
+
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    if (student.isVerified) {
+      return res.status(200).json({ message: "Student already verified" });
+    }
+    if (!isAccepted) {
+      await Student.deleteOne({ _id: studentId });
+      return res.json({ message: "Student registration rejected and removed" });
+    }
+    else{
+      student.isVerified = true;
+      await student.save();
+      res.json({ message: "Student verified successfully" });
+    }
+  } catch (error) {
+    res.status(500).json({ message: "Error verifying student", error: error.message });
+  }
+};
+
+exports.saveSubscribedKeywords = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "student") {
+      return res.status(403).json({ message: "Only students can save subscribed keywords" });
+    }
+
+    const { keywords } = req.body;
+    if (!Array.isArray(keywords) || keywords.length === 0) {
+      return res.status(400).json({ message: "Invalid keywords" });
+    }
+
+    const student = await Student.findOne({ email });
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    student.subscribed_keywords = keywords;
+    await student.save();
+
+    res.json({ message: "Subscribed keywords saved successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Error saving subscribed keywords", error: error.message });
+  }
 };
