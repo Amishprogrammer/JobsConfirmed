@@ -1,107 +1,145 @@
-# "vpngate_public-vpn-114.opengw.net_udp_1195.ovpn",
-import subprocess
-import time
-import random
-import os
+import subprocess, time, random, os
 import psutil
 import requests
-import signal
+import logging
 import sys
 
-CONFIG_DIR = r"C:\Program Files\OpenVPN\config"
+# ========================
+# CONFIGURATION
+# ========================
+CONFIG_DIR = r"C:\\Program Files\\OpenVPN\\config"
 CONFIGS = [
     "vpngate_public-vpn-100.opengw.net_tcp_443.ovpn",
+    "vpngate_public-vpn-114.opengw.net_udp_1195.ovpn",
     "vpngate_public-vpn-161.opengw.net_udp_1195.ovpn",
     "vpngate_vpn941492224.opengw.net_udp_1864.ovpn",
     "vpngate_public-vpn-217.opengw.net_udp_1195.ovpn"
 ]
 
-OPENVPN_PATH = r"C:\Program Files\OpenVPN\bin\openvpn.exe"
+LOG_FILE = "vpn_rotator.log"
 
+# ========================
+# LOGGING
+# ========================
+logging.basicConfig(
+    filename=LOG_FILE,
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
+console = logging.StreamHandler(sys.stdout)
+console.setLevel(logging.INFO)
+formatter = logging.Formatter("[%(levelname)s] %(message)s")
+console.setFormatter(formatter)
+logging.getLogger().addHandler(console)
+
+# ========================
+# HELPER FUNCTIONS
+# ========================
 def disconnect_vpn():
-    """Terminate all running OpenVPN processes."""
+    """Kill all openvpn.exe processes."""
     for proc in psutil.process_iter(['name']):
-        try:
-            if proc.info['name'] and "openvpn.exe" in proc.info['name'].lower():
+        if proc.info['name'] and "openvpn.exe" in proc.info['name'].lower():
+            try:
                 proc.terminate()
                 proc.wait(timeout=10)
-        except Exception:
-            proc.kill()
+                logging.info("Terminated openvpn.exe")
+            except psutil.TimeoutExpired:
+                proc.kill()
+                logging.warning("Force killed openvpn.exe")
 
-def connect_vpn(config_file):
-    """Start OpenVPN with the given config and return the process."""
-    path = os.path.join(CONFIG_DIR, config_file)
+def ensure_directive(lines, directive, value):
+    """Ensure a config line exists or overwrite it."""
+    found = False
+    for i, line in enumerate(lines):
+        if line.lower().startswith(directive.lower()):
+            lines[i] = f"{directive} {value}\n"
+            found = True
+            break
+    if not found:
+        lines.append(f"{directive} {value}\n")
+    return lines
+
+def patch_config(path):
+    """Patch OpenVPN config with required settings."""
+    with open(path, "r") as f:
+        lines = f.readlines()
+
+    lines = ensure_directive(lines, "data-ciphers", "AES-128-CBC")
+    lines = ensure_directive(lines, "data-ciphers-fallback", "AES-128-CBC")
+    # lines = ensure_directive(lines, "block-outside-dns", "")
+
+    with open(path, "w") as f:
+        f.writelines(lines)
+
+    logging.info(f"Patched config {os.path.basename(path)}")
+
+def connect_vpn(config):
+    """Start OpenVPN process with given config."""
+    path = os.path.join(CONFIG_DIR, config)
+    patch_config(path)
     return subprocess.Popen(
-        [OPENVPN_PATH, "--config", path],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        [r"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe", "--config", path],
         creationflags=subprocess.CREATE_NEW_CONSOLE
+        # stdout=subprocess.DEVNULL,
+        # stderr=subprocess.DEVNULL
     )
 
 def get_public_ip():
-    """Return current public IP or None if failed."""
-    try:
-        return requests.get("https://api.ipify.org", timeout=10).text.strip()
-    except Exception:
-        return None
-
-def wait_for_ip_change(real_ip, timeout=60):
-    """Wait until the public IP changes or timeout occurs."""
-    start = time.time()
-    while time.time() - start < timeout:
-        new_ip = get_public_ip()
-        if new_ip and new_ip != real_ip:
-            return new_ip
-        time.sleep(5)
+    """Try multiple APIs to fetch public IP."""
+    urls = ["https://api.ipify.org", "https://ifconfig.me/ip", "https://ipinfo.io/ip"]
+    for url in urls:
+        try:
+            return requests.get(url, timeout=10).text.strip()
+        except Exception:
+            continue
     return None
 
-def main():
-    REAL_IP = get_public_ip()
-    if not REAL_IP:
-        print("[ERROR] Cannot get real IP. Check your network.")
-        return
+# ========================
+# MAIN LOOP
+# ========================
+REAL_IP = get_public_ip()
+previous_ip = REAL_IP
+logging.info(f"Your real IP: {REAL_IP}")
 
-    previous_ip = REAL_IP
-    print(f"Your real IP: {REAL_IP}")
+try:
+    while True:
+        success = False
+        tried = []
 
-    try:
-        while True:
-            success = False
-            tried = []
+        while not success and len(tried) < len(CONFIGS):
+            choice = random.choice([c for c in CONFIGS if c not in tried])
+            tried.append(choice)
 
-            while not success and len(tried) < len(CONFIGS):
-                choice = random.choice([c for c in CONFIGS if c not in tried])
-                tried.append(choice)
+            disconnect_vpn()
+            logging.info(f"Connecting with {choice}...")
+            proc = connect_vpn(choice)
 
-                disconnect_vpn()
-                print(f"\n[INFO] Connecting with {choice}...")
-                proc = connect_vpn(choice)
+            time.sleep(20)  # wait for VPN to establish
+            new_ip = get_public_ip()
 
-                new_ip = wait_for_ip_change(REAL_IP, timeout=60)
-                if new_ip and new_ip != previous_ip:
-                    previous_ip = new_ip
-                    print(f"[SUCCESS] VPN connected! Current IP: {new_ip}")
-                    success = True
-                else:
-                    print(f"[FAIL] VPN connection failed with {choice}")
-                    disconnect_vpn()
-
-            if not success:
-                print("[ERROR] All VPN configs failed. Retrying in 60 seconds...")
-                time.sleep(60)
+            if new_ip and new_ip != REAL_IP and new_ip != previous_ip:
+                previous_ip = new_ip
+                logging.info(f"[SUCCESS] VPN connected! Current IP: {new_ip}")
+                success = True
             else:
-                # Wait 3 hours before switching VPN
-                print("[INFO] Waiting 3 hours before next switch...")
-                time.sleep(10800)
+                logging.warning(f"[FAIL] VPN connection failed with {choice}")
+                disconnect_vpn()
+                time.sleep(5)
 
-    except KeyboardInterrupt:
-        print("\n[INFO] Stopping script...")
+        if not success:
+            logging.error("All VPN configs failed. Retrying in 60 seconds...")
+            time.sleep(60)
+        else:
+            # Randomize interval (4–5.5 hours)
+            wait_time = random.randint(14400, 19800)
+            logging.info(f"Holding connection for {wait_time//3600}h {wait_time%3600//60}m")
+            time.sleep(wait_time)
 
-    finally:
-        print("[INFO] Disconnecting VPN before exit...")
-        disconnect_vpn()
-        time.sleep(5)
-        print("[INFO] VPN disconnected. Goodbye!")
+except KeyboardInterrupt:
+    logging.info("Stopping script...")
 
-if __name__ == "__main__":
-    main()
+finally:
+    logging.info("Disconnecting VPN before exit...")
+    disconnect_vpn()
+    time.sleep(5)
+    logging.info("VPN disconnected. Goodbye!")
