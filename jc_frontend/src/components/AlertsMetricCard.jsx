@@ -63,7 +63,7 @@ export default function AlertMetricCard({
   };
 
   return (
-    <div className="d-flex gap-2 mb-3">
+    <div className="d-flex gap-3 mb-3">
       <div
         className={
           "text-center bg-light " +
