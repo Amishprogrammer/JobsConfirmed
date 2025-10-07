@@ -8,7 +8,8 @@ const {
   getPendingVerificationStudents,
   verifyStudent,
   saveSubscribedKeywords,
-  getSearchedStudents
+  getSearchedStudents,
+  getSearchedStudentsForCollege
 } = require("../controllers/studentController");
 
 router.post("/register", registerStudent);
@@ -18,5 +19,6 @@ router.get("/pending-verification", validateAuth, getPendingVerificationStudents
 router.post("/:studentId/verify", validateAuth, verifyStudent);
 router.post("/save-subscribed-keywords", validateAuth, saveSubscribedKeywords);
 router.get("/search", validateAuth, getSearchedStudents);
+router.get("/college-search/:studentId", validateAuth, getSearchedStudentsForCollege);
 
 module.exports = router;

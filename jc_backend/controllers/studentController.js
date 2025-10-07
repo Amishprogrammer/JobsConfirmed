@@ -3,7 +3,9 @@ const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { name } = require("ejs");
-
+const mongoose = require("mongoose");
+const JobClick = require("../models/JobClick");
+const ProfileClick = require("../models/ProfileClick");
 // Register a student
 exports.registerStudent = async (req, res) => {
   try {
@@ -131,12 +133,10 @@ exports.getPendingVerificationStudents = async (req, res) => {
       currentPage: page,
     });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        message: "Error fetching pending verification students",
-        error: error.message,
-      });
+    res.status(500).json({
+      message: "Error fetching pending verification students",
+      error: error.message,
+    });
   }
 };
 
@@ -191,12 +191,10 @@ exports.saveSubscribedKeywords = async (req, res) => {
 
     res.json({ message: "Subscribed keywords saved successfully" });
   } catch (error) {
-    res
-      .status(500)
-      .json({
-        message: "Error saving subscribed keywords",
-        error: error.message,
-      });
+    res.status(500).json({
+      message: "Error saving subscribed keywords",
+      error: error.message,
+    });
   }
 };
 
@@ -216,11 +214,67 @@ exports.getSearchedStudents = async (req, res) => {
 
     let students = await Student.find({
       name: { $regex: searchTerm, $options: "i" },
-    }).lean();
+    })
+      .select("name email _id isBlocked isVerified")
+      .lean();
 
-    students = students.map(({ password, subscribed_keywords, ...rest }) => rest);
+    students = students.map(
+      ({ password, subscribed_keywords, ...rest }) => rest
+    );
 
     res.json(students);
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error searching for students", error: error.message });
+  }
+};
+
+exports.getSearchedStudentsForCollege = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can search for students" });
+    }
+
+    const { studentId } = req.params;
+    if (!studentId) {
+      return res.status(400).json({ message: "Student ID is required" });
+    }
+
+    let student = await Student.findById(studentId).lean();
+    student = (({ password, ...rest }) => rest)(student);
+
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const sinceDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const objectIdThreshold = mongoose.Types.ObjectId.createFromTime(
+      Math.floor(sinceDate.getTime() / 1000)
+    );
+
+    const total_logins = await LoginHistory.countDocuments({
+      role: "student",
+      student: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    const total_job_clicks = await JobClick.countDocuments({
+      role: "student",
+      studentId: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    const total_profile_views = await ProfileClick.countDocuments({
+      role: "student",
+      studentId: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    res.json({ ...student, stats: { total_logins, total_job_clicks, total_profile_views } });
   } catch (error) {
     res
       .status(500)
