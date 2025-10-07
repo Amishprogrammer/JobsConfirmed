@@ -86,6 +86,30 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
     [loadingCompanies, hasMore]
   );
 
+  const handleJobClick = async (profile) => {
+    try {
+      await fetch(`/api/companies/${profile._id}/click`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          Key: JSON.stringify({ email: email, role: role }),
+        },
+        body: JSON.stringify({
+          profileId: profile._id,
+          collegeId: localStorage.getItem("college_id"),
+          email: email,
+        }),
+      });
+
+      window.open(profile.link, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      console.error("Error saving job click:", error);
+      window.open(profile.link, "_blank", "noopener,noreferrer");
+    }
+  };
+
+
   // 🔹 Load profiles when company or page changes
   useEffect(() => {
     if (selectedCompany) {
@@ -203,13 +227,11 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
             <div className="d-flex flex-wrap justify-content-between align-items-center">
               <h6 className="mb-0">{profile.name}</h6>
               <a
-                href={profile.link}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="badge bg-dark text-decoration-none"
                 style={{ color: "white", cursor: "pointer" }}
                 onMouseOver={(e) => (e.currentTarget.style.color = "white")}
                 onMouseOut={(e) => (e.currentTarget.style.color = "white")}
+                onClick={() => handleJobClick(profile)}
               >
                 View Profile
               </a>
