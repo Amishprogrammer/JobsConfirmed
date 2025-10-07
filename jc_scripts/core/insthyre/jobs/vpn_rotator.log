@@ -1,0 +1,96 @@
+2025-10-06 02:08:07,084 [INFO] Your real IP: 58.84.60.24
+2025-10-06 02:08:07,105 [INFO] Connecting with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn...
+2025-10-06 02:08:07,107 [INFO] Patched config vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-06 02:08:29,167 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.236
+2025-10-06 02:08:29,167 [INFO] Holding connection for 4h 26m
+2025-10-06 02:11:53,847 [INFO] Stopping script...
+2025-10-06 02:11:53,847 [INFO] Disconnecting VPN before exit...
+2025-10-06 02:11:54,003 [INFO] Terminated openvpn.exe
+2025-10-06 02:11:59,015 [INFO] VPN disconnected. Goodbye!
+2025-10-06 02:12:03,960 [INFO] Your real IP: 58.84.60.24
+2025-10-06 02:12:03,979 [INFO] Connecting with vpngate_public-vpn-100.opengw.net_tcp_443.ovpn...
+2025-10-06 02:12:03,980 [INFO] Patched config vpngate_public-vpn-100.opengw.net_tcp_443.ovpn
+2025-10-06 02:12:25,253 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.236
+2025-10-06 02:12:25,253 [INFO] Holding connection for 4h 26m
+2025-10-06 02:13:25,883 [INFO] Stopping script...
+2025-10-06 02:13:25,883 [INFO] Disconnecting VPN before exit...
+2025-10-06 02:13:26,038 [INFO] Terminated openvpn.exe
+2025-10-06 02:13:31,040 [INFO] VPN disconnected. Goodbye!
+2025-10-06 02:13:34,585 [INFO] Your real IP: 58.84.60.24
+2025-10-06 02:13:34,604 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-06 02:13:34,605 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-06 02:13:55,753 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.245
+2025-10-06 02:13:55,754 [INFO] Holding connection for 4h 12m
+2025-10-06 07:52:34,648 [INFO] Stopping script...
+2025-10-06 07:52:34,649 [INFO] Disconnecting VPN before exit...
+2025-10-06 07:52:34,812 [INFO] Terminated openvpn.exe
+2025-10-06 07:52:39,814 [INFO] VPN disconnected. Goodbye!
+2025-10-06 07:52:43,763 [INFO] Your real IP: 58.84.60.24
+2025-10-06 07:52:43,784 [INFO] Connecting with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn...
+2025-10-06 07:52:43,796 [INFO] Patched config vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-06 07:53:04,852 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.236
+2025-10-06 07:53:04,853 [INFO] Holding connection for 4h 28m
+2025-10-06 12:21:17,976 [INFO] Terminated openvpn.exe
+2025-10-06 12:21:17,990 [INFO] Connecting with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn...
+2025-10-06 12:21:18,004 [INFO] Patched config vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-06 12:21:56,105 [WARNING] [FAIL] VPN connection failed with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-06 12:21:56,237 [INFO] Terminated openvpn.exe
+2025-10-06 12:22:01,255 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-06 12:22:01,267 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-06 12:22:26,645 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.245
+2025-10-06 12:22:26,645 [INFO] Holding connection for 5h 8m
+2025-10-06 17:30:33,794 [INFO] Terminated openvpn.exe
+2025-10-06 17:30:33,807 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-06 17:30:33,809 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-06 17:31:07,492 [WARNING] [FAIL] VPN connection failed with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-06 17:31:07,618 [INFO] Terminated openvpn.exe
+2025-10-06 17:31:12,661 [INFO] Connecting with vpngate_vpn941492224.opengw.net_udp_1864.ovpn...
+2025-10-06 17:31:12,675 [INFO] Patched config vpngate_vpn941492224.opengw.net_udp_1864.ovpn
+2025-10-06 17:31:33,162 [INFO] [SUCCESS] VPN connected! Current IP: 58.84.61.139
+2025-10-06 17:31:33,162 [INFO] Holding connection for 5h 18m
+2025-10-06 22:50:17,545 [INFO] Terminated openvpn.exe
+2025-10-06 22:50:17,547 [INFO] Connecting with vpngate_public-vpn-161.opengw.net_udp_1195.ovpn...
+2025-10-06 22:50:17,591 [INFO] Patched config vpngate_public-vpn-161.opengw.net_udp_1195.ovpn
+2025-10-06 22:50:50,442 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.240
+2025-10-06 22:50:50,442 [INFO] Holding connection for 4h 54m
+2025-10-07 03:45:39,720 [INFO] Terminated openvpn.exe
+2025-10-07 03:45:39,735 [INFO] Connecting with vpngate_public-vpn-161.opengw.net_udp_1195.ovpn...
+2025-10-07 03:45:39,750 [INFO] Patched config vpngate_public-vpn-161.opengw.net_udp_1195.ovpn
+2025-10-07 03:46:54,301 [WARNING] [FAIL] VPN connection failed with vpngate_public-vpn-161.opengw.net_udp_1195.ovpn
+2025-10-07 03:46:54,456 [INFO] Terminated openvpn.exe
+2025-10-07 03:46:59,485 [INFO] Connecting with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn...
+2025-10-07 03:46:59,497 [INFO] Patched config vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-07 03:47:31,390 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.236
+2025-10-07 03:47:31,390 [INFO] Holding connection for 4h 1m
+2025-10-07 07:49:14,557 [INFO] Terminated openvpn.exe
+2025-10-07 07:49:14,565 [INFO] Connecting with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn...
+2025-10-07 07:49:14,567 [INFO] Patched config vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-07 07:50:07,636 [WARNING] [FAIL] VPN connection failed with vpngate_public-vpn-114.opengw.net_udp_1195.ovpn
+2025-10-07 07:50:07,789 [INFO] Terminated openvpn.exe
+2025-10-07 07:50:12,805 [INFO] Connecting with vpngate_public-vpn-161.opengw.net_udp_1195.ovpn...
+2025-10-07 07:50:12,806 [INFO] Patched config vpngate_public-vpn-161.opengw.net_udp_1195.ovpn
+2025-10-07 07:51:00,933 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.240
+2025-10-07 07:51:00,933 [INFO] Holding connection for 4h 53m
+2025-10-07 12:44:39,201 [INFO] Terminated openvpn.exe
+2025-10-07 12:44:39,210 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-07 12:44:39,225 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-07 12:45:28,099 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.245
+2025-10-07 12:45:28,099 [INFO] Holding connection for 4h 42m
+2025-10-07 17:27:38,057 [INFO] Terminated openvpn.exe
+2025-10-07 17:27:38,080 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-07 17:27:38,082 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-07 17:28:20,884 [WARNING] [FAIL] VPN connection failed with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-07 17:28:21,014 [INFO] Terminated openvpn.exe
+2025-10-07 17:28:26,037 [INFO] Connecting with vpngate_vpn941492224.opengw.net_udp_1864.ovpn...
+2025-10-07 17:28:26,050 [INFO] Patched config vpngate_vpn941492224.opengw.net_udp_1864.ovpn
+2025-10-07 17:28:46,583 [INFO] [SUCCESS] VPN connected! Current IP: 58.84.61.12
+2025-10-07 17:28:46,583 [INFO] Holding connection for 4h 13m
+2025-10-07 21:42:03,012 [INFO] Terminated openvpn.exe
+2025-10-07 21:42:03,018 [INFO] Connecting with vpngate_public-vpn-217.opengw.net_udp_1195.ovpn...
+2025-10-07 21:42:03,019 [INFO] Patched config vpngate_public-vpn-217.opengw.net_udp_1195.ovpn
+2025-10-07 21:43:07,519 [INFO] [SUCCESS] VPN connected! Current IP: 219.100.37.245
+2025-10-07 21:43:07,520 [INFO] Holding connection for 4h 12m
+2025-10-07 23:24:03,551 [INFO] Stopping script...
+2025-10-07 23:24:03,552 [INFO] Disconnecting VPN before exit...
+2025-10-07 23:24:03,652 [INFO] Terminated openvpn.exe
+2025-10-07 23:24:08,729 [INFO] VPN disconnected. Goodbye!
