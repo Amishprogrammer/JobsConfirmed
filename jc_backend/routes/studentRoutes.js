@@ -9,7 +9,10 @@ const {
   verifyStudent,
   saveSubscribedKeywords,
   getSearchedStudents,
-  getSearchedStudentsForCollege
+  getSearchedStudentsForCollege,
+  blockStudent,
+  unblockStudent,
+  updateStudentDetails
 } = require("../controllers/studentController");
 
 router.post("/register", registerStudent);
@@ -20,5 +23,7 @@ router.post("/:studentId/verify", validateAuth, verifyStudent);
 router.post("/save-subscribed-keywords", validateAuth, saveSubscribedKeywords);
 router.get("/search", validateAuth, getSearchedStudents);
 router.get("/college-search/:studentId", validateAuth, getSearchedStudentsForCollege);
-
+router.patch("/block/:studentId", validateAuth, blockStudent);
+router.patch("/unblock/:studentId", validateAuth, unblockStudent);
+router.patch("/:studentId", validateAuth, updateStudentDetails);
 module.exports = router;
