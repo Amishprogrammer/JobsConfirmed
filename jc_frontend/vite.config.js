@@ -12,7 +12,7 @@ export default defineConfig({
     ],
     proxy: {
       "/api": {
-        target: "http://172.18.64.1:5000",
+        target: "http://192.168.1.4:5000",
         changeOrigin: true,
       },
     },

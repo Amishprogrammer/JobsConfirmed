@@ -281,3 +281,66 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
       .json({ message: "Error searching for students", error: error.message });
   }
 };
+
+exports.blockStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can block students" });
+    }
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    student.isBlocked = true;
+    await student.save();
+    res.json({ message: "Student blocked successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error blocking student", error: error.message });
+  }
+};
+
+exports.unblockStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can unblock students" });
+    }
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    student.isBlocked = false;
+    await student.save();
+    res.json({ message: "Student unblocked successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error unblocking student", error: error.message });
+  }
+};
+
+exports.updateStudentDetails = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    Object.assign(student, req.body);
+    await student.save();
+    res.json({ message: "Student details updated successfully", student });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error updating student details", error: error.message });
+  }
+};
