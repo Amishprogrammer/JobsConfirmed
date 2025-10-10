@@ -11,7 +11,7 @@ import {
   FaBookmark,
   FaHourglassHalf,
   FaUsers,
-  FaTimes
+  FaTimes,
 } from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
@@ -200,16 +200,20 @@ export default function Dashboard() {
         {/* Top: User name or collapse toggle */}
         <div className="w-100 d-flex align-items-center justify-content-between p-3 border-bottom">
           {!collapsed && <h5 className="mb-0">{user.name}</h5>}
-          {collapsed && <FaBars
-            className="cursor-pointer"
-            onClick={() => setCollapsed(!collapsed)}
-            size={20}
-          />}
-          {!collapsed && <FaTimes
-            className="cursor-pointer"
-            onClick={() => setCollapsed(!collapsed)}
-            size={20}
-          />}
+          {collapsed && (
+            <FaBars
+              className="cursor-pointer"
+              onClick={() => setCollapsed(!collapsed)}
+              size={20}
+            />
+          )}
+          {!collapsed && (
+            <FaTimes
+              className="cursor-pointer"
+              onClick={() => setCollapsed(!collapsed)}
+              size={20}
+            />
+          )}
         </div>
 
         {/* Nav links */}
@@ -298,7 +302,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main content */}
-      <div
+            <div
         className="flex-grow-1 p-4"
         style={{
           width: "60px",
