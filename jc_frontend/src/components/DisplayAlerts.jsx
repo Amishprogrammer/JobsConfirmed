@@ -55,9 +55,12 @@ export default function DisplayAlerts({
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
-        if (alertsFilters.platform) queryParams.append("platform", alertsFilters.platform);
-        if (alertsFilters.experience) queryParams.append("experience", alertsFilters.experience);
-        if (alertsFilters.duration) queryParams.append("duration", alertsFilters.duration);
+        if (alertsFilters.platform)
+          queryParams.append("platform", alertsFilters.platform);
+        if (alertsFilters.experience)
+          queryParams.append("experience", alertsFilters.experience);
+        if (alertsFilters.duration)
+          queryParams.append("duration", alertsFilters.duration);
         queryParams.append("page", page);
         queryParams.append("limit", 10);
         const res = await fetch(
@@ -141,8 +144,7 @@ export default function DisplayAlerts({
         } else {
           console.error("Failed to unbookmark");
         }
-      }
-      else{
+      } else {
         const res = await fetch(`/api/job-alerts/${alert._id}/bookmark`, {
           method: "POST",
           headers: {
@@ -173,112 +175,130 @@ export default function DisplayAlerts({
   };
 
   return (
-    <div>
-      {/* Back button */}
-      <div className="d-flex gap-2 mb-3">
-      {/* Back Button */}
-      <Button
-        variant="dark"
-        className="d-flex align-items-center"
-        onClick={() => {setAlertsFilters({
-          platform: "",
-          experience: "",
-          duration: "",
-        }); onBackClick();}}
-      >
-        <FaArrowLeft className="me-2" /> Back
-      </Button>
+    <div className="d-flex flex-wrap w-100 gap-3 pt-3">
+      <div className="d-flex flex-wrap w-100 gap-2 mb-3">
+        <Button
+          variant="dark"
+          className="d-flex align-items-center"
+          onClick={() => {
+            setAlertsFilters({
+              platform: "",
+              experience: "",
+              duration: "",
+            });
+            onBackClick();
+          }}
+        >
+          <FaArrowLeft className="me-2" /> Back
+        </Button>
 
-      {/* Filter Button */}
-      <AlertsFilter BACKEND_API_URL={BACKEND_API_URL} setAlertsFilters={setAlertsFilters} alertsFilters={alertsFilters} />
-    </div>
+        <AlertsFilter
+          BACKEND_API_URL={BACKEND_API_URL}
+          setAlertsFilters={setAlertsFilters}
+          alertsFilters={alertsFilters}
+        />
+      </div>
+      <div className="d-flex flex-wrap w-100 gap-2 mb-3">
+        <AlertMetricCard
+          BACKEND_API_URL={BACKEND_API_URL}
+          keywordId={keywordId}
+          role={role}
+          email={email}
+          token={token}
+          setAlertsFilters={setAlertsFilters}
+        />
+      </div>
 
-      <AlertMetricCard BACKEND_API_URL={BACKEND_API_URL} keywordId={keywordId} role={role} email={email} token={token} setAlertsFilters={setAlertsFilters}/>
-
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
-        <h4 className="mb-0" style={{ textAlign: "center" }}>
+      <div className="d-flex flex-wrap w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+        <h4 className="mb-0" style={{ width: "100%", textAlign: "center" }}>
           Job Alerts for {formatKeyword(keyword)}
         </h4>
       </div>
 
-      {alerts.map((alert, index) => {
-        const isLast = index === alerts.length - 1;
-        return (
-          <div
-            key={`${alert._id}-${index}`}
-            ref={isLast ? lastAlertRef : null}
-            className="border rounded mb-3 p-3"
-          >
+      <div className="d-flex flex-wrap w-100 gap-2 mb-3">
+        {alerts.map((alert, index) => {
+          const isLast = index === alerts.length - 1;
+          return (
             <div
-              className="d-flex flex-wrap justify-content-between align-items-center"
-              style={{ cursor: "pointer" }}
-              onClick={() => setOpenId(openId === alert._id ? null : alert._id)}
+              key={`${alert._id}-${index}`}
+              ref={isLast ? lastAlertRef : null}
+              className="d-flex flex-wrap w-100 border rounded mb-3 p-3"
             >
-              <h5 className="mb-0">{alert.job.job_title}</h5>
-              <div className="justify-content-right">
-                <Badge bg="info" className="m-2">
-                  {getExperienceLabel(alert.experience)}
-                </Badge>
-                {alert.ease && (
-                  <Badge bg="primary" className="m-2">
-                    Easy Apply
+              <div
+                className="d-flex flex-wrap w-100 justify-content-between align-items-center"
+                style={{ cursor: "pointer" }}
+                onClick={() =>
+                  setOpenId(openId === alert._id ? null : alert._id)
+                }
+              >
+                <h5 className="mb-0">{alert.job.job_title}</h5>
+                <div className="justify-content-right">
+                  <Badge bg="info" className="m-2">
+                    {getExperienceLabel(alert.experience)}
                   </Badge>
-                )}
-                {alert.latest && (
-                  <Badge bg="success" className="m-2">
-                    Latest
-                  </Badge>
-                )}
+                  {alert.ease && (
+                    <Badge bg="primary" className="m-2">
+                      Easy Apply
+                    </Badge>
+                  )}
+                  {alert.latest && (
+                    <Badge bg="success" className="m-2">
+                      Latest
+                    </Badge>
+                  )}
+                </div>
               </div>
-            </div>
 
-            <Collapse in={openId === alert._id}>
-              <div className="mt-3 position-relative">
-                <button
-                  className="btn btn-light position-absolute top-0 end-0 p-2"
-                  onClick={() => handleBookmark(alert)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                  }}
-                >
-                  {alert.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
-                </button>
-
-                <p>
-                  <strong>Source:</strong> {alert.job.source}
-                </p>
-                <p>
-                  <strong>Company:</strong> {alert.job.company}
-                </p>
-                <p>
-                  <strong>Location:</strong> {alert.job.location}
-                </p>
-                <p>
-                  <strong>Job Link:</strong>{" "}
+              <Collapse in={openId === alert._id}>
+                <div className="mt-3 position-relative">
                   <button
-                    className="btn btn-link text-decoration-none p-0"
-                    onClick={() => handleJobClick(alert)}
+                    className="btn btn-light position-absolute top-0 end-0 p-2"
+                    onClick={() => handleBookmark(alert)}
+                    style={{
+                      background: "transparent",
+                      border: "none", 
+                    }}
                   >
-                    View Job
+                    {alert.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
                   </button>
-                </p>
-                <p>
-                  <strong>Posted On:</strong>{" "}
-                  {formatDateTime(alert.job.time_posted)}
-                </p>
-              </div>
-            </Collapse>
-          </div>
-        );
-      })}
+
+                  <p>
+                    <strong>Source:</strong> {alert.job.source}
+                  </p>
+                  <p>
+                    <strong>Company:</strong> {alert.job.company}
+                  </p>
+                  <p>
+                    <strong>Location:</strong> {alert.job.location}
+                  </p>
+                  <p>
+                    <strong>Job Link:</strong>{" "}
+                    <button
+                      className="btn btn-link text-decoration-none p-0"
+                      onClick={() => handleJobClick(alert)}
+                    >
+                      View Job
+                    </button>
+                  </p>
+                  <p>
+                    <strong>Posted On:</strong>{" "}
+                    {formatDateTime(alert.job.time_posted)}
+                  </p>
+                </div>
+              </Collapse>
+            </div>
+          );
+        })}
+      </div>
 
       {loading && (
-        <div className="text-center">
+        <div style={{ width: "100%", textAlign: "center" }}>
           <Spinner animation="border" />
         </div>
       )}
-      {!hasMore && !loading && <p className="text-center">No more alerts</p>}
+      {!hasMore && !loading && (
+        <div style={{ width: "100%", textAlign: "center" }}>No more alerts</div>
+      )}
     </div>
   );
 }

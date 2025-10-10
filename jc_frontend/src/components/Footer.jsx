@@ -2,8 +2,8 @@ import { Container, Row, Col } from "react-bootstrap";
 
 export default function Footer() {
   return (
-    <footer className="bg-dark text-white mt-auto py-4">
-      <Container>
+    <footer className="d-flex flex-wrap w-100 bg-dark text-white mt-auto py-4">
+      <Container fluid>
         <Row>
           <Col md={4} style={{ paddingLeft: '80px' }}>
             <h5>About</h5>
