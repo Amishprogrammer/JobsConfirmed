@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { lazy } from "react";
 const StudentManagement = lazy(() => import("./StudentManagement"));
+const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard"));
 
 export default function CollegeAdministration({
   token,
@@ -13,6 +14,7 @@ export default function CollegeAdministration({
   // Map section names to components
   const sections = {
     StudentManagement,
+    AnalyticsDashboard
   };
 
   if (activeSection) {

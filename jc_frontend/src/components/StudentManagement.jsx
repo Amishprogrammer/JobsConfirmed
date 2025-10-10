@@ -136,6 +136,10 @@ export default function StudentManagement({
         });
         setSelectedStudent({ ...selectedStudent, ...updatedDetails });
         setUpdatedDetails({});
+        setTimeout(() => {
+          setShowModal(false);
+          setMessage("");
+        }, 1500);
       } else {
         setError(data.message || "Error updating student details");
       }
@@ -428,14 +432,14 @@ export default function StudentManagement({
                   <Form.Label className="mt-1">Portfolio</Form.Label>
                   <Form.Control
                     type="url"
-                    value={updatedDetails.updated_portfolio_url}
+                    value={updatedDetails.portfolio_url}
                     placeholder="Enter portfolio link"
                     minLength={16}
                     maxLength={100}
                     onChange={(e) =>
                       setUpdatedDetails({
                         ...updatedDetails,
-                        updated_portfolio_url: e.target.value,
+                        portfolio_url: e.target.value,
                       })
                     }
                   />
