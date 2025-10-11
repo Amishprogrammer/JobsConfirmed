@@ -78,7 +78,7 @@ export default function KeywordJobClicksChart({
       </ResponsiveContainer>
 
       {data.rest.length > 0 && (
-        <div style={{ maxHeight: "300px" }} className="m-4">
+        <div className="m-4">
           <table className="table table-light table-striped">
             <thead className="table-dark">
               <tr>
