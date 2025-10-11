@@ -4,6 +4,7 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./config/db");
 const { connectRedis } = require("./config/redis");
+const path = require("path");
 
 dotenv.config();
 connectDB();
@@ -23,7 +24,7 @@ app.use(cookieParser());
   await connectRedis();
 })();
 
-// Routes
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 const authRoutes = require("./routes/authRoutes");
 app.use("/api/auth", authRoutes);
@@ -66,6 +67,9 @@ app.use("/api/companies", companyRoutes);
 
 const metricRoutes = require("./routes/metricRoutes");
 app.use("/api/metrics", metricRoutes);
+
+const imageRoutes = require("./routes/imageRoutes");
+app.use("/api/images", imageRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
