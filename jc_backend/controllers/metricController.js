@@ -30,12 +30,14 @@ exports.getAlertMetrics = async (req, res) => {
     const redisKeys = {
       linkedin: `alerts:linkedin:${keyword}:1h`,
       instahyre: `alerts:instahyre:${keyword}:1h`,
+      indeed: `alerts:indeed:${keyword}:1h`,
       todays: `alerts:todays:${keyword}:24h`,
     };
 
     const results = await Promise.all([
       redisClient.get(redisKeys.linkedin),
       redisClient.get(redisKeys.instahyre),
+      redisClient.get(redisKeys.indeed),
       redisClient.get(redisKeys.todays),
     ]);
 
@@ -43,13 +45,15 @@ exports.getAlertMetrics = async (req, res) => {
       return res.json({
         linkedinAlerts: parseInt(results[0]),
         instahyreAlerts: parseInt(results[1]),
-        todaysAlerts: parseInt(results[2]),
+        indeedAlerts: parseInt(results[2]),
+        todaysAlerts: parseInt(results[3]),
       });
     }
 
     const metricsFromDB = {
       linkedinAlerts: await getAlerts(keyword, (source = "LinkedIn")),
       instahyreAlerts: await getAlerts(keyword, (source = "Instahyre")),
+      indeedAlerts: await getAlerts(keyword, (source = "Indeed")),
       todaysAlerts: await getAlerts(keyword, (source = ""), (duration = 24)),
     };
 
@@ -63,6 +67,11 @@ exports.getAlertMetrics = async (req, res) => {
         redisKeys.instahyre,
         1800,
         String(metricsFromDB.instahyreAlerts)
+      ),
+      redisClient.setEx(
+        redisKeys.indeed,
+        1800,
+        String(metricsFromDB.indeedAlerts)
       ),
       redisClient.setEx(
         redisKeys.todays,

@@ -80,6 +80,7 @@ export default function AlertsFilter({
                 <option value="">Select Platform</option>
                 <option value="LinkedIn">LinkedIn</option>
                 <option value="Instahyre">Instahyre</option>
+                <option value="Indeed">Indeed</option>
               </Form.Select>
             </Form.Group>
             <Form.Group className="mb-3">
