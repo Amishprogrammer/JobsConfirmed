@@ -1,8 +1,10 @@
 import argparse
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
+import re
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, ElementClickInterceptedException
 import time
 import json
 from urllib.parse import parse_qs, urlparse
@@ -12,6 +14,7 @@ from jc_scripts.core.indeed.queue_helpers import consume_from_queue
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
 from selenium.common.exceptions import WebDriverException
+from jc_scripts.core.indeed.jobs.screen_toggler import set_window_topmost_by_title
 
 def analyze_page(driver, save_prefix="indeed_block"):
     html = driver.page_source
@@ -98,11 +101,41 @@ def build_indeed_url(keyword, location="India", start=0):
         f"&sc=0%3B"
         f"&radius=25"
         f"&sort=date"
-        f"&fromage=1"
+        # f"&fromage=1"
         f"&from=searchOnDesktopSerp"
         f"&start={start}"
     )
     return base_url
+
+def click_go_home(driver, timeout=10):
+    """
+    Click the 'Go home' anchor on Indeed block page.
+    Tries several fallbacks and uses JS click if necessary.
+    """
+    wait = WebDriverWait(driver, timeout)
+    selectors = [
+        (By.CSS_SELECTOR, 'a[data-tn-element="auth-page-go-home-button-link"]'),
+        (By.CSS_SELECTOR, 'a.dd-privacy-allow'),
+        (By.LINK_TEXT, "Go home"),
+        (By.XPATH, '//a[@data-tn-element="auth-page-go-home-button-link"]'),
+        (By.XPATH, '//a[contains(@class,"dd-privacy-allow") and normalize-space()="Go home"]'),
+    ]
+
+    last_exc = None
+    for by, sel in selectors:
+        try:
+            el = wait.until(EC.element_to_be_clickable((by, sel)))
+            try:
+                el.click()
+                return True
+            except ElementClickInterceptedException:
+                driver.execute_script("arguments[0].click();", el)
+                return True
+        except TimeoutException as e:
+            last_exc = e
+            # try next selector
+    # If nothing worked, raise with helpful info
+    raise TimeoutException(f"Could not find/click 'Go home' link using selectors. Last error: {last_exc}")
 
 def extract_job_url(redirect_url):
     # Parse the URL
@@ -118,11 +151,13 @@ def extract_job_url(redirect_url):
         return None
 
 def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = '' ,page_number = 0, page = ''):
-    keyword = jc_keywords.find_one({'_id': keyword_id}).get('keyword', 'postgresql')
+    keyword = jc_keywords.find_one({'_id': keyword_id}).get('keyword', 'all')
     if not page:
         page_number = jc_keywords.find_one({'_id': keyword_id}).get('indeed_page', 0)
         page = build_indeed_url(keyword, "India", page_number)
+        set_window_topmost_by_title('user',topmost=True,timeout=5)
         driver.get(page)
+        set_window_topmost_by_title('user',topmost=False,timeout=5)
         upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': 0})
     try:
         # driver.get(page)
@@ -166,6 +201,9 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
         job_cards = driver.find_elements(By.CSS_SELECTOR, "td.resultContent")
         if not job_cards:
             analyze_page(driver)
+            if driver.current_url == 'https://in.indeed.com/':
+                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
+                return
         for card in job_cards:
             try:
                 title_el = card.find_element(By.CSS_SELECTOR, "h2.jobTitle a span")
@@ -210,8 +248,31 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
             })
             if job_id:
                 job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword':keyword_id},{'job': job_id, 'keyword':keyword_id})
-        page_number= str(int(page_number) + 1)
+        set_window_topmost_by_title(f'{keyword}',topmost=True,timeout=5)
         page = click_page(driver=driver, page_number=page_number)
+        set_window_topmost_by_title(f'{keyword}', topmost=False)
+        number = re.search(r'start=(\d+)&', page, re.I)
+        if number:
+            page_number = str(int(number.group(1)))
+            upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
+            if driver.current_url == 'https://in.indeed.com/':
+                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
+                return
+        else:
+            # t%253D
+            number = re.search(r'secure.indeed.com\/auth.*start%\d*D(\d+)%', driver.current_url, re.I)
+            if number:
+                page_number = str(int(number.group(1)))
+                upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
+                set_window_topmost_by_title(f'sign', topmost=True)
+                click_go_home(driver)
+                set_window_topmost_by_title(f'search', topmost=False)
+                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number, page=page)
+                return
+            if driver.current_url == 'https://in.indeed.com/':
+                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
+                return
+            page_number = 0
         if page:
             upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
             log.info(f"[+] now page is {page}, page number: {page_number}")
@@ -269,7 +330,15 @@ def callback(ch, method, properties, body):
 # The original script had this outside the __main__ block for immediate execution:
 # driver, options = create_driver(session_id=profile, headless=True)
 # use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, profile, options)
-callback(body=b'{"keyword": "frontend developer"}', ch=None, method=None, properties=None)
+keyword = input("Enter the keyword: ")
+if not keyword:
+    safe_insert(jc_keywords, {'keyword': ''},{'keyword': ''})
+else:
+    safe_insert(jc_keywords, {'keyword': keyword},{'keyword': keyword})
+data = {"keyword": keyword}
+json_string = json.dumps(data)
+body = json_string.encode('utf-8')
+callback(body=body, ch=None, method=None, properties=None)
 
 # if __name__ == "__main__":
 #     parser = argparse.ArgumentParser(description="Run RabbitMQ Indeed scraper consumer")
