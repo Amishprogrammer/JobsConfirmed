@@ -2,10 +2,16 @@ import React, { useState, useEffect } from "react";
 import { CKEditor } from "@ckeditor/ckeditor5-react";
 import ClassicEditor from "@ckeditor/ckeditor5-build-classic";
 
-export default function TextEditor({ onChange, initialData, email, token, BACKEND_API_URL, role }) {
+export default function TextEditor({
+  onChange,
+  initialData,
+  email,
+  token,
+  BACKEND_API_URL,
+  role,
+}) {
   const [data, setData] = useState(initialData || "");
 
-  // Update editor if initialData changes
   useEffect(() => {
     setData(initialData || "");
   }, [initialData]);
@@ -20,10 +26,10 @@ export default function TextEditor({ onChange, initialData, email, token, BACKEN
                 const formData = new FormData();
                 formData.append("file", file);
                 fetch(`${BACKEND_API_URL}/api/images/upload-image`, {
-                    headers: {
-                      Authorization: `Bearer ${token}`,
-                      Key: JSON.stringify({ email: email, role: role }),
-                    },
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Key: JSON.stringify({ email: email, role: role }),
+                  },
                   method: "POST",
                   body: formData,
                 })
@@ -38,32 +44,43 @@ export default function TextEditor({ onChange, initialData, email, token, BACKEN
   }
 
   return (
-    <CKEditor
-      editor={ClassicEditor}
-      data={data}
-      onChange={(event, editor) => {
-        const content = editor.getData();
-        setData(content);
-        onChange?.(content);
+    <div
+      style={{
+        maxHeight: "90vh",
+        overflowY: "auto",
+        border: "1px solid #ccc",
+        borderRadius: "5px",
+        display: "flex",
+        flexDirection: "column",
       }}
-      config={{
-        extraPlugins: [CustomUploadAdapterPlugin],
-        toolbar: [
-          "heading",
-          "|",
-          "bold",
-          "italic",
-          "link",
-          "bulletedList",
-          "numberedList",
-          "blockQuote",
-          "imageUpload",
-          "|",
-          "undo",
-          "redo",
-        ],
-        placeholder: "Start editing...",
-      }}
-    />
+    >
+      <CKEditor
+        editor={ClassicEditor}
+        data={data}
+        onChange={(event, editor) => {
+          const content = editor.getData();
+          setData(content);
+          onChange?.(content);
+        }}
+        config={{
+          extraPlugins: [CustomUploadAdapterPlugin],
+          toolbar: {
+            items:[
+            "undo", "redo",
+            "|",
+            "heading",
+            "|",
+            "bold", "italic",
+            "|",
+            "bulletedList", "numberedList",
+            "|",
+            "link", "blockQuote", "imageUpload",
+          ],
+            shouldNotGroupWhenFull: true,
+          },
+          placeholder: "Start editing...",
+        }}
+      />
+    </div>
   );
 }
