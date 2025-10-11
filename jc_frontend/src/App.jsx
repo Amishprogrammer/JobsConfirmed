@@ -3,7 +3,6 @@ import { lazy, Suspense } from "react";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { Spinner } from "react-bootstrap";
 
 const AuthTabs = lazy(() => import("./components/AuthTabs"));
 const Dashboard = lazy(() => import("./components/Dashboard"));
@@ -17,26 +16,18 @@ export default function App() {
       <div className="d-flex flex-column min-vh-100">
         <Header />
         <div className="flex-grow-1">
-          <Suspense
-            fallback={
-              <div className="text-center mt-5">
-                <Spinner animation="border" />
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/" element={<AuthTabs />} />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="/verify-college" element={<CollegeVerification />} />
-            </Routes>
-          </Suspense>
+          <Routes>
+            <Route path="/" element={<AuthTabs />} />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/verify-college" element={<CollegeVerification />} />
+          </Routes>
         </div>
         <Footer />
       </div>

@@ -23,6 +23,7 @@ const studentSchema = new mongoose.Schema(
     portfolio_url: { type: String, required: true },
     graduation_year: { type: Number, required: true },
     isVerified: { type: Boolean, default: false },
+    isBlocked: { type: Boolean, default: false },
     subscribed_keywords: [{ type: mongoose.Schema.Types.ObjectId, ref: "Keyword" }],
   },
   { timestamps: true }

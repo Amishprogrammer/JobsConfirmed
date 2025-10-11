@@ -3,7 +3,9 @@ const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { name } = require("ejs");
-
+const mongoose = require("mongoose");
+const JobClick = require("../models/JobClick");
+const ProfileClick = require("../models/ProfileClick");
 // Register a student
 exports.registerStudent = async (req, res) => {
   try {
@@ -58,7 +60,13 @@ exports.loginStudent = async (req, res) => {
     }
 
     if (!student.isVerified) {
-      return res.status(403).json({ message: "Please verify your email first" });
+      return res
+        .status(403)
+        .json({ message: "Please verify your email first" });
+    }
+
+    if (student.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked" });
     }
 
     const isMatch = await bcrypt.compare(password, student.password);
@@ -125,7 +133,10 @@ exports.getPendingVerificationStudents = async (req, res) => {
       currentPage: page,
     });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching pending verification students", error: error.message });
+    res.status(500).json({
+      message: "Error fetching pending verification students",
+      error: error.message,
+    });
   }
 };
 
@@ -144,14 +155,15 @@ exports.verifyStudent = async (req, res) => {
     if (!isAccepted) {
       await Student.deleteOne({ _id: studentId });
       return res.json({ message: "Student registration rejected and removed" });
-    }
-    else{
+    } else {
       student.isVerified = true;
       await student.save();
       res.json({ message: "Student verified successfully" });
     }
   } catch (error) {
-    res.status(500).json({ message: "Error verifying student", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error verifying student", error: error.message });
   }
 };
 
@@ -159,7 +171,9 @@ exports.saveSubscribedKeywords = async (req, res) => {
   try {
     const { email, role } = req.user;
     if (role !== "student") {
-      return res.status(403).json({ message: "Only students can save subscribed keywords" });
+      return res
+        .status(403)
+        .json({ message: "Only students can save subscribed keywords" });
     }
 
     const { keywords } = req.body;
@@ -177,6 +191,156 @@ exports.saveSubscribedKeywords = async (req, res) => {
 
     res.json({ message: "Subscribed keywords saved successfully" });
   } catch (error) {
-    res.status(500).json({ message: "Error saving subscribed keywords", error: error.message });
+    res.status(500).json({
+      message: "Error saving subscribed keywords",
+      error: error.message,
+    });
+  }
+};
+
+exports.getSearchedStudents = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can search for students" });
+    }
+
+    const { searchTerm } = req.query;
+    if (!searchTerm) {
+      return res.status(400).json({ message: "Search term is required" });
+    }
+
+    let students = await Student.find({
+      name: { $regex: searchTerm, $options: "i" },
+    })
+      .select("name email _id isBlocked isVerified")
+      .lean();
+
+    students = students.map(
+      ({ password, subscribed_keywords, ...rest }) => rest
+    );
+
+    res.json(students);
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error searching for students", error: error.message });
+  }
+};
+
+exports.getSearchedStudentsForCollege = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can search for students" });
+    }
+
+    const { studentId } = req.params;
+    if (!studentId) {
+      return res.status(400).json({ message: "Student ID is required" });
+    }
+
+    let student = await Student.findById(studentId).lean();
+    student = (({ password, ...rest }) => rest)(student);
+
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const sinceDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const objectIdThreshold = mongoose.Types.ObjectId.createFromTime(
+      Math.floor(sinceDate.getTime() / 1000)
+    );
+
+    const total_logins = await LoginHistory.countDocuments({
+      role: "student",
+      student: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    const total_job_clicks = await JobClick.countDocuments({
+      role: "student",
+      studentId: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    const total_profile_views = await ProfileClick.countDocuments({
+      role: "student",
+      studentId: student._id,
+      _id: { $gt: objectIdThreshold },
+    });
+
+    res.json({ ...student, stats: { total_logins, total_job_clicks, total_profile_views } });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error searching for students", error: error.message });
+  }
+};
+
+exports.blockStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can block students" });
+    }
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    student.isBlocked = true;
+    await student.save();
+    res.json({ message: "Student blocked successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error blocking student", error: error.message });
+  }
+};
+
+exports.unblockStudent = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { email, role } = req.user;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can unblock students" });
+    }
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    student.isBlocked = false;
+    await student.save();
+    res.json({ message: "Student unblocked successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error unblocking student", error: error.message });
+  }
+};
+
+exports.updateStudentDetails = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const student = await Student.findById(studentId);
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+    Object.assign(student, req.body);
+    await student.save();
+    res.json({ message: "Student details updated successfully", student });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error updating student details", error: error.message });
   }
 };

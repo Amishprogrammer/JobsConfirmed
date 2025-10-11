@@ -1,6 +1,8 @@
 const { mongoose } = require("mongoose");
 const JobAlert = require("../models/JobAlert");
 const { redisClient } = require("../config/redis");
+const LoginHistory = require("../models/LoginHistory");
+const JobClick = require("../models/JobClick");
 
 async function getAlerts(keyword, source = "", duration = 1) {
   const sinceDate = new Date(Date.now() - duration * 60 * 60 * 1000);
@@ -52,18 +54,106 @@ exports.getAlertMetrics = async (req, res) => {
     };
 
     await Promise.all([
-      redisClient.setEx(redisKeys.linkedin, 1800, String(metricsFromDB.linkedinAlerts)),
+      redisClient.setEx(
+        redisKeys.linkedin,
+        1800,
+        String(metricsFromDB.linkedinAlerts)
+      ),
       redisClient.setEx(
         redisKeys.instahyre,
         1800,
         String(metricsFromDB.instahyreAlerts)
       ),
-      redisClient.setEx(redisKeys.todays, 1800, String(metricsFromDB.todaysAlerts)),
+      redisClient.setEx(
+        redisKeys.todays,
+        1800,
+        String(metricsFromDB.todaysAlerts)
+      ),
     ]);
 
     res.json(metricsFromDB);
   } catch (error) {
     console.error("Error fetching alert metrics:", error);
     res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+exports.getDailyLoginMetrics = async (req, res) => {
+  try {
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const objectIdFromDate = new mongoose.Types.ObjectId(
+      Math.floor(thirtyDaysAgo.getTime() / 1000).toString(16) +
+        "0000000000000000"
+    );
+
+    const dailyLogins = await LoginHistory.aggregate([
+      { $match: { _id: { $gt: objectIdFromDate }, role: "student" } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+          Logins: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+      {
+        $project: {
+          date: "$_id",
+          Logins: 1,
+          _id: 0,
+        },
+      },
+    ]);
+    res.json(dailyLogins);
+  } catch (error) {
+    console.error("Error fetching daily login metrics:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+exports.getKeywordJobClicks = async (req, res) => {
+  try {
+    // Aggregate job clicks by keyword
+    const clicks = await JobClick.aggregate([
+      // Join with JobAlert to get jobAlert info
+      {
+        $lookup: {
+          from: "jobalerts",
+          localField: "jobAlertId",
+          foreignField: "_id",
+          as: "jobAlert",
+        },
+      },
+      { $unwind: "$jobAlert" },
+
+      // Join with Keyword collection to get keyword name
+      {
+        $lookup: {
+          from: "keywords",
+          localField: "jobAlert.keyword",
+          foreignField: "_id",
+          as: "keywordDoc",
+        },
+      },
+      { $unwind: "$keywordDoc" },
+
+      // Group by keyword name
+      {
+        $group: {
+          _id: "$keywordDoc._id",
+          keyword: { $first: "$keywordDoc.keyword" },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { count: -1 } },
+    ]);
+
+    // Split top 5 and rest
+    const top5 = clicks.slice(0, 5);
+    const rest = clicks.slice(5);
+
+    res.json({ top5, rest });
+  } catch (err) {
+    console.error("Error fetching keyword job clicks:", err);
+    res.status(500).json({ error: "Internal Server Error" });
   }
 };
