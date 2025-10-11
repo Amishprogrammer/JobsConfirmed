@@ -128,7 +128,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                         job_data = {
                             "job_title": title,
                             "company": company,
-                            "source": "Linkedin",
+                            "source": "LinkedIn",
                             "location": location,
                             "job_link": clean_link,
                             "time_posted": time

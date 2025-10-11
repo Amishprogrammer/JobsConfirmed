@@ -87,7 +87,7 @@ def update_active_jobs():
             instahyre_headers['user-agent'] = get_random_user_agent()
             instahyre_headers['referer'] = 'https://www.instahyre.com/search-jobs'
             # Fetch extra details
-            time.sleep(50)
+            time.sleep(20)
             try:
                 instahyre_headers['cookies'] = generate_full_cookie(session)
                 instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")

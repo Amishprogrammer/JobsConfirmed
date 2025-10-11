@@ -1,3 +1,19 @@
+import os
+import pickle
+import time
+import random
+
+import undetected_chromedriver as uc
+from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, NoSuchElementException, StaleElementReferenceException
+
+from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
+from jc_scripts.core.logger import log
+from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
+import psutil
 import pytz
 import re
 import requests
@@ -291,6 +307,30 @@ def make_request(
     response_to_return['content_type'] = content_type
     return response_to_return
 
+
+def create_driver(session_id=1, headless=True):
+    options = uc.ChromeOptions()
+    if headless:
+        options.add_argument("--headless=old")
+        options.add_argument("--window-size=1920,1080")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--no-sandbox")
+    options.add_argument("--lang=en-US")
+    options.add_argument('--header-override=sec-gpc:1') 
+    options.add_argument("--tz-ids=Asia/Kolkata")
+    options.add_argument("--disable-infobars")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-gpu")
+    options.add_argument("--disable-webgl")
+    options.add_argument("--disable-extensions")
+    options.add_argument(
+        "user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.5845.111 Safari/537.36"
+    )
+    driver = uc.Chrome(options=options)
+    driver.set_window_size(1920, 1080)
+    time.sleep(random.uniform(1, 2))
+    return driver, options
 
 # def get_final_response(s, requests_docs, forum, forum_dir, dynamic_payload_args, retry_limit=1):
 #     final_request = None
