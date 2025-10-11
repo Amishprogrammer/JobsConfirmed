@@ -1,5 +1,5 @@
 import { Container, Row, Col } from "react-bootstrap";
-import { FaLinkedin, FaGithub } from "react-icons/fa";
+import { FaLinkedin, FaGithub, FaEnvelope, FaWhatsapp } from "react-icons/fa";
 import AmishSingh from "../assets/founder-images/AmishSingh.jpg";
 import PavanJain from "../assets/founder-images/PavanJain.jpg";
 import AdityaSharma from "../assets/founder-images/AdityaSharma.jpg";
@@ -67,20 +67,24 @@ export default function Footer() {
                     <br />
                     <small className="text-white">{founder.role}</small>
                     <div className="d-flex gap-2 mt-1">
-                      {founder.github && <a
-                        href={founder.github}
-                        target="_blank"
-                        className="text-white"
-                      >
-                        <FaGithub />
-                      </a>}
-                      {founder.linkedin && <a
-                        href={founder.linkedin}
-                        target="_blank"
-                        className="text-white"
-                      >
-                        <FaLinkedin />
-                      </a>}
+                      {founder.github && (
+                        <a
+                          href={founder.github}
+                          target="_blank"
+                          className="text-white"
+                        >
+                          <FaGithub />
+                        </a>
+                      )}
+                      {founder.linkedin && (
+                        <a
+                          href={founder.linkedin}
+                          target="_blank"
+                          className="text-white"
+                        >
+                          <FaLinkedin />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -88,8 +92,36 @@ export default function Footer() {
             </div>
           </Col>
           <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
-            <h5>References</h5>
+            <h5>Help &amp; Support</h5>
             <hr />
+            <ul className="list-unstyled">
+              <li>
+                <a
+                  href={`https://mail.google.com/mail/?view=cm&to=help.jobsconfirmed@gmail.com&su=Support%20Request&body=Hi%20Team,%0A%0AI%20am%20facing%20an%20issue%20with%20the%20JobsConfirmed%20platform.%20Please%20assist%20me%20with%20resolving%20it.%0A%0AThank%20you.`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-decoration-none text-white"
+                >
+                  <div className="d-flex align-items-center">
+                    <FaEnvelope className="me-2" />
+                    <span>Drop us an Email</span>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a
+                  href={`https://wa.me/918349312393?text=Hi%20Team,%0A%0AI%20am%20facing%20an%20issue%20with%20the%20JobsConfirmed%20platform.%20Please%20assist%20me%20with%20resolving%20it.%0A%0AThank%20you.`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-decoration-none text-white"
+                >
+                  <div className="d-flex align-items-center">
+                    <FaWhatsapp className="me-2" />
+                    <span>DM us on WhatsApp</span>
+                  </div>
+                </a>
+              </li>
+            </ul>
           </Col>
         </Row>
       </Container>
