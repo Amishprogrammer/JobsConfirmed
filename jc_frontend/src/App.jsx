@@ -3,7 +3,6 @@ import { lazy, Suspense } from "react";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { Spinner } from "react-bootstrap";
 
 const AuthTabs = lazy(() => import("./components/AuthTabs"));
 const Dashboard = lazy(() => import("./components/Dashboard"));

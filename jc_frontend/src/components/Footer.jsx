@@ -1,8 +1,8 @@
 import { Container, Row, Col } from "react-bootstrap";
 import { FaLinkedin, FaGithub } from "react-icons/fa";
-import AmishSingh from "../assets/AmishSingh.jpg";
-import PavanJain from "../assets/PavanJain.jpg";
-import AdityaSharma from "../assets/AdityaSharma.jpg";
+import AmishSingh from "../assets/founder-images/AmishSingh.jpg";
+import PavanJain from "../assets/founder-images/PavanJain.jpg";
+import AdityaSharma from "../assets/founder-images/AdityaSharma.jpg";
 
 const founders = [
   {
@@ -32,7 +32,7 @@ export default function Footer() {
     <footer className="d-flex flex-wrap w-100 bg-dark text-white mt-auto py-4">
       <Container fluid>
         <Row>
-          <Col md={4} style={{ paddingLeft: "80px", paddingTop: "10px" }}>
+          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
             <h5>About Us</h5>
             <hr />
             <p>
@@ -49,7 +49,7 @@ export default function Footer() {
               reserved.
             </p>
           </Col>
-          <Col md={4} style={{ paddingLeft: "80px", paddingTop: "10px" }}>
+          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
             <h5>Founding Members</h5>
             <hr />
             <div className="d-flex flex-column gap-3">
@@ -74,20 +74,20 @@ export default function Footer() {
                       >
                         <FaGithub />
                       </a>}
-                      <a
+                      {founder.linkedin && <a
                         href={founder.linkedin}
                         target="_blank"
                         className="text-white"
                       >
                         <FaLinkedin />
-                      </a>
+                      </a>}
                     </div>
                   </div>
                 </div>
               ))}
             </div>
           </Col>
-          <Col md={4} style={{ paddingLeft: "80px", paddingTop: "10px" }}>
+          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
             <h5>References</h5>
             <hr />
           </Col>

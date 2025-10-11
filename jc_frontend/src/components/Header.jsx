@@ -1,5 +1,5 @@
 import { Navbar, Nav } from "react-bootstrap";
-import logo from "../assets/logo.png";
+import logo from "../assets/logo/logo.png";
 
 export default function Header() {
   return (
