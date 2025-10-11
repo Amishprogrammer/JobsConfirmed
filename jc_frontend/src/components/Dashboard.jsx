@@ -303,7 +303,7 @@ export default function Dashboard() {
 
       {/* Main content */}
             <div
-        className="flex-grow-1 p-4"
+        className="p-4"
         style={{
           width: "60px",
         }}
