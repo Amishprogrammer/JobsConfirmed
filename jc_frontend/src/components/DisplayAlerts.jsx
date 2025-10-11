@@ -55,9 +55,13 @@ export default function DisplayAlerts({
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
-        if (alertsFilters.platform) queryParams.append("platform", alertsFilters.platform);
-        if (alertsFilters.experience) queryParams.append("experience", alertsFilters.experience);
-        if (alertsFilters.duration) queryParams.append("duration", alertsFilters.duration);
+        if (alertsFilters.platform)
+          queryParams.append("platform", alertsFilters.platform);
+        if (alertsFilters.experience)
+          queryParams.append("experience", alertsFilters.experience);
+        if (alertsFilters.duration)
+          queryParams.append("duration", alertsFilters.duration);
+
         queryParams.append("page", page);
         queryParams.append("limit", 10);
         const res = await fetch(
@@ -141,8 +145,7 @@ export default function DisplayAlerts({
         } else {
           console.error("Failed to unbookmark");
         }
-      }
-      else{
+      } else {
         const res = await fetch(`/api/job-alerts/${alert._id}/bookmark`, {
           method: "POST",
           headers: {
@@ -176,24 +179,38 @@ export default function DisplayAlerts({
     <div>
       {/* Back button */}
       <div className="d-flex gap-2 mb-3">
-      {/* Back Button */}
-      <Button
-        variant="dark"
-        className="d-flex align-items-center"
-        onClick={() => {setAlertsFilters({
-          platform: "",
-          experience: "",
-          duration: "",
-        }); onBackClick();}}
-      >
-        <FaArrowLeft className="me-2" /> Back
-      </Button>
+        {/* Back Button */}
+        <Button
+          variant="dark"
+          className="d-flex align-items-center"
+          onClick={() => {
+            setAlertsFilters({
+              platform: "",
+              experience: "",
+              duration: "",
+            });
+            onBackClick();
+          }}
+        >
+          <FaArrowLeft className="me-2" /> Back
+        </Button>
 
-      {/* Filter Button */}
-      <AlertsFilter BACKEND_API_URL={BACKEND_API_URL} setAlertsFilters={setAlertsFilters} alertsFilters={alertsFilters} />
-    </div>
+        {/* Filter Button */}
+        <AlertsFilter
+          BACKEND_API_URL={BACKEND_API_URL}
+          setAlertsFilters={setAlertsFilters}
+          alertsFilters={alertsFilters}
+        />
+      </div>
 
-      <AlertMetricCard BACKEND_API_URL={BACKEND_API_URL} keywordId={keywordId} role={role} email={email} token={token} setAlertsFilters={setAlertsFilters}/>
+      <AlertMetricCard
+        BACKEND_API_URL={BACKEND_API_URL}
+        keywordId={keywordId}
+        role={role}
+        email={email}
+        token={token}
+        setAlertsFilters={setAlertsFilters}
+      />
 
       <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
         <h4 className="mb-0" style={{ textAlign: "center" }}>
@@ -272,7 +289,6 @@ export default function DisplayAlerts({
           </div>
         );
       })}
-
       {loading && (
         <div className="text-center">
           <Spinner animation="border" />

@@ -7,7 +7,12 @@ const {
   logoutStudent,
   getPendingVerificationStudents,
   verifyStudent,
-  saveSubscribedKeywords
+  saveSubscribedKeywords,
+  getSearchedStudents,
+  getSearchedStudentsForCollege,
+  blockStudent,
+  unblockStudent,
+  updateStudentDetails
 } = require("../controllers/studentController");
 
 router.post("/register", registerStudent);
@@ -16,5 +21,9 @@ router.post("/logout", logoutStudent);
 router.get("/pending-verification", validateAuth, getPendingVerificationStudents);
 router.post("/:studentId/verify", validateAuth, verifyStudent);
 router.post("/save-subscribed-keywords", validateAuth, saveSubscribedKeywords);
-
+router.get("/search", validateAuth, getSearchedStudents);
+router.get("/college-search/:studentId", validateAuth, getSearchedStudentsForCollege);
+router.patch("/block/:studentId", validateAuth, blockStudent);
+router.patch("/unblock/:studentId", validateAuth, unblockStudent);
+router.patch("/:studentId", validateAuth, updateStudentDetails);
 module.exports = router;

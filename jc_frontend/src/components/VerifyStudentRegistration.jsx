@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaTimes, FaCheck } from "react-icons/fa";
+import { getExperienceLabel } from "../utils/Helpers";
 
 export default function VerifyStudentRegistration({
   token,
@@ -123,7 +124,7 @@ export default function VerifyStudentRegistration({
               >
                 <h5 className="mb-0">{student.name}</h5>
                 <Badge bg="secondary" className="ms-2">
-                  {student.experience_level}
+                  {getExperienceLabel(student.experience_level)}
                 </Badge>
               </div>
 

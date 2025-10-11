@@ -11,7 +11,7 @@ import {
   FaBookmark,
   FaHourglassHalf,
   FaUsers,
-  FaTimes
+  FaTimes,
 } from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
@@ -22,8 +22,8 @@ const VerifyStudentRegistration = lazy(() =>
   import("./VerifyStudentRegistration")
 );
 const Referrals = lazy(() => import("./Referrals"));
-const StudentProfile = lazy(() => import("./StudentProfile"));
-const CollegeProfile = lazy(() => import("./CollegeProfile"));
+const StudentAdministration = lazy(() => import("./StudentAdministration"));
+const CollegeAdministration = lazy(() => import("./CollegeAdministration"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -155,9 +155,9 @@ export default function Dashboard() {
             role={role}
           />
         );
-      case "profile":
+      case "administration":
         return role === "student" ? (
-          <StudentProfile
+          <StudentAdministration
             token={token}
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
@@ -165,7 +165,7 @@ export default function Dashboard() {
             college_id={college_id}
           />
         ) : (
-          <CollegeProfile
+          <CollegeAdministration
             token={token}
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
@@ -200,16 +200,20 @@ export default function Dashboard() {
         {/* Top: User name or collapse toggle */}
         <div className="w-100 d-flex align-items-center justify-content-between p-3 border-bottom">
           {!collapsed && <h5 className="mb-0">{user.name}</h5>}
-          {collapsed && <FaBars
-            className="cursor-pointer"
-            onClick={() => setCollapsed(!collapsed)}
-            size={20}
-          />}
-          {!collapsed && <FaTimes
-            className="cursor-pointer"
-            onClick={() => setCollapsed(!collapsed)}
-            size={20}
-          />}
+          {collapsed && (
+            <FaBars
+              className="cursor-pointer"
+              onClick={() => setCollapsed(!collapsed)}
+              size={20}
+            />
+          )}
+          {!collapsed && (
+            <FaTimes
+              className="cursor-pointer"
+              onClick={() => setCollapsed(!collapsed)}
+              size={20}
+            />
+          )}
         </div>
 
         {/* Nav links */}
@@ -224,7 +228,7 @@ export default function Dashboard() {
           </Nav.Link>
           <Nav.Link
             className={`text-white d-flex align-items-center ${
-              activeTab === "alerts" ? "fw-bold" : ""
+              activeTab === "referrals" ? "fw-bold" : ""
             }`}
             onClick={() => setActiveTab("referrals")}
           >
@@ -259,11 +263,11 @@ export default function Dashboard() {
           )}
           <Nav.Link
             className={`text-white d-flex align-items-center ${
-              activeTab === "profile" ? "fw-bold" : ""
+              activeTab === "administration" ? "fw-bold" : ""
             }`}
-            onClick={() => setActiveTab("profile")}
+            onClick={() => setActiveTab("administration")}
           >
-            <FaUser className="me-2" /> {!collapsed && "Profile"}
+            <FaUser className="me-2" /> {!collapsed && "Administration"}
           </Nav.Link>
 
           <Nav.Link
@@ -298,8 +302,8 @@ export default function Dashboard() {
       </div>
 
       {/* Main content */}
-      <div
-        className="flex-grow-1 p-4"
+            <div
+        className="p-4"
         style={{
           width: "60px",
         }}
