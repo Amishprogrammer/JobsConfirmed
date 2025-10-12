@@ -15,7 +15,7 @@ from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
 from selenium.common.exceptions import WebDriverException
 from jc_scripts.core.indeed.jobs.screen_toggler import set_window_topmost_by_title
-
+driver = None
 def analyze_page(driver, save_prefix="indeed_block"):
     html = driver.page_source
     url = driver.current_url
@@ -43,7 +43,7 @@ def analyze_page(driver, save_prefix="indeed_block"):
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs_data = get_jc_collection('jobsconfirmed', 'jobs')
 jc_job_alert = get_jc_collection('jobsconfirmed', 'jobalerts')
-global driver
+
 def safe_b64decode(data: str) -> dict:
     """Decode base64 (URL-safe) JSON payload safely from Indeed."""
     if not data:
@@ -101,7 +101,7 @@ def build_indeed_url(keyword, location="India", start=0):
         f"&sc=0%3B"
         f"&radius=25"
         f"&sort=date"
-        # f"&fromage=1"
+        f"&fromage=1"
         f"&from=searchOnDesktopSerp"
         f"&start={start}"
     )
@@ -135,7 +135,8 @@ def click_go_home(driver, timeout=10):
             last_exc = e
             # try next selector
     # If nothing worked, raise with helpful info
-    raise TimeoutException(f"Could not find/click 'Go home' link using selectors. Last error: {last_exc}")
+    # raise TimeoutException(f"Could not find/click 'Go home' link using selectors. Last error: {last_exc}")
+    return ''
 
 def extract_job_url(redirect_url):
     # Parse the URL
@@ -198,6 +199,7 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
         # job_payload = parse_job_payload(initial_data.get('autoOpenTwoPaneViewjobResponse', {}).get('body'))
 
         # Extract jobs from page
+            count = 0
         job_cards = driver.find_elements(By.CSS_SELECTOR, "td.resultContent")
         if not job_cards:
             analyze_page(driver)
@@ -246,8 +248,11 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
                 "job_link": job_url,
                 "metadata": metadata
             })
-            if job_id:
-                job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword':keyword_id},{'job': job_id, 'keyword':keyword_id})
+            if not job_id:
+                job_id = jc_jobs_data.find_one({"job_link": job_url}).get('_id')
+            job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword':keyword_id},{'job': job_id, 'keyword':keyword_id})
+            if job_alert:
+                count += 1
         set_window_topmost_by_title(f'{keyword}',topmost=True,timeout=5)
         page = click_page(driver=driver, page_number=page_number)
         set_window_topmost_by_title(f'{keyword}', topmost=False)
@@ -265,7 +270,8 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
                 page_number = str(int(number.group(1)))
                 upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
                 set_window_topmost_by_title(f'sign', topmost=True)
-                click_go_home(driver)
+                if click_go_home(driver) == '':
+                    return
                 set_window_topmost_by_title(f'search', topmost=False)
                 collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number, page=page)
                 return
@@ -273,10 +279,14 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
                 collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
                 return
             page_number = 0
+        if count < 10:
+            log.info(f'\n\nCount was less than 10: {count}')
+            return
         if page:
             upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
             log.info(f"[+] now page is {page}, page number: {page_number}")
             collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number, page=page)
+            return
     except Exception as e:
         log.error(f"Error in scraping: {e}")
     finally:
@@ -304,6 +314,7 @@ def callback(ch, method, properties, body):
     """
     Consumer callback function to process messages from RabbitMQ queue.
     """
+    global driver
     driver, options = create_driver(headless=False)
     try:
         # Decode body and load JSON message
@@ -322,31 +333,30 @@ def callback(ch, method, properties, body):
 
         # Negative acknowledge → message will go back to queue
         # (set requeue=False if you don’t want to retry)
+        driver.quit()
         if ch and method:
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
         return False
 
-# --- Initialization and Execution (for testing) ---
-# The original script had this outside the __main__ block for immediate execution:
-# driver, options = create_driver(session_id=profile, headless=True)
-# use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, profile, options)
-keyword = input("Enter the keyword: ")
-if not keyword:
-    safe_insert(jc_keywords, {'keyword': ''},{'keyword': ''})
-else:
-    safe_insert(jc_keywords, {'keyword': keyword},{'keyword': keyword})
-data = {"keyword": keyword}
-json_string = json.dumps(data)
-body = json_string.encode('utf-8')
-callback(body=body, ch=None, method=None, properties=None)
 
-# if __name__ == "__main__":
-#     parser = argparse.ArgumentParser(description="Run RabbitMQ Indeed scraper consumer")
-#     parser.add_argument("--session-id", type=str, default="1", help="Indeed Consumer session ID")
-#     args = parser.parse_args()
-#     driver, options = create_driver(session_id=args.session_id, headless=True)
-#     args = parser.parse_args()
-#     try:
-#         consume_from_queue("indeed_scraper_queue", callback=callback)
-#     finally:
-#         driver.quit()
+# testing
+# keyword = input("Enter the keyword: ")
+# if not keyword:
+#     safe_insert(jc_keywords, {'keyword': ''},{'keyword': ''})
+# else:
+#     safe_insert(jc_keywords, {'keyword': keyword},{'keyword': keyword})
+# data = {"keyword": keyword}
+# json_string = json.dumps(data)
+# body = json_string.encode('utf-8')
+# callback(body=body, ch=None, method=None, properties=None)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run RabbitMQ Indeed scraper consumer")
+    parser.add_argument("--session-id", type=str, default="1", help="Indeed Consumer session ID")
+    args = parser.parse_args()
+    # driver, options = create_driver(session_id=args.session_id, headless=False)
+    args = parser.parse_args()
+    try:
+        consume_from_queue("indeed_scraper_queue", callback=callback)
+    finally:
+        pass
