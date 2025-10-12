@@ -13,9 +13,8 @@ async function getAlerts(keyword, source = "", duration = 1) {
       Math.floor(sinceDate.getTime() / 1000)
     ),
   };
-
   if (source) {
-    let alerts = await JobAlert.find({ query });
+    let alerts = await JobAlert.find(query).populate("job");
     alerts = alerts.filter((a) => a.job.source === source);
     return alerts.length;
   }
@@ -60,22 +59,22 @@ exports.getAlertMetrics = async (req, res) => {
     await Promise.all([
       redisClient.setEx(
         redisKeys.linkedin,
-        1800,
+        300,
         String(metricsFromDB.linkedinAlerts)
       ),
       redisClient.setEx(
         redisKeys.instahyre,
-        1800,
+        300,
         String(metricsFromDB.instahyreAlerts)
       ),
       redisClient.setEx(
         redisKeys.indeed,
-        1800,
+        300,
         String(metricsFromDB.indeedAlerts)
       ),
       redisClient.setEx(
         redisKeys.todays,
-        1800,
+        300,
         String(metricsFromDB.todaysAlerts)
       ),
     ]);
