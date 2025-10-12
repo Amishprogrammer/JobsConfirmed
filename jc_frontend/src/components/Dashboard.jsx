@@ -200,7 +200,7 @@ export default function Dashboard() {
         className={`bg-dark text-white d-flex flex-column align-items-start`}
         style={{
           position: "fixed",
-          minHeight: "100vh",
+          minHeight: "500vh",
           width: collapsed ? "60px" : "100%",
           minWidth: collapsed ? "60px" : "100%",
           transition: "width 0.5s",
