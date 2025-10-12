@@ -1,4 +1,5 @@
 const College = require("../models/College");
+const Student = require("../models/Student");
 const LoginHistory = require("../models/LoginHistory");
 const CollegeHomeContent = require("../models/CollegeHomeContent");
 const bcrypt = require("bcryptjs");
@@ -69,6 +70,12 @@ exports.registerCollege = async (req, res) => {
     });
 
     await college.save();
+
+    const collegeHomeContent = new CollegeHomeContent({
+      college: college._id,
+      content: `<h3>Workspace of <strong>${name}</strong></h3>`,
+    });
+    await collegeHomeContent.save();
 
     // Don’t return the password in response
     const safeCollege = college.toObject();
@@ -201,9 +208,19 @@ exports.verifyCollege = async (req, res) => {
 exports.getHomeContent = async (req, res) => {
   try {
     const { email } = req.params;
-    const college = await College.findOne({ email });
-    if (!college) {
-      return res.status(404).json({ message: "College not found" });
+    const role = req.user.role;
+
+    let college = null;
+    if(role !== "college") {
+      const student = await Student.findOne({ email });
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      console.log("Student's college ID:", student.college);
+      college = await College.findOne({ _id: student.college });
+    }
+    else{
+      college = await College.findOne({ email });
     }
 
     const homeContent = await CollegeHomeContent.findOne({
