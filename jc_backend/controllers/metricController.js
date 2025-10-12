@@ -3,6 +3,7 @@ const JobAlert = require("../models/JobAlert");
 const { redisClient } = require("../config/redis");
 const LoginHistory = require("../models/LoginHistory");
 const JobClick = require("../models/JobClick");
+const College = require("../models/College");
 
 async function getAlerts(keyword, source = "", duration = 1) {
   const sinceDate = new Date(Date.now() - duration * 60 * 60 * 1000);
@@ -88,6 +89,18 @@ exports.getAlertMetrics = async (req, res) => {
 
 exports.getDailyLoginMetrics = async (req, res) => {
   try {
+    const role = req.user.role;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can access login metrics" });
+    }
+
+    const email = req.user.email;
+    const college = await College.findOne({ email });
+    if (!college) {
+      return res.status(404).json({ message: "College not found" });
+    }
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const objectIdFromDate = new mongoose.Types.ObjectId(
       Math.floor(thirtyDaysAgo.getTime() / 1000).toString(16) +
@@ -95,7 +108,13 @@ exports.getDailyLoginMetrics = async (req, res) => {
     );
 
     const dailyLogins = await LoginHistory.aggregate([
-      { $match: { _id: { $gt: objectIdFromDate }, role: "student" } },
+      {
+        $match: {
+          _id: { $gt: objectIdFromDate },
+          role: "student",
+          college: college._id,
+        },
+      },
       {
         $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
@@ -120,9 +139,23 @@ exports.getDailyLoginMetrics = async (req, res) => {
 
 exports.getKeywordJobClicks = async (req, res) => {
   try {
+    const role = req.user.role;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can access job click metrics" });
+    }
+    const email = req.user.email;
+    const college = await College.findOne({ email });
+    if (!college) {
+      return res.status(404).json({ message: "College not found" });
+    }
     // Aggregate job clicks by keyword
     const clicks = await JobClick.aggregate([
       // Join with JobAlert to get jobAlert info
+      {
+        $match: { collegeId: college._id, role: "student" },
+      },
       {
         $lookup: {
           from: "jobalerts",
