@@ -209,7 +209,7 @@ def get_queue_message_count(queue_name):
         return message_count
     except Exception as e:
         log.error(f"Could not get message count for queue '{queue_name}': {e}")
-        return None
+        return 0
     finally:
         if connection and connection.is_open:
             connection.close()
