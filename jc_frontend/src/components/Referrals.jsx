@@ -142,7 +142,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
       />
 
       {/* Companies List */}
-      {loadingCompanies && <Spinner animation="border" className="d-flex justify-content-center" />}
+      {loadingCompanies && <div className="d-flex flex-wrap w-100 justify-content-center"><Spinner animation="border" /></div>}
       {companies && companies.length === 0 && searchTerm.length >= 3 && (
         <div className="w-100 border rounded shadow-sm bg-dark text-white m-2 p-2">
           <h6 className="mb-0" style={{ textAlign: "center" }}>
@@ -238,7 +238,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
             </div>
           </div>
         ))}
-      {loadingProfiles && <Spinner animation="border" />}
+      {loadingProfiles && <div className="d-flex flex-wrap w-100 justify-content-center"><Spinner animation="border" /></div>}
       {!hasMore && selectedCompany && (
         <p className="text-center mt-3">No more profiles</p>
       )}
