@@ -105,7 +105,7 @@ export default function DisplayKeywords({
           </div>
         ))
       ) : (
-        <div>No keywords found</div>
+        <div className="justify-content-center">No keywords found</div>
       )}
     </div>
   );
