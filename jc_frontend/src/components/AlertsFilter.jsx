@@ -8,11 +8,6 @@ export default function AlertsFilter({
   alertsFilters,
 }) {
   const [showFilter, setShowFilter] = useState(false);
-  const [filters, setFilters] = useState({
-    platform: "",
-    experience: "",
-    duration: "",
-  });
   const [professionalLevels, setProfessionalLevels] = useState([]);
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/professional-levels`)
@@ -27,12 +22,12 @@ export default function AlertsFilter({
   const handleClose = () => setShowFilter(false);
 
   const handleApply = () => {
-    setAlertsFilters(filters);
+    setAlertsFilters(alertsFilters);
     handleClose();
   };
 
   const handleCloseFilters = () => {
-    setFilters({
+    setAlertsFilters({
       platform: "",
       experience: "",
       duration: "",
@@ -72,9 +67,9 @@ export default function AlertsFilter({
             <Form.Group className="mb-3">
               <Form.Label>Platform</Form.Label>
               <Form.Select
-                value={filters.platform || ""}
+                value={alertsFilters.platform || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, platform: e.target.value }))
+                  setAlertsFilters((prev) => ({ ...prev, platform: e.target.value }))
                 }
               >
                 <option value="">Select Platform</option>
@@ -86,9 +81,9 @@ export default function AlertsFilter({
             <Form.Group className="mb-3">
               <Form.Label>Experience Level</Form.Label>
               <Form.Select
-                value={filters.experience || ""}
+                value={alertsFilters.experience || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({
+                  setAlertsFilters((prev) => ({
                     ...prev,
                     experience: e.target.value,
                   }))
@@ -105,9 +100,9 @@ export default function AlertsFilter({
             <Form.Group className="mb-3">
               <Form.Label>Duration</Form.Label>
               <Form.Select
-                value={filters.duration || ""}
+                value={alertsFilters.duration || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, duration: e.target.value }))
+                  setAlertsFilters((prev) => ({ ...prev, duration: e.target.value }))
                 }
               >
                 <option value="">Select Duration</option>

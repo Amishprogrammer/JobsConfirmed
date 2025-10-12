@@ -24,7 +24,7 @@ app.use(cookieParser());
   await connectRedis();
 })();
 
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use("/api/uploads", express.static(path.join(__dirname, "uploads")));
 
 const authRoutes = require("./routes/authRoutes");
 app.use("/api/auth", authRoutes);
