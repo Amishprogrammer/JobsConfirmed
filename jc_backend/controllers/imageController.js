@@ -5,7 +5,7 @@ exports.uploadImage = (req, res) => {
     return res.status(400).json({ error: "No file uploaded" });
   }
 
-  const fileUrl = `${process.env.BACKEND_API_URI}/uploads/${req.file.filename}`;
+  const fileUrl = `${process.env.FRONTEND_URI}/api/uploads/${req.file.filename}`;
 
   res.json({ url: fileUrl });
 };

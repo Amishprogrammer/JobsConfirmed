@@ -210,6 +210,7 @@ export default function DisplayAlerts({
         email={email}
         token={token}
         setAlertsFilters={setAlertsFilters}
+        alertsFilters={alertsFilters}
       />
 
       <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
