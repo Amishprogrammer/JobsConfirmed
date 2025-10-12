@@ -171,10 +171,10 @@ exports.getJobAlerts = async (req, res) => {
       }
     }
 
-    let totalQuery = await JobAlert.find(query);
+    let totalQuery = await JobAlert.find(query).populate("job");
     let total = totalQuery.length;
     if (platform) {
-      total = totalQuery.filter((a) => a.job.source === platform);
+      total = totalQuery.filter((a) => a.job.source === platform).length;
     }
 
 
