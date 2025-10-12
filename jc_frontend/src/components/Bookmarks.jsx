@@ -184,7 +184,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
           <Spinner animation="border" />
         </div>
       )}
-      {!hasMore && !loading && <p className="text-center">No more bookmarks</p>}
+      {!hasMore && !loading && <p className="text-center mt-3">No more bookmarks</p>}
     </div>
   );
 }
