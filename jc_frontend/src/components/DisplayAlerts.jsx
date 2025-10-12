@@ -281,10 +281,12 @@ export default function DisplayAlerts({
                     View Job
                   </button>
                 </p>
-                <p>
-                  <strong>Posted On:</strong>{" "}
-                  {formatDateTime(alert.job.time_posted)}
-                </p>
+                {alert.job.time_posted && (
+                  <p>
+                    <strong>Posted On:</strong>{" "}
+                    {formatDateTime(alert.job.time_posted)}
+                  </p>
+                )}
               </div>
             </Collapse>
           </div>
