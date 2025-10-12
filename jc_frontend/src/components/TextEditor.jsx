@@ -65,18 +65,27 @@ export default function TextEditor({
         config={{
           extraPlugins: [CustomUploadAdapterPlugin],
           toolbar: {
-            items:[
-            "undo", "redo",
-            "|",
-            "heading",
-            "|",
-            "bold", "italic",
-            "|",
-            "bulletedList", "numberedList",
-            "|",
-            "link", "blockQuote", "imageUpload",
-          ],
+            items: [
+              "undo",
+              "redo",
+              "|",
+              "heading",
+              "|",
+              "bold",
+              "italic",
+              "|",
+              "bulletedList",
+              "numberedList",
+              "|",
+              "link",
+              "blockQuote",
+              "imageUpload",
+              "insertTable",
+            ],
             shouldNotGroupWhenFull: true,
+          },
+          table: {
+            contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"],
           },
           placeholder: "Start editing...",
         }}
