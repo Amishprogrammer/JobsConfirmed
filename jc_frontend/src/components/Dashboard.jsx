@@ -24,6 +24,7 @@ const VerifyStudentRegistration = lazy(() =>
 const Referrals = lazy(() => import("./Referrals"));
 const StudentAdministration = lazy(() => import("./StudentAdministration"));
 const CollegeAdministration = lazy(() => import("./CollegeAdministration"));
+const HomeEditor = lazy(() => import("./HomeEditor"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -181,6 +182,15 @@ export default function Dashboard() {
             role={role}
           />
         );
+      default:
+        return (
+          <HomeEditor
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+          />
+        );
     }
   };
   return (
@@ -190,7 +200,7 @@ export default function Dashboard() {
         className={`bg-dark text-white d-flex flex-column align-items-start`}
         style={{
           position: "fixed",
-          minHeight: "100vh",
+          minHeight: "500vh",
           width: collapsed ? "60px" : "100%",
           minWidth: collapsed ? "60px" : "100%",
           transition: "width 0.5s",
@@ -302,7 +312,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main content */}
-            <div
+      <div
         className="p-4"
         style={{
           width: "60px",

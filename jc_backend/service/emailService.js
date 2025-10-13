@@ -5,8 +5,8 @@ const path = require("path");
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_APP_PASS,
+    user: process.env.UPDATES_EMAIL_USER,
+    pass: process.env.UPDATES_EMAIL_APP_PASS,
   },
 });
 
@@ -19,7 +19,7 @@ exports.sendCollegeVerificationEmail = async (to, token, collegeName) => {
   });
 
   const info = await transporter.sendMail({
-    from: `"Jobs Confirmed" <${process.env.EMAIL_USER}>`,
+    from: `"Jobs Confirmed" <${process.env.UPDATES_EMAIL_USER}>`,
     to,
     subject: "Verify Your College Account",
     html: htmlContent,

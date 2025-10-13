@@ -1,4 +1,5 @@
 const Student = require("../models/Student");
+const College = require("../models/College");
 const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -62,7 +63,7 @@ exports.loginStudent = async (req, res) => {
     if (!student.isVerified) {
       return res
         .status(403)
-        .json({ message: "Please verify your email first" });
+        .json({ message: "Your account is not verified" });
     }
 
     if (student.isBlocked) {
@@ -207,12 +208,18 @@ exports.getSearchedStudents = async (req, res) => {
         .json({ message: "Only colleges can search for students" });
     }
 
+    const college = await College.findOne({ email });
+    if (!college) {
+      return res.status(404).json({ message: "College not found" });
+    }
+
     const { searchTerm } = req.query;
     if (!searchTerm) {
       return res.status(400).json({ message: "Search term is required" });
     }
 
     let students = await Student.find({
+      college: college._id,
       name: { $regex: searchTerm, $options: "i" },
     })
       .select("name email _id isBlocked isVerified")

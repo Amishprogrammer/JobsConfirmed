@@ -27,6 +27,8 @@ export default function DisplayAlerts({
     experience: "",
     duration: "",
   });
+  const [totalAlerts, setTotalAlerts] = useState(null);
+  const [totalPages, setTotalPages] = useState(null);
 
   const observer = useRef();
 
@@ -48,6 +50,8 @@ export default function DisplayAlerts({
     setAlerts([]);
     setPage(1);
     setHasMore(true);
+    setTotalAlerts(null);
+    setTotalPages(null);
   }, [keywordId, alertsFilters]);
 
   useEffect(() => {
@@ -61,6 +65,8 @@ export default function DisplayAlerts({
           queryParams.append("experience", alertsFilters.experience);
         if (alertsFilters.duration)
           queryParams.append("duration", alertsFilters.duration);
+        if (totalAlerts !== null) queryParams.append("totalAlerts", totalAlerts);
+        if (totalPages !== null) queryParams.append("totalPages", totalPages);
 
         queryParams.append("page", page);
         queryParams.append("limit", 10);
@@ -79,7 +85,8 @@ export default function DisplayAlerts({
           setAlerts(
             (prev) => (page === 1 ? data.alerts : [...prev, ...data.alerts]) // reset for page 1
           );
-
+          setTotalAlerts(data.total);
+          setTotalPages(data.totalPages);
           setHasMore(page < data.totalPages);
         } else {
           console.error("Failed to fetch alerts");
@@ -210,6 +217,7 @@ export default function DisplayAlerts({
         email={email}
         token={token}
         setAlertsFilters={setAlertsFilters}
+        alertsFilters={alertsFilters}
       />
 
       <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
@@ -280,10 +288,12 @@ export default function DisplayAlerts({
                     View Job
                   </button>
                 </p>
-                <p>
-                  <strong>Posted On:</strong>{" "}
-                  {formatDateTime(alert.job.time_posted)}
-                </p>
+                {alert.job.time_posted && (
+                  <p>
+                    <strong>Posted On:</strong>{" "}
+                    {formatDateTime(alert.job.time_posted)}
+                  </p>
+                )}
               </div>
             </Collapse>
           </div>

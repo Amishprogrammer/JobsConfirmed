@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
+import { Spinner } from "react-bootstrap";
 
 export default function AlertMetricCard({
   BACKEND_API_URL,
@@ -8,11 +8,13 @@ export default function AlertMetricCard({
   email,
   token,
   setAlertsFilters,
+  alertsFilters,
 }) {
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [linkedInClicked, setLinkedInClicked] = useState(false);
   const [instahyreClicked, setInstahyreClicked] = useState(false);
+  const [indeedClicked, setIndeedClicked] = useState(false);
   const [todaysClicked, setTodaysClicked] = useState(false);
 
   useEffect(() => {
@@ -41,25 +43,63 @@ export default function AlertMetricCard({
     );
   }
 
+// useEffect(() => {
+//   const { platform, duration, experience } = alertsFilters || {};
+
+//   setLinkedInClicked(platform === "LinkedIn" && duration === "1hr" && !experience);
+//   setInstahyreClicked(platform === "Instahyre" && duration === "1hr" && !experience);
+//   setIndeedClicked(platform === "Indeed" && duration === "1hr" && !experience);
+//   setTodaysClicked(duration === "24hr" && !platform && !experience);
+
+// }, []);
+
   const setLinkedInClickedWrapper = (value) => {
+    if (indeedClicked) setIndeedClicked(false);
     if (instahyreClicked) setInstahyreClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setLinkedInClicked(value);
-    setAlertsFilters({ platform: value ? "LinkedIn" : "", experience: "", duration: value ? "1hr" : "" });
+    setAlertsFilters({
+      platform: value ? "LinkedIn" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
   };
 
   const setInstahyreClickedWrapper = (value) => {
     if (linkedInClicked) setLinkedInClicked(false);
+    if (indeedClicked) setIndeedClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setInstahyreClicked(value);
-    setAlertsFilters({ platform: value ? "Instahyre" : "", experience: "", duration: value ? "1hr" : "" });
+    setAlertsFilters({
+      platform: value ? "Instahyre" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
+  };
+
+  const setIndeedClickedWrapper = (value) => {
+    if (linkedInClicked) setLinkedInClicked(false);
+    if (instahyreClicked) setInstahyreClicked(false);
+    if (todaysClicked) setTodaysClicked(false);
+    setIndeedClicked(value);
+    setAlertsFilters({
+      platform: value ? "Indeed" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
   };
 
   const setTodaysClickedWrapper = (value) => {
     if (linkedInClicked) setLinkedInClicked(false);
     if (instahyreClicked) setInstahyreClicked(false);
+    if (indeedClicked) setIndeedClicked(false);
+
     setTodaysClicked(value);
-    setAlertsFilters({ platform: "", experience: "", duration: value ? "24hr" : "" });
+    setAlertsFilters({
+      platform: "",
+      experience: "",
+      duration: value ? "24hr" : "",
+    });
   };
 
   return (
@@ -88,6 +128,19 @@ export default function AlertMetricCard({
         <div className="fw-bold text-secondary">Instahyre</div>
         <div>Last 1h</div>
         <div className="fw-bold">{metrics.instahyreAlerts}</div>
+      </div>
+
+      <div
+        className={
+          "text-center bg-light " +
+          (indeedClicked ? "border border-dark" : "border") +
+          " rounded p-2"
+        }
+        onClick={() => setIndeedClickedWrapper(!indeedClicked)}
+      >
+        <div className="fw-bold text-primary">Indeed</div>
+        <div>Last 1h</div>
+        <div className="fw-bold">{metrics.indeedAlerts}</div>
       </div>
 
       <div
