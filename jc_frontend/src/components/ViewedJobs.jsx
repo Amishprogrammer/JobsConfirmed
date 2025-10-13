@@ -218,7 +218,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
         </div>
       )}
       {!hasMore && !loading && (
-        <p className="text-center">No more viewed jobs</p>
+        <p className="text-center mt-3">No more viewed jobs</p>
       )}
     </div>
   );

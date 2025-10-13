@@ -105,7 +105,7 @@ export default function DisplayKeywords({
           </div>
         ))
       ) : (
-        <div>No keywords found</div>
+        <div className="d-flex flex-wrap w-100 justify-content-center">No keywords found</div>
       )}
     </div>
   );

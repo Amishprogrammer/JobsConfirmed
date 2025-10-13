@@ -1,5 +1,7 @@
 const College = require("../models/College");
+const Student = require("../models/Student");
 const LoginHistory = require("../models/LoginHistory");
+const CollegeHomeContent = require("../models/CollegeHomeContent");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { sendCollegeVerificationEmail } = require("../service/emailService");
@@ -69,6 +71,12 @@ exports.registerCollege = async (req, res) => {
 
     await college.save();
 
+    const collegeHomeContent = new CollegeHomeContent({
+      college: college._id,
+      content: `<h3>Workspace of <strong>${name}</strong></h3>`,
+    });
+    await collegeHomeContent.save();
+
     // Don’t return the password in response
     const safeCollege = college.toObject();
     delete safeCollege.password;
@@ -95,7 +103,9 @@ exports.loginCollege = async (req, res) => {
     }
 
     if (!college.isVerified) {
-      return res.status(403).json({ message: "Please verify your email first" });
+      return res
+        .status(403)
+        .json({ message: "Please verify your email first" });
     }
 
     const isMatch = await bcrypt.compare(password, college.password);
@@ -161,7 +171,12 @@ exports.getCollegeDetails = async (req, res) => {
     }
     res.json({ college });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching college details", error: error.message });
+    res
+      .status(500)
+      .json({
+        message: "Error fetching college details",
+        error: error.message,
+      });
   }
 };
 
@@ -184,6 +199,63 @@ exports.verifyCollege = async (req, res) => {
     res.json({ message: "College verified successfully" });
   } catch (error) {
     console.error("Error verifying college:", error.message);
-    res.status(500).json({ message: "Error verifying college", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Error verifying college", error: error.message });
+  }
+};
+
+exports.getHomeContent = async (req, res) => {
+  try {
+    const { email } = req.params;
+    const role = req.user.role;
+
+    let college = null;
+    if(role !== "college") {
+      const student = await Student.findOne({ email });
+      if (!student) {
+        return res.status(404).json({ message: "Student not found" });
+      }
+      console.log("Student's college ID:", student.college);
+      college = await College.findOne({ _id: student.college });
+    }
+    else{
+      college = await College.findOne({ email });
+    }
+
+    const homeContent = await CollegeHomeContent.findOne({
+      college: college._id,
+    });
+    res.json({ content: homeContent ? homeContent.content : "" });
+  } catch (error) {
+    console.error("Error fetching home content:", error.message);
+    res
+      .status(500)
+      .json({ message: "Error fetching home content", error: error.message });
+  }
+};
+
+exports.saveHomeContent = async (req, res) => {
+  try {
+    const { email } = req.params;
+    const { content } = req.body;
+
+    const college = await College.findOne({ email });
+    if (!college) {
+      return res.status(404).json({ message: "College not found" });
+    }
+
+    const homeContent = await CollegeHomeContent.findOneAndUpdate(
+      { college: college._id },
+      { content },
+      { new: true, upsert: true }
+    );
+
+    res.json({ message: "Home content updated successfully" });
+  } catch (error) {
+    console.error("Error saving home content:", error.message);
+    res
+      .status(500)
+      .json({ message: "Error saving home content", error: error.message });
   }
 };
