@@ -114,6 +114,8 @@ exports.getJobAlerts = async (req, res) => {
     const platform = req.query.platform || null;
     const experience = req.query.experience || null;
     const duration = req.query.duration || null;
+    let total = parseInt(req.query.totalAlerts) || null;
+    let totalPages = parseInt(req.query.totalPages) || null;
 
     const role = req.user.role;
     const email = req.user.email;
@@ -170,11 +172,13 @@ exports.getJobAlerts = async (req, res) => {
         };
       }
     }
-
-    let totalQuery = await JobAlert.find(query).populate("job");
-    let total = totalQuery.length;
-    if (platform) {
-      total = totalQuery.filter((a) => a.job.source === platform).length;
+    if (total === null && totalPages === null) {
+      let totalQuery = await JobAlert.find(query).populate("job");
+      total = totalQuery.length;
+      if (platform) {
+        total = totalQuery.filter((a) => a.job.source === platform).length;
+      }
+      totalPages = Math.ceil(total / limit);
     }
 
 
@@ -218,7 +222,7 @@ exports.getJobAlerts = async (req, res) => {
       alerts,
       total,
       page,
-      totalPages: Math.ceil(total / limit),
+      totalPages: totalPages,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
