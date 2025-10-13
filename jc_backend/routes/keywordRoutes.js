@@ -6,6 +6,7 @@ const {
   getKeywordsByCollege,
   getSubscribedKeywordsByStudent,
   getUnsubscribedKeywordsByStudent,
+  searchKeywords,
 } = require("../controllers/keywordController");
 const validateAuth = require("../middleware/authMiddleware");
 
@@ -21,5 +22,6 @@ router.get(
   validateAuth,
   getUnsubscribedKeywordsByStudent
 );
+router.get("/search/keywordByTerm", validateAuth, searchKeywords);
 
 module.exports = router;
