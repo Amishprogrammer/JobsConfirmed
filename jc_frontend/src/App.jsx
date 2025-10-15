@@ -9,6 +9,7 @@ const Dashboard = lazy(() => import("./components/Dashboard"));
 const CollegeVerification = lazy(() =>
   import("./components/CollegeVerification")
 );
+const NotFound = lazy(() => import("./components/NotFound"));
 
 export default function App() {
   return (
@@ -17,7 +18,11 @@ export default function App() {
         <Header />
         <div className="flex-grow-1">
           <Routes>
-            <Route path="/" element={<AuthTabs />} />
+            <Route
+              path="/"
+              element={<h1>Welcome to the Home Page</h1>}
+            />
+            <Route path="/login" element={<AuthTabs />} />
             <Route
               path="/dashboard"
               element={
@@ -27,6 +32,7 @@ export default function App() {
               }
             />
             <Route path="/verify-college" element={<CollegeVerification />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
         <Footer />

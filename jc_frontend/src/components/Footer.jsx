@@ -29,7 +29,7 @@ const founders = [
 
 export default function Footer() {
   return (
-    <footer className="d-flex flex-wrap w-100 bg-dark text-white mt-auto py-4">
+    <footer className="d-flex flex-wrap w-100 text-white mt-auto py-4" style={{ backgroundColor: '#282E3F' }}>
       <Container fluid>
         <Row>
           <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>

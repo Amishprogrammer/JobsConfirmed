@@ -8,6 +8,10 @@ export default function CollegeVerification() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get("token");
+    if(!tokenFromUrl) {
+      window.location.href = `/`;
+      return;
+    }
     setToken(tokenFromUrl || "");
   }, []);
 
