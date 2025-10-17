@@ -48,7 +48,7 @@ export default function KeywordJobClicksChart({
 
   return (
     <>
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mt-3 mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mt-3 mb-3" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Most Clicked Job Keywords
         </h4>

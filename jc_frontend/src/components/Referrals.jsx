@@ -123,7 +123,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
 
   return (
     <div>
-      <div className="w-100 border rounded shadow-sm p-3 bg-dark text-white mb-2">
+      <div className="w-100 border rounded shadow-sm p-3 text-white mb-2" style={{ backgroundColor: "#282E3F" }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Company and Referral Search
         </h4>
@@ -144,21 +144,21 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
       {/* Companies List */}
       {loadingCompanies && <div className="d-flex flex-wrap w-100 justify-content-center"><Spinner animation="border" /></div>}
       {companies && companies.length === 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white m-2 p-2">
+        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: "#282E3F" }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             No companies found
           </h6>
         </div>
       )}
       {companies && companies.length > 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white m-2 p-2">
+        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: "#282E3F" }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             Here are your search results
           </h6>
         </div>
       )}
       {companies.map((company) => (
-        <div key={company._id} className="border rounded mb-2 p-3">
+        <div key={company._id} className="border rounded mb-2 p-3" style={{ backgroundColor: "#EBECF2" }}>
           <div
             className="d-flex flex-wrap justify-content-between align-items-center"
             style={{ cursor: "pointer" }}
@@ -204,14 +204,14 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
 
       {/* Profiles List */}
       {searchTerm.length >= 3 && selectedCompany && profiles.length === 0 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white p-2">
+        <div className="w-100 border rounded shadow-sm text-white p-2" style={{ backgroundColor: "#282E3F" }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             No profiles found for {selectedCompany.company_name}
           </h6>
         </div>
       )}
       {searchTerm.length >= 3 && selectedCompany && profiles.length > 0 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white p-2">
+        <div className="w-100 border rounded shadow-sm text-white p-2" style={{ backgroundColor: "#282E3F" }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             Here are the profiles for {selectedCompany.company_name}
           </h6>
@@ -223,12 +223,13 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
             key={profile._id}
             ref={index === profiles.length - 1 ? lastProfileRef : null}
             className="border rounded mt-2 p-3"
+            style={{ backgroundColor: "#EBECF2" }}
           >
             <div className="d-flex flex-wrap justify-content-between align-items-center">
               <h6 className="mb-0">{profile.name}</h6>
               <a
-                className="badge bg-dark text-decoration-none"
-                style={{ color: "white", cursor: "pointer" }}
+                className="badge text-decoration-none"
+                style={{ color: "white", cursor: "pointer", backgroundColor: "#282E3F" }}
                 onMouseOver={(e) => (e.currentTarget.style.color = "white")}
                 onMouseOut={(e) => (e.currentTarget.style.color = "white")}
                 onClick={() => handleJobClick(profile)}

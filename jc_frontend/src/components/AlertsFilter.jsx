@@ -39,9 +39,9 @@ export default function AlertsFilter({
     <>
       {/* Filter Button */}
       <Button
-        variant="dark"
         className="d-flex align-items-center"
         onClick={handleOpen}
+        style={{ backgroundColor: '#282E3F', border: 'none' }}
       >
         <FaFilter className="me-2" /> Filter
         {Object.values(alertsFilters).filter((val) => val && val !== "").length > 0 && (
@@ -122,7 +122,7 @@ export default function AlertsFilter({
           <Button variant="danger" onClick={handleCloseFilters}>
             Clear Filters
           </Button>
-          <Button variant="dark" onClick={handleApply}>
+          <Button onClick={handleApply} style={{ backgroundColor: '#282E3F', border: 'none' }}>
             Apply Filters
           </Button>
         </Modal.Footer>

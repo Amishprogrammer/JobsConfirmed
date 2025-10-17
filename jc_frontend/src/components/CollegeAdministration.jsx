@@ -36,11 +36,12 @@ export default function CollegeAdministration({
       {Object.keys(sections).map((key) => (
         <div
           key={key}
-          className="fw-bold bg-dark text-white p-3 rounded"
+          className="fw-bold text-white p-3 rounded"
           style={{
             textAlign: "center",
             cursor: "pointer",
             minWidth: "200px",
+            backgroundColor: "#282E3F",
           }}
           onClick={() => setActiveSection(key)}
         >

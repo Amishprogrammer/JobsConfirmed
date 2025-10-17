@@ -66,7 +66,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
     <div className="container mt-2">
       <div className="mb-2">
         {role === "college" && !editing && (
-          <button className="btn btn-dark" onClick={() => setEditing(true)}>
+          <button className="btn text-white" onClick={() => setEditing(true)} style={{ backgroundColor: '#282E3F', border: 'none' }}>
             Edit
           </button>
         )}
@@ -99,7 +99,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
         />
       )}
 
-      <div className="bg-light p-3 rounded mt-3 editor-content">
+      <div className="p-3 rounded mt-3 editor-content" style={{ backgroundColor: "#EBECF2" }}>
         <div dangerouslySetInnerHTML={{ __html: content }} />
       </div>
     </div>

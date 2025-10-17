@@ -188,7 +188,6 @@ export default function DisplayAlerts({
       <div className="d-flex gap-2 mb-3">
         {/* Back Button */}
         <Button
-          variant="dark"
           className="d-flex align-items-center"
           onClick={() => {
             setAlertsFilters({
@@ -198,6 +197,7 @@ export default function DisplayAlerts({
             });
             onBackClick();
           }}
+          style={{ backgroundColor: '#282E3F', border: 'none' }}
         >
           <FaArrowLeft className="me-2" /> Back
         </Button>
@@ -220,7 +220,7 @@ export default function DisplayAlerts({
         alertsFilters={alertsFilters}
       />
 
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: "#282E3F" }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Job Alerts for {formatKeyword(keyword)}
         </h4>
@@ -233,6 +233,7 @@ export default function DisplayAlerts({
             key={`${alert._id}-${index}`}
             ref={isLast ? lastAlertRef : null}
             className="border rounded mb-3 p-3"
+            style={{ backgroundColor: "#EBECF2" }}
           >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
@@ -260,10 +261,10 @@ export default function DisplayAlerts({
             <Collapse in={openId === alert._id}>
               <div className="mt-3 position-relative">
                 <button
-                  className="btn btn-light position-absolute top-0 end-0 p-2"
+                  className="btn position-absolute top-0 end-0 p-2"
                   onClick={() => handleBookmark(alert)}
                   style={{
-                    background: "transparent",
+                    backgroundColor: "#EBECF2",
                     border: "none",
                   }}
                 >

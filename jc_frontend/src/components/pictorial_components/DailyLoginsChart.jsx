@@ -43,7 +43,7 @@ export default function DailyLoginBarChart({
 
   return (
     <>
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Login History (Past {Math.min(loginData.length, 30)} Days)
         </h4>

@@ -137,7 +137,7 @@ export default function KeywordSubscription({
 
   return (
     <div className="container mt-4">
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-2">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mb-2" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Manage Your Keyword Subscriptions
         </h4>
@@ -188,7 +188,7 @@ export default function KeywordSubscription({
 
       {/* Submit button */}
       <div className="mt-4">
-        <Button onClick={handleSubmit} disabled={saving} className="btn-dark">
+        <Button onClick={handleSubmit} disabled={saving} className="btn" style={{ backgroundColor: '#282E3F', border: 'none' }}>
           {saving ? "Saving..." : "Save Preferences"}
         </Button>
       </div>
