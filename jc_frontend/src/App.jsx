@@ -1,8 +1,12 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { lazy, Suspense } from "react";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
-import ProtectedRoute from "./components/ProtectedRoute";
+
+const Header = lazy(() => import("./components/Header"));
+const Footer = lazy(() => import("./components/Footer"));
+const HomePage = lazy(() => import("./components/HomePage"));
+const ProtectedRoute = lazy(() => import("./components/ProtectedRoute"));
+const InternalHeader = lazy(() => import("./components/InternalHeader"));
+const InternalFooter = lazy(() => import("./components/InternalFooter"));
 
 const AuthTabs = lazy(() => import("./components/AuthTabs"));
 const Dashboard = lazy(() => import("./components/Dashboard"));
@@ -17,12 +21,18 @@ export default function App() {
       <div className="d-flex flex-column min-vh-100">
         <div className="flex-grow-1">
           <Routes>
-            <Route path="/" element={<h1>Welcome to the Home Page</h1>} />
+            <Route path="/" element={
+              <>
+                <Header />
+                <HomePage />
+                <Footer />
+              </>
+            } />
             <Route
               path="/login"
               element={
                 <>
-                  <Header /> <AuthTabs /> <Footer />
+                  <InternalHeader /> <AuthTabs /> <InternalFooter />
                 </>
               }
             />
@@ -30,9 +40,9 @@ export default function App() {
               path="/dashboard"
               element={
                 <ProtectedRoute>
-                  <Header />
+                  <InternalHeader />
                   <Dashboard />
-                  <Footer />
+                  <InternalFooter />
                 </ProtectedRoute>
               }
             />
@@ -40,7 +50,7 @@ export default function App() {
               path="/verify-college"
               element={
                 <>
-                  <Header /> <CollegeVerification /> <Footer />
+                  <InternalHeader /> <CollegeVerification /> <InternalFooter />
                 </>
               }
             />
@@ -48,7 +58,7 @@ export default function App() {
               path="*"
               element={
                 <>
-                  <Header /> <NotFound /> <Footer />
+                  <InternalHeader /> <NotFound /> <InternalFooter />
                 </>
               }
             />
