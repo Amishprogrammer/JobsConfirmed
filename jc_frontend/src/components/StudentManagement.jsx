@@ -150,7 +150,7 @@ export default function StudentManagement({
 
   return (
     <>
-      <Button variant="dark" onClick={onBack} className="mb-3">
+      <Button onClick={onBack} className="mb-3" style={{ backgroundColor: '#282E3F', border: 'none' }}>
         <FaArrowLeft className="me-2" /> Back
       </Button>
       <Form.Control
@@ -174,14 +174,14 @@ export default function StudentManagement({
         )}
       </div>
       {students && students.length === 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white mb-2 p-2">
+        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: '#282E3F' }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             No students found
           </h6>
         </div>
       )}
       {students && students.length > 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm bg-dark text-white mb-2 p-2">
+        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: '#282E3F' }}>
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             Here are your search results
           </h6>
@@ -189,7 +189,7 @@ export default function StudentManagement({
       )}
       {students.map((student) => {
         return (
-          <div key={student._id} className="border rounded mb-3 p-3">
+          <div key={student._id} className="border rounded mb-3 p-3" style={{ backgroundColor: "#EBECF2" }}>
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
               style={{ cursor: "pointer" }}
@@ -221,7 +221,7 @@ export default function StudentManagement({
       })}
       {selectedStudent && selectedStudentDetails && (
         <div className="w-100 border rounded shadow-sm p-3">
-          <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Student Details
             </h4>
@@ -306,7 +306,7 @@ export default function StudentManagement({
             </Badge>
           </p>
           <hr />
-          <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Stats for past month
             </h4>
@@ -331,7 +331,7 @@ export default function StudentManagement({
             </Badge>
           </p>
           <hr />
-          <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Operations
             </h4>

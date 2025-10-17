@@ -120,7 +120,7 @@ export default function AddAlerts(props) {
 
   return (
     <div>
-      <Button variant="dark" onClick={() => setShowModal(true)}>
+      <Button onClick={() => setShowModal(true)} style={{ backgroundColor: '#282E3F', border: 'none' }}>
         + New Alert
       </Button>
       {showModal && (
@@ -223,7 +223,7 @@ export default function AddAlerts(props) {
             >
               Close
             </Button>
-            <Button variant="dark" onClick={handleAddKeyword}>
+            <Button onClick={handleAddKeyword} style={{ backgroundColor: '#282E3F', border: 'none' }}>
               Add
             </Button>
           </Modal.Footer>

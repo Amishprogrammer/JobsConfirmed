@@ -297,7 +297,7 @@ export default function Dashboard() {
             <Modal.Body>
               <div>Are you sure you want to logout?</div>
               <div className="d-flex justify-content-end gap-2">
-                <Button variant="dark" onClick={confirmLogout}>
+                <Button onClick={confirmLogout} style={{ backgroundColor: '#282E3F', border: 'none' }}>
                   Yes
                 </Button>
                 <Button

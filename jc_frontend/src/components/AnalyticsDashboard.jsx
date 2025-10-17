@@ -18,7 +18,7 @@ export default function AnalyticsDashboard({
 }) {
   return (
     <div>
-      <Button variant="dark" onClick={onBack} className="mb-3">
+      <Button onClick={onBack} className="mb-3" style={{ backgroundColor: '#282E3F', border: 'none' }}>
         <FaArrowLeft className="me-2" /> Back
       </Button>
 
