@@ -209,6 +209,7 @@ def fetch_login_profiles():
     # Fetch only documents where 'status' is 'ACTIVE' and 'email'/'password' exist.
     # We use a projection to fetch only the required fields (_id, profile, email, password).
     query = {
+        "profile": '19',
         "status": "ACTIVE",
         "email": {"$ne": None},
         "password": {"$ne": None}
@@ -247,5 +248,6 @@ def fetch_login_profiles():
     print(f"Successfully fetched {len(profile_list)} active profiles.")
     return profile_list
 # --- Execution starts here ---
-process_login_list(fetch_login_profiles())
-log.info("Finished aging all login accounts.")
+if __name__ == '__main__':
+    process_login_list(fetch_login_profiles())
+    log.info("Finished aging all login accounts.")

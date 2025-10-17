@@ -8,7 +8,7 @@ from jc_scripts.core.db import get_jc_collection, safe_insert
 # --- 1. Define the list of accounts to try (Placeholder Data) ---
 # NOTE: Replace this with your actual list of dictionaries
 LOGIN_ACCOUNTS = [
-    {"profile_id": "18", "email": "amishanvi1227@gmail.com", "password": "Unpxvat@12"}
+    {"profile_id": "19", "email": "sagarsingh3b@gmail.com", "password": "sagar@singh0308"}
 ]
 # -----------------------------------------------------------------
 

@@ -8,7 +8,9 @@ BREAK_MINUTES_MAX = 15
 
 def human_sleep(a=2, b=5):
     """Randomized human-like delay"""
-    time.sleep(random.uniform(a, b))
+    sleep = random.uniform(a, b)
+    print(f"sleeping for {sleep} seconds")
+    time.sleep(sleep)
 
 def human_scroll(driver, steps=3):
     """Scroll slowly like a human"""
