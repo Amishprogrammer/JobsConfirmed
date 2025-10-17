@@ -63,7 +63,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
   if (loading) return <div>Loading...</div>;
 
   return (
-    <div className="container mt-2">
+    <div className="container-fluid mt-2">
       <div className="mb-2">
         {role === "college" && !editing && (
           <button className="btn text-white" onClick={() => setEditing(true)} style={{ backgroundColor: '#282E3F', border: 'none' }}>
