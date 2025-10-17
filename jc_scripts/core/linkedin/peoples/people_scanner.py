@@ -16,6 +16,7 @@ from jc_scripts.core.db import get_jc_collection, upsert
 from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue, publish_to_queue
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, take_long_break, random_browsing_action, human_scroll
 from jc_scripts.core.linkedin.helpers.browser_helpers import save_screenshot_on_error, create_driver, use_cookies_or_login, collect_profiles_exhaustive
+from jc_scripts.core.linkedin.helpers.account_aging import click_like_button_contains
 
 jc_company = get_jc_collection("jobsconfirmed", "companies")
 # --- Configuration ---
@@ -67,6 +68,8 @@ class LinkedInScraper:
             try:
                 while True:
                     human_scroll(driver, steps=2)
+                    if random.randint(0,1):
+                        click_like_button_contains(driver)
                     show_more_button = WebDriverWait(driver, 5).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
                     )
@@ -174,11 +177,11 @@ class LinkedInScraper:
                     seconds_left = int((target_time - now).total_seconds())
                     self.driver.quit()
                     ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-                    time.sleep(seconds_left)
+                    human_sleep(50000,86400)
                     self.driver, options = create_driver(args.session_id, headless=True)
                     use_cookies_or_login(self.driver, args.session_id, options)
                     DAILY_PROCESS_LIMIT = random.randint(170, 230)
-                    self.processed_today = self._get_processed_today_count()
+                    self.processed_today = 0
 
                 company = msg.get("company", None)
                 profile_url = msg.get("profile_url")

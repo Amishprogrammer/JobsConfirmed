@@ -1,3 +1,4 @@
+import time
 import pytz
 from datetime import datetime
 from bson import ObjectId
@@ -9,10 +10,6 @@ companies_coll = get_jc_collection('jobsconfirmed', 'companies')
 
 
 companies_to_insert = [
-  {
-    "company_name": "Microsoft",
-    "company_link": "https://www.linkedin.com/company/microsoft/"
-  },
   {
     "company_name": "Google / Alphabet",
     "company_link": "https://www.linkedin.com/company/google/"
@@ -110,10 +107,6 @@ companies_to_insert = [
     "company_link": "https://www.linkedin.com/company/tata-consultancy-services/"
   },
   {
-    "company_name": "Infosys",
-    "company_link": "https://www.linkedin.com/company/infosys"
-  },
-  {
     "company_name": "Wipro",
     "company_link": "https://www.linkedin.com/company/wipro"
   },
@@ -197,7 +190,7 @@ for company in companies_to_insert:
 
 companies = companies_coll.find(
     {
-        "_id": {"$gt": ObjectId("68da3dd95eee9c253c6661df")},
+        "_id": {"$gt": ObjectId("68dc0fa3527fae49e2f01313")},
         "company_link": {"$exists": True}
     },
     {"_id": 1, "company_name": 1, "company_link": 1}
@@ -210,3 +203,4 @@ for company in companies:
     }
     publish_to_queue("companies_queue", message)
     log.info(f"Queued: {message}")
+    time.sleep(86400)
