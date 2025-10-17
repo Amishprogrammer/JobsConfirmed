@@ -130,7 +130,25 @@ exports.getDailyLoginMetrics = async (req, res) => {
         },
       },
     ]);
-    res.json(dailyLogins);
+
+    // ---- Fill Missing Dates ----
+    const filledLogins = [];
+    const endDate = new Date();
+    const dateMap = new Map(dailyLogins.map((d) => [d.date, d.Logins]));
+
+    for (
+      let d = new Date(thirtyDaysAgo);
+      d <= endDate;
+      d.setDate(d.getDate() + 1)
+    ) {
+      const dateStr = d.toISOString().split("T")[0];
+      filledLogins.push({
+        date: dateStr,
+        Logins: dateMap.get(dateStr) || 0,
+      });
+    }
+
+    res.json(filledLogins);
   } catch (error) {
     console.error("Error fetching daily login metrics:", error);
     res.status(500).json({ message: "Internal server error" });

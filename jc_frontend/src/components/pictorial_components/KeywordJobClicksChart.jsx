@@ -81,7 +81,7 @@ export default function KeywordJobClicksChart({
         <div className="m-4">
           <table className="table table-light table-striped">
             <thead className="table-dark">
-              <tr>
+              <tr >
                 <th>Keyword</th>
                 <th>Job Views</th>
               </tr>
