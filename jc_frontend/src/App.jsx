@@ -15,27 +15,45 @@ export default function App() {
   return (
     <Router>
       <div className="d-flex flex-column min-vh-100">
-        <Header />
         <div className="flex-grow-1">
           <Routes>
+            <Route path="/" element={<h1>Welcome to the Home Page</h1>} />
             <Route
-              path="/"
-              element={<h1>Welcome to the Home Page</h1>}
+              path="/login"
+              element={
+                <>
+                  <Header /> <AuthTabs /> <Footer />
+                </>
+              }
             />
-            <Route path="/login" element={<AuthTabs />} />
             <Route
               path="/dashboard"
               element={
                 <ProtectedRoute>
+                  <Header />
                   <Dashboard />
+                  <Footer />
                 </ProtectedRoute>
               }
             />
-            <Route path="/verify-college" element={<CollegeVerification />} />
-            <Route path="*" element={<NotFound />} />
+            <Route
+              path="/verify-college"
+              element={
+                <>
+                  <Header /> <CollegeVerification /> <Footer />
+                </>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <>
+                  <Header /> <NotFound /> <Footer />
+                </>
+              }
+            />
           </Routes>
         </div>
-        <Footer />
       </div>
     </Router>
   );
