@@ -197,12 +197,13 @@ export default function Dashboard() {
     <div className="d-flex" style={{ minHeight: "100vh" }}>
       {/* Sidebar */}
       <div
-        className={`bg-dark text-white d-flex flex-column align-items-start`}
+        className={`text-white d-flex flex-column align-items-start`}
         style={{
           position: "fixed",
           minHeight: "500vh",
           width: collapsed ? "60px" : "100%",
           minWidth: collapsed ? "60px" : "100%",
+          backgroundColor: '#282E3F',
           transition: "width 0.5s",
           zIndex: 1000,
         }}
@@ -296,7 +297,7 @@ export default function Dashboard() {
             <Modal.Body>
               <div>Are you sure you want to logout?</div>
               <div className="d-flex justify-content-end gap-2">
-                <Button variant="dark" onClick={confirmLogout}>
+                <Button onClick={confirmLogout} style={{ backgroundColor: '#282E3F', border: 'none' }}>
                   Yes
                 </Button>
                 <Button

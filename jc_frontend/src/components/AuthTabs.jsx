@@ -356,8 +356,8 @@ export default function AuthTabs() {
 
   return (
     <div
-      className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4 bg-light"
-      style={{ minHeight: "80vh" }}
+      className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4"
+      style={{ minHeight: "80vh", backgroundColor: "#EBECF2" }}
     >
       <div className="mb-2 text-center d-flex align-items-center justify-content-center gap-2">
         <img src={opaqueLogo} alt="JobsConfirmed Logo" width={40} height={40} />
@@ -502,7 +502,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="bg-dark border-0 w-100 mb-2">
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>
@@ -731,7 +731,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="bg-dark border-0 w-100 mb-2">
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>

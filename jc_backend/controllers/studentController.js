@@ -111,6 +111,27 @@ exports.loginStudent = async (req, res) => {
   }
 };
 
+exports.getStudentProfile = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "student") {
+      return res.status(403).json({ message: "Only accessible to students." });
+    }
+    let student = await Student.findOne({ email }).lean();
+    if (!student) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+    student = (({ password, ...rest }) => rest)(student);
+    return res.json({
+      student: {
+        ...student,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error logging in", error: error.message });
+  }
+};
+
 exports.logoutStudent = (req, res) => {
   res.json({ message: "Logged out successfully" });
 };

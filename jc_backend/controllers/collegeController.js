@@ -216,7 +216,6 @@ exports.getHomeContent = async (req, res) => {
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
-      console.log("Student's college ID:", student.college);
       college = await College.findOne({ _id: student.college });
     }
     else{

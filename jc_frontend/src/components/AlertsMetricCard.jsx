@@ -106,11 +106,13 @@ export default function AlertMetricCard({
     <div className="d-flex gap-3 mb-3">
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (linkedInClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setLinkedInClickedWrapper(!linkedInClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
+
       >
         <div className="fw-bold text-primary">LinkedIn</div>
         <div>Last 1h</div>
@@ -119,11 +121,12 @@ export default function AlertMetricCard({
 
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (instahyreClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setInstahyreClickedWrapper(!instahyreClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
       >
         <div className="fw-bold text-secondary">Instahyre</div>
         <div>Last 1h</div>
@@ -132,11 +135,12 @@ export default function AlertMetricCard({
 
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (indeedClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setIndeedClickedWrapper(!indeedClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
       >
         <div className="fw-bold text-primary">Indeed</div>
         <div>Last 1h</div>
@@ -145,11 +149,12 @@ export default function AlertMetricCard({
 
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (todaysClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setTodaysClickedWrapper(!todaysClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
       >
         <div className="fw-bold text-success">Today</div>
         <div>Last 24h</div>
