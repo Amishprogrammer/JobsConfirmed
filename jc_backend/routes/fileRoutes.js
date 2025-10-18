@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const multer = require("multer");
 const path = require("path");
-const { uploadImage } = require("../controllers/imageController");
+const { uploadFile } = require("../controllers/fileController");
 const validateAuth = require("../middleware/authMiddleware");
 
 const storage = multer.diskStorage({
@@ -14,6 +14,6 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
-router.post("/upload-image", validateAuth, upload.single("file"), uploadImage);
+router.post("/upload-file", validateAuth, upload.single("file"), uploadFile);
 
 module.exports = router;
