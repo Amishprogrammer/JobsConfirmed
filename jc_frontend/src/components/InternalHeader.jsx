@@ -5,7 +5,7 @@ export default function Header() {
   return (
     <div>
     <Navbar expand="lg" className="shadow-sm px-3 fixed-top" style={{ backgroundColor: '#282E3F' }}>
-      <Navbar.Brand href={null} className="text-white">
+      <Navbar.Brand href="/" className="text-white">
         <img
           src={logo}
           alt="MyLogo"
