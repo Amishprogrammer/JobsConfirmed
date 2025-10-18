@@ -132,7 +132,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
 
   return (
     <div>
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white">
+      <div className="w-100 border rounded shadow-sm p-2 text-white" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Viewed Jobs
         </h4>
@@ -145,6 +145,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
             key={`${viewedJob._id}-${index}`}
             ref={isLast ? lastViewedJobRef : null}
             className="border rounded mb-3 p-3 mt-3"
+            style={{ backgroundColor: "#EBECF2" }}
           >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"

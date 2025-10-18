@@ -40,3 +40,38 @@
 .read-the-docs {
   color: #888;
 }
+
+body, * {
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+}
+
+img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+body {
+  -webkit-touch-callout: none;
+}
+
+/* Disable all text selection */
+.no-select, 
+.no-select * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -ms-user-select: none !important;
+}
+
+/* Prevent image interactions */
+.no-drag img {
+  pointer-events: none !important;
+  -webkit-user-drag: none !important;
+  user-drag: none !important;
+}
+
+/* Optional: prevent long-press on mobile */
+body {
+  -webkit-touch-callout: none !important;
+}

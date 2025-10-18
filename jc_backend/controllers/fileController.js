@@ -1,6 +1,6 @@
 const path = require("path");
 
-exports.uploadImage = (req, res) => {
+exports.uploadFile = (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "No file uploaded" });
   }

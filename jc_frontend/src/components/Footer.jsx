@@ -29,10 +29,10 @@ const founders = [
 
 export default function Footer() {
   return (
-    <footer className="d-flex flex-wrap w-100 bg-dark text-white mt-auto py-4">
+    <footer className="d-flex flex-wrap w-100 text-white mt-auto py-4" style={{ backgroundColor: '#282E3F' }}>
       <Container fluid>
         <Row>
-          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
+          <Col md={4} className="p-4">
             <h5>About Us</h5>
             <hr />
             <p>
@@ -49,7 +49,7 @@ export default function Footer() {
               reserved.
             </p>
           </Col>
-          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
+          <Col md={4} className="p-4">
             <h5>Founding Members</h5>
             <hr />
             <div className="d-flex flex-column gap-3">
@@ -91,7 +91,7 @@ export default function Footer() {
               ))}
             </div>
           </Col>
-          <Col md={4} style={{ paddingLeft: "70px", paddingTop: "10px" }}>
+          <Col md={4} className="p-4">
             <h5>Help &amp; Support</h5>
             <hr />
             <ul className="list-unstyled">
