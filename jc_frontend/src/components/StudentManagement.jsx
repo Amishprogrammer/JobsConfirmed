@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Form, Spinner, Modal, Alert } from "react-bootstrap";
-import { FaArrowLeft, FaTimes } from "react-icons/fa";
+import { FaArrowLeft, FaTimes, FaDownload, FaUpload } from "react-icons/fa";
 import { getExperienceLabel } from "../utils/Helpers";
 
 export default function StudentManagement({
@@ -15,10 +15,12 @@ export default function StudentManagement({
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedStudentDetails, setSelectedStudentDetails] = useState(null);
-  const [showModal, setShowModal] = useState(false);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showCommentsModal, setShowCommentsModal] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [updatedDetails, setUpdatedDetails] = useState({});
+  const [comments, setComments] = useState("");
 
   useEffect(() => {
     const delayDebounce = setTimeout(() => {
@@ -104,8 +106,16 @@ export default function StudentManagement({
 
   const handleUpdateDetails = async () => {
     try {
-      const { name: name_up, email: email_up, portfolio_url: portfolio_url_up } = updatedDetails;
-      const { name: selected_name, email: selected_email, portfolio_url: selected_portfolio_url } = selectedStudentDetails;
+      const {
+        name: name_up,
+        email: email_up,
+        portfolio_url: portfolio_url_up,
+      } = updatedDetails;
+      const {
+        name: selected_name,
+        email: selected_email,
+        portfolio_url: selected_portfolio_url,
+      } = selectedStudentDetails;
       if (
         name_up === selected_name &&
         email_up === selected_email &&
@@ -137,7 +147,7 @@ export default function StudentManagement({
         setSelectedStudent({ ...selectedStudent, ...updatedDetails });
         setUpdatedDetails({});
         setTimeout(() => {
-          setShowModal(false);
+          setShowDetailsModal(false);
           setMessage("");
         }, 1500);
       } else {
@@ -148,9 +158,44 @@ export default function StudentManagement({
     }
   };
 
+  const handleUpdateComments = async () => {
+    try {
+      const res = await fetch(
+        `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify(
+            comments === "No Previous Comments"
+              ? { comments: "" }
+              : { comments }
+          ),
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setSelectedStudent({ ...selectedStudent, comments });
+        setComments(comments);
+        setTimeout(() => {
+          setShowCommentsModal(false);
+        }, 1500);
+      }
+    } catch (err) {
+      console.error("Error updating comments:", err);
+    }
+  };
+
   return (
     <>
-      <Button onClick={onBack} className="mb-3" style={{ backgroundColor: '#282E3F', border: 'none' }}>
+      <Button
+        onClick={onBack}
+        className="mb-3"
+        style={{ backgroundColor: "#282E3F", border: "none" }}
+      >
         <FaArrowLeft className="me-2" /> Back
       </Button>
       <Form.Control
@@ -173,15 +218,24 @@ export default function StudentManagement({
           />
         )}
       </div>
-      {students && students.length === 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: '#282E3F' }}>
-          <h6 className="mb-0" style={{ textAlign: "center" }}>
-            No students found
-          </h6>
-        </div>
-      )}
+      {students &&
+        students.length === 0 &&
+        searchTerm.length >= 3 &&
+        !loadingStudents && (
+          <div
+            className="w-100 border rounded shadow-sm text-white mb-2 p-2"
+            style={{ backgroundColor: "#282E3F" }}
+          >
+            <h6 className="mb-0" style={{ textAlign: "center" }}>
+              No students found
+            </h6>
+          </div>
+        )}
       {students && students.length > 0 && searchTerm.length >= 3 && (
-        <div className="w-100 border rounded shadow-sm text-white mb-2 p-2" style={{ backgroundColor: '#282E3F' }}>
+        <div
+          className="w-100 border rounded shadow-sm text-white mb-2 p-2"
+          style={{ backgroundColor: "#282E3F" }}
+        >
           <h6 className="mb-0" style={{ textAlign: "center" }}>
             Here are your search results
           </h6>
@@ -189,7 +243,11 @@ export default function StudentManagement({
       )}
       {students.map((student) => {
         return (
-          <div key={student._id} className="border rounded mb-3 p-3" style={{ backgroundColor: "#EBECF2" }}>
+          <div
+            key={student._id}
+            className="border rounded mb-3 p-3"
+            style={{ backgroundColor: "#EBECF2" }}
+          >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
               style={{ cursor: "pointer" }}
@@ -221,7 +279,10 @@ export default function StudentManagement({
       })}
       {selectedStudent && selectedStudentDetails && (
         <div className="w-100 border rounded shadow-sm p-3">
-          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
+          <div
+            className="w-100 border rounded shadow-sm p-2 text-white mb-3"
+            style={{ backgroundColor: "#282E3F" }}
+          >
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Student Details
             </h4>
@@ -306,7 +367,10 @@ export default function StudentManagement({
             </Badge>
           </p>
           <hr />
-          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
+          <div
+            className="w-100 border rounded shadow-sm p-2 text-white mb-3"
+            style={{ backgroundColor: "#282E3F" }}
+          >
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Stats for past month
             </h4>
@@ -331,7 +395,10 @@ export default function StudentManagement({
             </Badge>
           </p>
           <hr />
-          <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
+          <div
+            className="w-100 border rounded shadow-sm p-2 text-white mb-3"
+            style={{ backgroundColor: "#282E3F" }}
+          >
             <h4 className="mb-0" style={{ textAlign: "center" }}>
               Operations
             </h4>
@@ -343,6 +410,7 @@ export default function StudentManagement({
               onClick={() =>
                 handleBlockUnblock(selectedStudentDetails._id, "unblock")
               }
+              className="m-2"
             >
               Unblock Student
             </Button>
@@ -352,6 +420,7 @@ export default function StudentManagement({
               onClick={() =>
                 handleBlockUnblock(selectedStudentDetails._id, "block")
               }
+              className="m-2"
             >
               Block Student
             </Button>
@@ -364,17 +433,17 @@ export default function StudentManagement({
                 email: selectedStudentDetails.email,
                 portfolio_url: selectedStudentDetails.portfolio_url,
               });
-              setShowModal(true);
+              setShowDetailsModal(true);
             }}
-            className="ms-2"
+            className="m-2"
           >
             Edit Student Details
           </Button>
-          {showModal && (
+          {showDetailsModal && (
             <Modal
-              show={showModal}
+              show={showDetailsModal}
               onHide={() => {
-                setShowModal(false);
+                setShowDetailsModal(false);
                 setError("");
                 setMessage("");
               }}
@@ -388,7 +457,7 @@ export default function StudentManagement({
                   className="ms-auto"
                   style={{ cursor: "pointer" }}
                   onClick={() => {
-                    setShowModal(false);
+                    setShowDetailsModal(false);
                     setError("");
                     setMessage("");
                   }}
@@ -449,7 +518,7 @@ export default function StudentManagement({
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    setShowModal(false);
+                    setShowDetailsModal(false);
                     setError("");
                     setMessage("");
                     setUpdatedDetails({});
@@ -459,6 +528,105 @@ export default function StudentManagement({
                 </Button>
                 <Button variant="dark" onClick={handleUpdateDetails}>
                   Update Details
+                </Button>
+              </Modal.Footer>
+            </Modal>
+          )}
+          {selectedStudentDetails.resume_url && (
+            <a
+              href={selectedStudentDetails.resume_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button
+                style={{
+                  backgroundColor: "#282E3F",
+                  color: "#fff",
+                  border: "none",
+                }}
+                className="m-2"
+              >
+                <FaDownload /> Download Resume
+              </Button>
+            </a>
+          )}
+          <Button
+            onClick={() => {
+              setComments(
+                selectedStudentDetails.comments || "No Previous Comments"
+              );
+              setShowCommentsModal(true);
+            }}
+            style={{
+              backgroundColor: "#282E3F",
+              color: "#fff",
+              border: "none",
+            }}
+            className="ms-2"
+          >
+            Leave Comments on Resume
+          </Button>
+          {showCommentsModal && (
+            <Modal
+              show={showCommentsModal}
+              onHide={() => {
+                setShowCommentsModal(false);
+              }}
+              backdrop="static"
+              keyboard={false}
+              centered
+            >
+              <Modal.Header>
+                <Modal.Title>Leave Comments on Resume</Modal.Title>
+                <FaTimes
+                  className="ms-auto"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setShowCommentsModal(false);
+                  }}
+                />
+              </Modal.Header>
+              <Modal.Body>
+                <Form.Group>
+                  <Form.Label className="mt-1">Previous Comments</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    value={comments}
+                    placeholder="Enter comments"
+                    style={{
+                      width: "100%",
+                      marginTop: "5px",
+                      padding: "10px",
+                      borderRadius: "4px",
+                      border: "1px solid #ccc",
+                      color: "#333",
+                      backgroundColor: "#EBECF2",
+                    }}
+                    onChange={(e) => setComments(e.target.value)}
+                  />
+                </Form.Group>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setShowDetailsModal(false);
+                    setError("");
+                    setMessage("");
+                    setUpdatedDetails({});
+                  }}
+                >
+                  Close
+                </Button>
+                <Button
+                  variant="dark"
+                  onClick={handleUpdateComments}
+                  disabled={
+                    comments === "No Previous Comments" ||
+                    comments === selectedStudentDetails.comments
+                  }
+                >
+                  Update Comments
                 </Button>
               </Modal.Footer>
             </Modal>
