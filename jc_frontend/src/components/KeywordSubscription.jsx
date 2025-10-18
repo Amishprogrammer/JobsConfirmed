@@ -187,7 +187,7 @@ export default function KeywordSubscription({
       </div>
 
       {/* Submit button */}
-      <div className="mt-4">
+      <div className="mt-3 mb-4">
         <Button onClick={handleSubmit} disabled={saving} className="btn" style={{ backgroundColor: '#282E3F', border: 'none' }}>
           {saving ? "Saving..." : "Save Preferences"}
         </Button>

@@ -5,23 +5,28 @@ import { lazy } from "react";
 const StudentResume = lazy(() => import("./StudentResume"));
 const KeywordSubscription = lazy(() => import("./KeywordSubscription"));
 
-export default function StudentAdministration({ token, BACKEND_API_URL, email, role, college_id }) {
-    return (
-        <>
-            <StudentResume
-                token={token}
-                BACKEND_API_URL={BACKEND_API_URL}
-                email={email}
-                role={role}
-            />
-            
-            <KeywordSubscription
-                token={token}
-                BACKEND_API_URL={BACKEND_API_URL}
-                email={email}
-                role={role}
-                college_id={college_id}
-            />
-        </>
-    );
+export default function StudentAdministration({
+  token,
+  BACKEND_API_URL,
+  email,
+  role,
+  college_id,
+}) {
+  return (
+    <>
+      <KeywordSubscription
+        token={token}
+        BACKEND_API_URL={BACKEND_API_URL}
+        email={email}
+        role={role}
+        college_id={college_id}
+      />
+      <StudentResume
+        token={token}
+        BACKEND_API_URL={BACKEND_API_URL}
+        email={email}
+        role={role}
+      />
+    </>
+  );
 }
