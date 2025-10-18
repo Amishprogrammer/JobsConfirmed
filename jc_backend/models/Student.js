@@ -22,6 +22,8 @@ const studentSchema = new mongoose.Schema(
     linkedin_url: { type: String, required: true },
     portfolio_url: { type: String, required: true },
     graduation_year: { type: Number, required: true },
+    resume_url: { type: String, default: "" },
+    comments: { type: String, default: "" },
     isVerified: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
     subscribed_keywords: [{ type: mongoose.Schema.Types.ObjectId, ref: "Keyword" }],

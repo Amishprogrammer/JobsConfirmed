@@ -136,7 +136,7 @@ export default function KeywordSubscription({
   if (loading) return <Spinner animation="border" />;
 
   return (
-    <div className="container mt-4">
+    <div className="container-fluid mt-4">
       <div className="w-100 border rounded shadow-sm p-2 text-white mb-2" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Manage Your Keyword Subscriptions
@@ -144,7 +144,7 @@ export default function KeywordSubscription({
       </div>
       <div className="row mt-3">
         {/* College Keywords */}
-        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
+        <div className="col-md-12 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Available Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {collegeKeywords.map((keyword) => (
@@ -165,7 +165,7 @@ export default function KeywordSubscription({
         </div>
 
         {/* Student Keywords */}
-        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
+        <div className="col-md-12 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Subscribed Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {studentKeywords.map((keyword) => (
