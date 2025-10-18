@@ -25,7 +25,7 @@ export default function TextEditor({
               new Promise((resolve, reject) => {
                 const formData = new FormData();
                 formData.append("file", file);
-                fetch(`${BACKEND_API_URL}/api/images/upload-image`, {
+                fetch(`${BACKEND_API_URL}/api/files/upload-file`, {
                   headers: {
                     Authorization: `Bearer ${token}`,
                     Key: JSON.stringify({ email: email, role: role }),
