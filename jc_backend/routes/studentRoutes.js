@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const validateAuth = require("../middleware/authMiddleware");
 const {
+  getStudentProfile,
   registerStudent,
   loginStudent,
   logoutStudent,
@@ -15,6 +16,7 @@ const {
   updateStudentDetails
 } = require("../controllers/studentController");
 
+router.get("/", validateAuth, getStudentProfile);
 router.post("/register", registerStudent);
 router.post("/login", loginStudent);
 router.post("/logout", logoutStudent);
