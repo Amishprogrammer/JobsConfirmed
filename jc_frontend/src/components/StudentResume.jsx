@@ -77,7 +77,6 @@ export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
     const data = await res.json();
     const updatedDetails = {
       resume_url: data.url,
-      comments: "",
     };
     res = await fetch(`${BACKEND_API_URL}/api/students/${studentData._id}`, {
       method: "PATCH",
@@ -96,7 +95,6 @@ export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
       setShowModal(false);
       setSelectedFile(null);
       setUploading(false);
-      setComments("No comments available.");
     }, 1000);
     console.log("File uploaded and student profile updated successfully");
   };

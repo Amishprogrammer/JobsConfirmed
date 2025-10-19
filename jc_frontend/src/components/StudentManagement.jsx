@@ -178,7 +178,7 @@ export default function StudentManagement({
       );
       const data = await res.json();
       if (res.ok) {
-        setSelectedStudent({ ...selectedStudent, comments });
+        setSelectedStudentDetails({ ...selectedStudentDetails, comments: comments });
         setComments(comments);
         setTimeout(() => {
           setShowCommentsModal(false);
@@ -610,10 +610,7 @@ export default function StudentManagement({
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    setShowDetailsModal(false);
-                    setError("");
-                    setMessage("");
-                    setUpdatedDetails({});
+                    setShowCommentsModal(false);
                   }}
                 >
                   Close
