@@ -25,6 +25,11 @@ const pushSubscriptionSchema = new mongoose.Schema(
       p256dh: { type: String, required: true },
       auth: { type: String, required: true },
     },
+    platform: {
+      type: String,
+      enum: ["android", "ios", "desktop", "unknown"],
+      required: true,
+    },
   },
   {
     versionKey: false,

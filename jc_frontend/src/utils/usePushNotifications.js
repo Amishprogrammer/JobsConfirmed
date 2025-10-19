@@ -56,7 +56,7 @@ export function usePushNotifications({ vapidPublicKey, backendUrl, token, email,
             Authorization: `Bearer ${token}`,
             Key: JSON.stringify({ email, role }),
           },
-          body: JSON.stringify(newSubscription),
+          body: JSON.stringify({ newSubscription, platform: detectPlatform() }),
         });
 
         console.log("User subscribed and sent to backend");
@@ -80,4 +80,12 @@ function urlBase64ToUint8Array(base64String) {
   const base64 = (base64String + padding).replace(/\-/g, "+").replace(/_/g, "/");
   const rawData = atob(base64);
   return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+}
+
+function detectPlatform() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  if (/Chrome|Firefox|Edge|Safari/i.test(ua)) return "desktop";
+  return "unknown";
 }
