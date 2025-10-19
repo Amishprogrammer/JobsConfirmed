@@ -2,6 +2,7 @@ import { useState } from "react";
 import { lazy } from "react";
 import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
+import { usePushNotifications } from "../utils/usePushNotifications";
 import {
   FaUser,
   FaBell,
@@ -27,6 +28,7 @@ const CollegeAdministration = lazy(() => import("./CollegeAdministration"));
 const HomeEditor = lazy(() => import("./HomeEditor"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
+const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("");
@@ -41,6 +43,13 @@ export default function Dashboard() {
   const user = JSON.parse(localStorage.getItem(role));
   const token = localStorage.getItem("token");
   const college_id = localStorage.getItem("college_id");
+  const { isSubscribed } = usePushNotifications({
+    vapidPublicKey: vapidPublicKey,
+    backendUrl: BACKEND_API_URL,
+    token: token,
+    email: user.email,
+    role: role,
+  });
 
   let rolePlural;
 
@@ -200,10 +209,11 @@ export default function Dashboard() {
         className={`text-white d-flex flex-column align-items-start`}
         style={{
           position: "fixed",
-          minHeight: "500vh",
+          minHeight: "100vh",
+          height: "100%",
           width: collapsed ? "60px" : "100%",
           minWidth: collapsed ? "60px" : "100%",
-          backgroundColor: '#282E3F',
+          backgroundColor: "#282E3F",
           transition: "width 0.5s",
           zIndex: 1000,
         }}
@@ -297,7 +307,10 @@ export default function Dashboard() {
             <Modal.Body>
               <div>Are you sure you want to logout?</div>
               <div className="d-flex justify-content-end gap-2">
-                <Button onClick={confirmLogout} style={{ backgroundColor: '#282E3F', border: 'none' }}>
+                <Button
+                  onClick={confirmLogout}
+                  style={{ backgroundColor: "#282E3F", border: "none" }}
+                >
                   Yes
                 </Button>
                 <Button
