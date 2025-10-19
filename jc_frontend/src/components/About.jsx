@@ -69,8 +69,8 @@ export default function AboutUs() {
           {/* 1 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <FaRocket size={50} className="text-primary mb-3" />
-              <h4>Fastest Access to Job Openings</h4>
+              <div style={{ textAlign: "center" }} ><FaRocket size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }} >Fastest Access to Job Openings</h4>
               <p>
                 As soon as a recruiter posts an opening, our system makes it
                 instantly available to eligible students. This ensures real-time
@@ -93,8 +93,8 @@ export default function AboutUs() {
           {/* 2 */}
           <Row className="align-items-center mb-5 flex-md-row-reverse">
             <Col md={6}>
-              <FaNetworkWired size={50} className="text-primary mb-3" />
-              <h4>Referral & Networking System</h4>
+              <div style={{ textAlign: "center" }}><FaNetworkWired size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }}>Referral & Networking System</h4>
               <p>
                 We’ve built a referral ecosystem that integrates with
                 professional networks, helping students:
@@ -123,8 +123,8 @@ export default function AboutUs() {
           {/* 3 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <FaEye size={50} className="text-primary mb-3" />
-              <h4>Boosted Visibility for Students & Institutions</h4>
+              <div style={{ textAlign: "center" }}><FaEye size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }}>Boosted Visibility for Students & Institutions</h4>
               <p>
                 We boost student and institutional profiles across industries to
                 improve:
@@ -153,8 +153,8 @@ export default function AboutUs() {
           {/* 4 */}
           <Row className="align-items-center mb-5 flex-md-row-reverse">
             <Col md={6}>
-              <FaChartLine size={50} className="text-primary mb-3" />
-              <h4>Student Management Dashboard for Colleges</h4>
+              <div style={{ textAlign: "center" }}><FaChartLine size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }}>Student Management Dashboard for Colleges</h4>
               <p>
                 A powerful portal for institutions offering:
               </p>
@@ -182,8 +182,8 @@ export default function AboutUs() {
           {/* 5 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <FaTools size={50} className="text-primary mb-3" />
-              <h4>Resume Upload & Review Tool</h4>
+              <div style={{ textAlign: "center" }}><FaTools size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }}>Resume Upload & Review Tool</h4>
               <p>
                 Students can upload resumes directly on the portal, allowing
                 placement teams to:
@@ -212,8 +212,8 @@ export default function AboutUs() {
           {/* 6 */}
           <Row className="align-items-center flex-md-row-reverse">
             <Col md={6}>
-              <FaUsers size={50} className="text-primary mb-3" />
-              <h4>Platform Integration with Top Hiring Channels</h4>
+              <div style={{ textAlign: "center" }}><FaUsers size={50} className="text-primary mb-3" /></div>
+              <h4 style={{ textAlign: "center" }}>Platform Integration with Top Hiring Channels</h4>
               <p>
                 We bring the best of LinkedIn, InstaHire, and Indeed into one
                 powerful platform — combining job listings, networking, and
@@ -238,6 +238,15 @@ export default function AboutUs() {
       <section className="py-5">
         <Container className="p-5">
           <Row className="align-items-center">
+            <Col md={1}></Col>
+            <Col md={4}>
+              <img
+                src={whyChooseUsImage}
+                alt="Why Choose Us"
+                className="img-fluid rounded shadow mb-4"
+              />
+            </Col>
+            <Col md={1}></Col>
             <Col md={6}>
               <h2 className="fw-bold mb-4">Why Choose Us</h2>
               <ul className="list-unstyled">
@@ -250,15 +259,6 @@ export default function AboutUs() {
                 <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Custom support for colleges & placement cells</li>
               </ul>
             </Col>
-            <Col md={1}></Col>
-            <Col md={4}>
-              <img
-                src={whyChooseUsImage}
-                alt="Why Choose Us"
-                className="img-fluid rounded shadow"
-              />
-            </Col>
-            <Col md={1}></Col>
           </Row>
         </Container>
       </section>

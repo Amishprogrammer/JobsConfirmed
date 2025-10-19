@@ -20,8 +20,8 @@ export default function HomePage() {
       className="container-fluid pt-5 text-center"
       style={{ minHeight: "85vh", backgroundColor: "#282E3F" }}
     >
-      <div className="text-white fw-bold" style={{ fontSize: "5rem" }}>
-        Welcome to JobsConfirmed
+      <div className="text-white fw-bold" style={{ fontSize: "4rem" }}>
+        Welcome to Jobs Confirmed
       </div>
       <Typewriter text={"Empowering Careers, Connecting Futures"} />
       <div className="text-white fs-2">
