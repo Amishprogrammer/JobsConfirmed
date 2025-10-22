@@ -1,19 +1,21 @@
 const express = require("express");
-const router = express.Router();
 const multer = require("multer");
-const path = require("path");
-const { uploadFile } = require("../controllers/fileController");
+const { uploadFile } = require("../service/uploadService");
 const validateAuth = require("../middleware/authMiddleware");
 
-const storage = multer.diskStorage({
-  destination: "./uploads/",
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + path.extname(file.originalname));
-  },
+const router = express.Router();
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+router.post("/upload-file", validateAuth, upload.single("file"), async (req, res) => {
+  try {
+    const { buffer, mimetype, originalname } = req.file;
+    const response = await uploadFile(buffer, originalname, mimetype, process.env.MINIO_BUCKET_NAME);
+    res.json({ success: true, url: response.url });
+  } catch (err) {
+    console.error("Upload error:", err);
+    res.status(500).json({ error: "Failed to upload file" });
+  }
 });
-
-const upload = multer({ storage });
-
-router.post("/upload-file", validateAuth, upload.single("file"), uploadFile);
 
 module.exports = router;
