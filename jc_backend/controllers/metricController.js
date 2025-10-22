@@ -1,6 +1,6 @@
 const { mongoose } = require("mongoose");
 const JobAlert = require("../models/JobAlert");
-const { redisClient } = require("../config/redis");
+const { redisClient } = require("../config/redisClient");
 const LoginHistory = require("../models/LoginHistory");
 const JobClick = require("../models/JobClick");
 const College = require("../models/College");

@@ -1,0 +1,30 @@
+# Use the official MongoDB 8.0 base image
+FROM mongo:8.0
+
+# Set the author/maintainer label (optional)
+LABEL maintainer="CustomDockerBuilder"
+
+# The base image (mongo:8.0) is typically based on Debian/Ubuntu,
+# so we use 'apt-get' for package installation.
+
+# Install common utilities needed for operations, debugging, and file handling:
+# - unzip: For extracting zip archives (the command you asked about)
+# - curl: For making HTTP requests (useful for health checks or API interactions)
+# - wget: Alternative tool for retrieving files
+# - vim (or nano): A basic text editor for quick file inspection
+# - build-essential: Necessary for compiling any tools if needed later
+RUN apt-get update && \
+    apt-get install -y \
+    unzip \
+    curl \
+    wget \
+    vim \
+    build-essential && \
+    # Clean up APT caches to reduce the image size
+    rm -rf /var/lib/apt/lists/*
+
+# The default command (CMD) for the mongo image is usually 'mongod', 
+# which is inherited and runs the database server.
+
+# Expose the default MongoDB port (optional, but good practice)
+EXPOSE 27017

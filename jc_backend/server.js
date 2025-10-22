@@ -2,8 +2,8 @@ const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
-const connectDB = require("./config/db");
-const { connectRedis } = require("./config/redis");
+const connectDB = require("./config/dbClient");
+const { connectRedis } = require("./config/redisClient");
 const path = require("path");
 
 dotenv.config();
@@ -23,8 +23,6 @@ app.use(cookieParser());
 (async () => {
   await connectRedis();
 })();
-
-app.use("/api/uploads", express.static(path.join(__dirname, "uploads")));
 
 const authRoutes = require("./routes/authRoutes");
 app.use("/api/auth", authRoutes);
