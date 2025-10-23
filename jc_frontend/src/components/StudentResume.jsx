@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FaDownload, FaUpload } from "react-icons/fa";
 import { Button, Modal } from "react-bootstrap";
 
-export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
+export default function StudentResume({ token, BACKEND_API_URL, email, role, college_id }) {
   const [comments, setComments] = useState("No comments available.");
   const [selectedFile, setSelectedFile] = useState(null);
   const [studentData, setStudentData] = useState(null);
