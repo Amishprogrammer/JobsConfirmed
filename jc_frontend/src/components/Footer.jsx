@@ -7,21 +7,21 @@ import AdityaSharma from "../assets/founder-images/AdityaSharma.jpg";
 const founders = [
   {
     name: "Amish Singh",
-    role: "Data Engineer",
+    role: "Founder",
     image: AmishSingh,
     github: "https://github.com/Amishprogrammer",
     linkedin: "https://www.linkedin.com/in/amish-singh-18293923a/",
   },
   {
     name: "Pavan Jain",
-    role: "Full Stack Developer",
+    role: "Co-Founder",
     image: PavanJain,
     github: "https://github.com/Pavanjain1996",
     linkedin: "https://www.linkedin.com/in/pavan-jain-58378313b/",
   },
   {
     name: "Aditya Sharma",
-    role: "Sales Executive",
+    role: "Co-Founder",
     image: AdityaSharma,
     linkedin: "https://www.linkedin.com/in/aditya-sharma-5a023a187/",
   },
