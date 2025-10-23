@@ -11,3 +11,4 @@
         : Move inside the container
         : mc alias set jc_minio http://localhost:9000 MINIO_ACCESS_KEY MINIO_SECRET_KEY
         : mc mb jc_minio/jobsconfirmed
+        : mc anonymous set none jc_minio/jobsconfirmed
