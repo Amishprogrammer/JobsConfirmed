@@ -4,6 +4,7 @@ import { lazy } from "react";
 
 const StudentResume = lazy(() => import("./StudentResume"));
 const KeywordSubscription = lazy(() => import("./KeywordSubscription"));
+const LinkedInCredential = lazy(() => import("./LinkedInCredential"));
 
 export default function StudentAdministration({
   token,
@@ -26,6 +27,14 @@ export default function StudentAdministration({
         BACKEND_API_URL={BACKEND_API_URL}
         email={email}
         role={role}
+        college_id={college_id}
+      />
+      <LinkedInCredential
+        token={token}
+        BACKEND_API_URL={BACKEND_API_URL}
+        email={email}
+        role={role}
+        college_id={college_id}
       />
     </>
   );
