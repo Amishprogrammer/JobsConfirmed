@@ -128,8 +128,7 @@ export default function LinkedInCredential({
         );
 
         const creds = await response.json();
-        if (creds && creds.username) {
-          setUsername(creds.username);
+        if (creds && creds.updated_at) {
           setLastUpdated(creds.updated_at);
 
           const daysSinceUpdate =

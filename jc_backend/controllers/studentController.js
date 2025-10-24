@@ -398,7 +398,7 @@ exports.saveLinkedInCredentials = async (req, res) => {
       { new: true, upsert: true }
     );
 
-    res.json({ message: "LinkedIn credentials saved successfully" });
+    res.json({ message: "LinkedIn credentials saved successfully", updated_at: creds.updatedAt });
   } catch (error) {
     res
       .status(500)
