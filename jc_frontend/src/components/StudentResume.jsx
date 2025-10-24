@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { FaDownload, FaUpload } from "react-icons/fa";
+import { FaDownload, FaUpload, FaArrowLeft } from "react-icons/fa";
 import { Button, Modal } from "react-bootstrap";
 
-export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
+export default function StudentResume({
+  onBack,
+  token,
+  BACKEND_API_URL,
+  email,
+  role,
+  college_id,
+}) {
   const [comments, setComments] = useState("No comments available.");
   const [selectedFile, setSelectedFile] = useState(null);
   const [studentData, setStudentData] = useState(null);
@@ -101,6 +108,14 @@ export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
 
   return (
     <>
+      <Button
+        onClick={onBack}
+        className="mb-3"
+        style={{ backgroundColor: "#282E3F", border: "none" }}
+      >
+        <FaArrowLeft className="me-2" /> Back
+      </Button>
+
       <div
         className="w-100 border rounded shadow-sm p-2 text-white mb-2"
         style={{ backgroundColor: "#282E3F" }}
@@ -159,7 +174,12 @@ export default function StudentResume({ token, BACKEND_API_URL, email, role }) {
         )}
 
         {/* Modal */}
-        <Modal show={showModal} onHide={() => setShowModal(false)} backdrop="static" centered>
+        <Modal
+          show={showModal}
+          onHide={() => setShowModal(false)}
+          backdrop="static"
+          centered
+        >
           <Modal.Header closeButton>
             <Modal.Title>
               {studentData?.resume_url ? "Update Resume" : "Upload Resume"}

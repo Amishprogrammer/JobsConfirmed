@@ -4,6 +4,7 @@ import { lazy } from "react";
 
 const StudentResume = lazy(() => import("./StudentResume"));
 const KeywordSubscription = lazy(() => import("./KeywordSubscription"));
+const LinkedInCredentials = lazy(() => import("./LinkedInCredentials"));
 
 export default function StudentAdministration({
   token,
@@ -12,21 +13,44 @@ export default function StudentAdministration({
   role,
   college_id,
 }) {
-  return (
-    <>
-      <KeywordSubscription
+  const [activeSection, setActiveSection] = useState(null);
+    const sections = {
+    KeywordSubscription,
+    StudentResume,
+    LinkedInCredentials,
+  };
+  if (activeSection) {
+    const ActiveComponent = sections[activeSection];
+    return (
+      <ActiveComponent
+        onBack={() => setActiveSection(null)}
         token={token}
         BACKEND_API_URL={BACKEND_API_URL}
         email={email}
         role={role}
         college_id={college_id}
       />
-      <StudentResume
-        token={token}
-        BACKEND_API_URL={BACKEND_API_URL}
-        email={email}
-        role={role}
-      />
-    </>
+    );
+  }
+
+  // Default menu view
+  return (
+    <div className="d-flex flex-wrap gap-3 p-3">
+      {Object.keys(sections).map((key) => (
+        <div
+          key={key}
+          className="fw-bold text-white p-3 rounded"
+          style={{
+            textAlign: "center",
+            cursor: "pointer",
+            minWidth: "200px",
+            backgroundColor: "#282E3F",
+          }}
+          onClick={() => setActiveSection(key)}
+        >
+          {key.replace(/([A-Z])/g, " $1").trim()}
+        </div>
+      ))}
+    </div>
   );
 }
