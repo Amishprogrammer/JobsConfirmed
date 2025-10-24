@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
-import crypto from "crypto";
+import { FaArrowLeft } from "react-icons/fa";
+import { Button } from "react-bootstrap";
 
-export default function LinkedInCredential({
+export default function LinkedInCredentials({
+  onBack,
   token,
   BACKEND_API_URL,
   email,
@@ -198,6 +200,9 @@ async function encryptAES(plaintext, base64Key) {
 
   return (
     <>
+      <Button onClick={onBack} className="mb-3" style={{ backgroundColor: '#282E3F', border: 'none' }}>
+        <FaArrowLeft className="me-2" /> Back
+      </Button>
       <div
         className="w-100 border rounded shadow-sm p-2 text-white mb-2 mt-4"
         style={{ backgroundColor: "#282E3F" }}
