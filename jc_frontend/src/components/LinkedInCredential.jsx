@@ -39,22 +39,17 @@ export default function LinkedInCredential({
         const response = await fetch(
           `${BACKEND_API_URL}/api/students/linkedin/credentials`,
           {
-            method: "POST",
+            method: "GET",
             headers: {
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
               Key: JSON.stringify({ email: email, role: role }),
-            },
-            body: JSON.stringify({
-              username: encryptedUsername,
-              password: encryptedPassword,
-            }),
+            }
           }
         );
 
         const creds = await response.json();
-        if (creds && creds.username) {
-          setUsername(creds.username);
+        if (creds && creds.updated_at) {
           setLastUpdated(creds.updated_at);
 
           const daysSinceUpdate =
@@ -101,28 +96,77 @@ export default function LinkedInCredential({
     e.preventDefault();
     setLoading(true);
     try {
-      await axios.post(
-        `${BACKEND_API_URL}/api/students/linkedin/credentials`,
-        {
-          username,
-          password,
-        },
-        {
+      const res = await fetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
             Key: JSON.stringify({ email: email, role: role }),
           },
-        }
-      );
+        });
+        const data = await res.json();
+        const publicKey = data.key;
 
-      setMessage("Credentials updated successfully!");
-      setAlertType("success");
-    } catch (error) {
-      console.error("Error updating credentials:", error);
-      setMessage("Failed to update credentials.");
-      setAlertType("danger");
-    } finally {
+        // Encrypt credentials
+        const encryptor = new JSEncrypt();
+        encryptor.setPublicKey(publicKey);
+
+        const encryptedUsername = encryptor.encrypt(username);
+        const encryptedPassword = encryptor.encrypt(password);
+        const response = await fetch(
+          `${BACKEND_API_URL}/api/students/linkedin/credentials`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+            body: JSON.stringify({
+              username: encryptedUsername,
+              password: encryptedPassword,
+            }),
+          }
+        );
+
+        const creds = await response.json();
+        if (creds && creds.username) {
+          setUsername(creds.username);
+          setLastUpdated(creds.updated_at);
+
+          const daysSinceUpdate =
+            (Date.now() - new Date(lastUpdated)) / (1000 * 60 * 60 * 24);
+
+          if (daysSinceUpdate <= 30) {
+            setAlertType("success");
+            setMessage(
+              `Credentials updated ${Math.floor(
+                daysSinceUpdate
+              )} days ago. All good!`
+            );
+          } else if (daysSinceUpdate <= 60) {
+            setAlertType("warning");
+            setMessage(
+              `Credentials were updated ${Math.floor(
+                daysSinceUpdate
+              )} days ago. Consider updating soon.`
+            );
+          } else {
+            setAlertType("danger");
+            setMessage(
+              `Credentials are ${Math.floor(
+                daysSinceUpdate
+              )} days old. Please update your password!`
+            );
+          }
+        } else {
+          setMessage("No credentials set yet.");
+          setAlertType("warning");
+        }
+      } catch (error) {
+        console.error("Error fetching credentials:", error);
+        setMessage("Error fetching credentials.");
+        setAlertType("danger");
+      } finally {
       setLoading(false);
     }
   };
