@@ -394,7 +394,7 @@ exports.saveLinkedInCredentials = async (req, res) => {
 
     const creds = await LinkedInCreds.findOneAndUpdate(
       { student: student._id },
-      { linkedin: { username, password } },
+      { username, password },
       { new: true, upsert: true }
     );
 
@@ -403,5 +403,32 @@ exports.saveLinkedInCredentials = async (req, res) => {
     res
       .status(500)
       .json({ message: "Error saving LinkedIn credentials", error: error.message });
+  }
+};
+
+exports.getLinkedInCredentials = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "student") {
+      return res
+        .status(403)
+        .json({ message: "Only students can get LinkedIn credentials" });
+    }
+
+    const student = await Student.findOne({ email });
+    if (!student) {
+      return res.status(404).json({ message: "Student not found" });
+    }
+
+    const creds = await LinkedInCreds.findOne({ student: student._id });
+    if (!creds) {
+      return res.status(404).json({ message: "No LinkedIn credentials found" });
+    }
+
+    res.json({ updated_at: creds.updatedAt });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error fetching LinkedIn credentials", error: error.message });
   }
 };
