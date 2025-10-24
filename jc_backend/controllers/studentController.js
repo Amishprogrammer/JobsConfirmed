@@ -7,6 +7,8 @@ const { name } = require("ejs");
 const mongoose = require("mongoose");
 const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
+const LinkedInCreds = require("../models/LinkedInCreds");
+
 // Register a student
 exports.registerStudent = async (req, res) => {
   try {
@@ -370,5 +372,36 @@ exports.updateStudentDetails = async (req, res) => {
     res
       .status(500)
       .json({ message: "Error updating student details", error: error.message });
+  }
+};
+
+exports.saveLinkedInCredentials = async (req, res) => {
+  try {
+    const { email, role } = req.user;
+    if (role !== "student") {
+      return res
+        .status(403)
+        .json({ message: "Only students can save LinkedIn credentials" });
+    }
+
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ message: "Username and password are required" });
+    }
+
+    // Save the LinkedIn credentials
+    const student  = await Student.findOne({ email });
+
+    const creds = await LinkedInCreds.findOneAndUpdate(
+      { student: student._id },
+      { linkedin: { username, password } },
+      { new: true, upsert: true }
+    );
+
+    res.json({ message: "LinkedIn credentials saved successfully" });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "Error saving LinkedIn credentials", error: error.message });
   }
 };
