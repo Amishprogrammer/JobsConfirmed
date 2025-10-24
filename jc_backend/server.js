@@ -75,5 +75,8 @@ app.use("/api/contact-requests", contactRequestRoutes);
 const pushSubscriptionRoutes = require("./routes/pushSubscriptionRoutes");
 app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
 
+const keyRoutes = require("./routes/keyRoutes");
+app.use("/api/keys", keyRoutes);
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

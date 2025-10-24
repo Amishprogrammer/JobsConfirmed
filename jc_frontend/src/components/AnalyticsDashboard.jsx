@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Badge, Button, Form, Spinner, Modal, Alert } from "react-bootstrap";
+import { Button } from "react-bootstrap";
 import { FaArrowLeft } from "react-icons/fa";
 
 const DailyLoginsChart = lazy(() =>

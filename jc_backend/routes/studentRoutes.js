@@ -13,7 +13,9 @@ const {
   getSearchedStudentsForCollege,
   blockStudent,
   unblockStudent,
-  updateStudentDetails
+  updateStudentDetails,
+  saveLinkedInCredentials,
+  getLinkedInCredentials,
 } = require("../controllers/studentController");
 
 router.get("/", validateAuth, getStudentProfile);
@@ -28,4 +30,6 @@ router.get("/college-search/:studentId", validateAuth, getSearchedStudentsForCol
 router.patch("/block/:studentId", validateAuth, blockStudent);
 router.patch("/unblock/:studentId", validateAuth, unblockStudent);
 router.patch("/:studentId", validateAuth, updateStudentDetails);
+router.get("/linkedin/credentials", validateAuth, getLinkedInCredentials);
+router.post("/linkedin/credentials", validateAuth, saveLinkedInCredentials);
 module.exports = router;
