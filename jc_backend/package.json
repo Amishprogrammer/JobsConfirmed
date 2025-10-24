@@ -25,6 +25,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.18.2",
     "multer": "^2.0.2",
+    "node-rsa": "^1.1.1",
     "nodemailer": "^7.0.6",
     "redis": "^5.8.3"
   }

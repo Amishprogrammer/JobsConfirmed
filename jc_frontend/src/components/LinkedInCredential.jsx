@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import JSEncrypt from "jsencrypt";
+import crypto from "crypto";
 
 export default function LinkedInCredential({
   token,
@@ -15,6 +15,51 @@ export default function LinkedInCredential({
   const [lastUpdated, setLastUpdated] = useState(null);
   const [alertType, setAlertType] = useState("warning");
 
+// Helpers
+function uint8ToBase64(u8) {
+  return btoa(String.fromCharCode(...u8));
+}
+
+function base64ToUint8(b64) {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+// Encrypt in browser with AES-GCM and return cipher + iv + tag separately
+async function encryptAES(plaintext, base64Key) {
+  const enc = new TextEncoder();
+  const data = enc.encode(plaintext);
+
+  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const keyBytes = base64ToUint8(base64Key);
+
+  const key = await window.crypto.subtle.importKey(
+    "raw",
+    keyBytes,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt"]
+  );
+
+  const encryptedBuffer = await window.crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    data
+  );
+
+  // AES-GCM appends auth tag at the end of ciphertext
+  const encryptedBytes = new Uint8Array(encryptedBuffer);
+  const tagLength = 16; // AES-GCM default auth tag length in bytes
+  const cipher = encryptedBytes.slice(0, encryptedBytes.length - tagLength);
+  const authTag = encryptedBytes.slice(encryptedBytes.length - tagLength);
+
+  return {
+    iv: uint8ToBase64(iv),
+    cipher: uint8ToBase64(cipher),
+    authTag: uint8ToBase64(authTag),
+  };
+}
+
+
   // Fetch credentials on mount
   useEffect(() => {
     const fetchCredentials = async () => {
@@ -27,7 +72,7 @@ export default function LinkedInCredential({
               Authorization: `Bearer ${token}`,
               "Content-Type": "application/json",
               Key: JSON.stringify({ email: email, role: role }),
-            }
+            },
           }
         );
 
@@ -80,75 +125,71 @@ export default function LinkedInCredential({
     setLoading(true);
     try {
       const res = await fetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Key: JSON.stringify({ email: email, role: role }),
+        },
+      });
+      const data = await res.json();
+      const publicKey = data.key;
+
+      const encryptedUsername = await encryptAES(username, publicKey);
+      const encryptedPassword = await encryptAES(password, publicKey);
+      const response = await fetch(
+        `${BACKEND_API_URL}/api/students/linkedin/credentials`,
+        {
+          method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
             Key: JSON.stringify({ email: email, role: role }),
           },
-        });
-        const data = await res.json();
-        const publicKey = data.key;
-
-        // Encrypt credentials
-        const encryptor = new JSEncrypt();
-        encryptor.setPublicKey(publicKey);
-
-        const encryptedUsername = encryptor.encrypt(username);
-        const encryptedPassword = encryptor.encrypt(password);
-        const response = await fetch(
-          `${BACKEND_API_URL}/api/students/linkedin/credentials`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-              Key: JSON.stringify({ email: email, role: role }),
-            },
-            body: JSON.stringify({
-              username: encryptedUsername,
-              password: encryptedPassword,
-            }),
-          }
-        );
-
-        const creds = await response.json();
-        if (creds && creds.updated_at) {
-          setLastUpdated(creds.updated_at);
-
-          const daysSinceUpdate =
-            (Date.now() - new Date(lastUpdated)) / (1000 * 60 * 60 * 24);
-
-          if (daysSinceUpdate <= 30) {
-            setAlertType("success");
-            setMessage(
-              `Credentials updated ${Math.floor(
-                daysSinceUpdate
-              )} days ago. All good!`
-            );
-          } else if (daysSinceUpdate <= 60) {
-            setAlertType("warning");
-            setMessage(
-              `Credentials were updated ${Math.floor(
-                daysSinceUpdate
-              )} days ago. Consider updating soon.`
-            );
-          } else {
-            setAlertType("danger");
-            setMessage(
-              `Credentials are ${Math.floor(
-                daysSinceUpdate
-              )} days old. Please update your password!`
-            );
-          }
-        } else {
-          setMessage("No credentials set yet.");
-          setAlertType("warning");
+          body: JSON.stringify({
+            username: encryptedUsername,
+            password: encryptedPassword,
+          }),
         }
-      } catch (error) {
-        console.error("Error fetching credentials:", error);
-        setMessage("Error fetching credentials.");
-        setAlertType("danger");
-      } finally {
+      );
+
+      const creds = await response.json();
+      if (creds && creds.updated_at) {
+        setLastUpdated(creds.updated_at);
+
+        const daysSinceUpdate =
+          (Date.now() - new Date(lastUpdated)) / (1000 * 60 * 60 * 24);
+
+        if (daysSinceUpdate <= 30) {
+          setAlertType("success");
+          setMessage(
+            `Credentials updated ${Math.floor(
+              daysSinceUpdate
+            )} days ago. All good!`
+          );
+        } else if (daysSinceUpdate <= 60) {
+          setAlertType("warning");
+          setMessage(
+            `Credentials were updated ${Math.floor(
+              daysSinceUpdate
+            )} days ago. Consider updating soon.`
+          );
+        } else {
+          setAlertType("danger");
+          setMessage(
+            `Credentials are ${Math.floor(
+              daysSinceUpdate
+            )} days old. Please update your password!`
+          );
+        }
+      } else {
+        setMessage("No credentials set yet.");
+        setAlertType("warning");
+      }
+    } catch (error) {
+      console.error("Error fetching credentials:", error);
+      setMessage("Error fetching credentials.");
+      setAlertType("danger");
+    } finally {
       setLoading(false);
       setUsername("");
       setPassword("");
