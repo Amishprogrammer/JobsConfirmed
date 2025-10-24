@@ -19,22 +19,6 @@ export default function LinkedInCredential({
   useEffect(() => {
     const fetchCredentials = async () => {
       try {
-        const res = await fetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-            Key: JSON.stringify({ email: email, role: role }),
-          },
-        });
-        const data = await res.json();
-        const publicKey = data.key;
-
-        // Encrypt credentials
-        const encryptor = new JSEncrypt();
-        encryptor.setPublicKey(publicKey);
-
-        const encryptedUsername = encryptor.encrypt(username);
-        const encryptedPassword = encryptor.encrypt(password);
         const response = await fetch(
           `${BACKEND_API_URL}/api/students/linkedin/credentials`,
           {
@@ -166,6 +150,8 @@ export default function LinkedInCredential({
         setAlertType("danger");
       } finally {
       setLoading(false);
+      setUsername("");
+      setPassword("");
     }
   };
 
