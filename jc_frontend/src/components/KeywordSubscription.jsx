@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Badge, Button, Spinner } from "react-bootstrap";
 import { formatKeyword } from "../utils/KeywordFormatter";
-import { FaPlus, FaTimes } from "react-icons/fa";
+import { FaPlus, FaTimes, FaArrowLeft } from "react-icons/fa";
 
 export default function KeywordSubscription({
+  onBack,
   token,
   BACKEND_API_URL,
   email,
@@ -137,7 +138,18 @@ export default function KeywordSubscription({
 
   return (
     <div className="container-fluid mt-4">
-      <div className="w-100 border rounded shadow-sm p-2 text-white mb-2" style={{ backgroundColor: '#282E3F' }}>
+      <Button
+        onClick={onBack}
+        className="mb-3"
+        style={{ backgroundColor: "#282E3F", border: "none" }}
+      >
+        <FaArrowLeft className="me-2" /> Back
+      </Button>
+
+      <div
+        className="w-100 border rounded shadow-sm p-2 text-white mb-2"
+        style={{ backgroundColor: "#282E3F" }}
+      >
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Manage Your Keyword Subscriptions
         </h4>
@@ -188,7 +200,12 @@ export default function KeywordSubscription({
 
       {/* Submit button */}
       <div className="mt-3 mb-4">
-        <Button onClick={handleSubmit} disabled={saving} className="btn" style={{ backgroundColor: '#282E3F', border: 'none' }}>
+        <Button
+          onClick={handleSubmit}
+          disabled={saving}
+          className="btn"
+          style={{ backgroundColor: "#282E3F", border: "none" }}
+        >
           {saving ? "Saving..." : "Save Preferences"}
         </Button>
       </div>
