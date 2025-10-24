@@ -1,12 +1,16 @@
-## Generate public/private key for linked in credential encryption
+## Generate AES Encryption key for linked in credential encryption
 
-const crypto = require("crypto");
-
-const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
+const AES_KEY_LENGTH_BYTES = 32;
+function generateAesKey() {
+    try {
+        const key = crypto.randomBytes(AES_KEY_LENGTH_BYTES).toString('base64');
+        return key;
+    } catch (error) {
+        console.error("Error generating random bytes:", error);
+        return null;
+    }
+}
+const aesKey = generateAesKey();
 
 ## Generate VAPID keys
 

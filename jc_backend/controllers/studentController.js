@@ -8,6 +8,24 @@ const mongoose = require("mongoose");
 const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
 const LinkedInCreds = require("../models/LinkedInCreds");
+const crypto = require("crypto");
+
+// AES Decryption function
+function decryptAES(cipherBase64, ivBase64, base64Key, authTagBase64) {
+  if (!cipherBase64 || !ivBase64 || !base64Key || !authTagBase64) {
+    throw new Error("Missing one of the required AES parameters");
+  }
+  const key = Buffer.from(base64Key, "base64");
+  const iv = Buffer.from(ivBase64, "base64");
+  const cipherText = Buffer.from(cipherBase64, "base64");
+  const authTag = Buffer.from(authTagBase64, "base64");
+  
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(authTag);
+  let decrypted = decipher.update(cipherText);
+  decrypted = Buffer.concat([decrypted, decipher.final()]);
+  return decrypted.toString("utf8");
+}
 
 // Register a student
 exports.registerStudent = async (req, res) => {
@@ -63,9 +81,7 @@ exports.loginStudent = async (req, res) => {
     }
 
     if (!student.isVerified) {
-      return res
-        .status(403)
-        .json({ message: "Your account is not verified" });
+      return res.status(403).json({ message: "Your account is not verified" });
     }
 
     if (student.isBlocked) {
@@ -304,7 +320,10 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
       _id: { $gt: objectIdThreshold },
     });
 
-    res.json({ ...student, stats: { total_logins, total_job_clicks, total_profile_views } });
+    res.json({
+      ...student,
+      stats: { total_logins, total_job_clicks, total_profile_views },
+    });
   } catch (error) {
     res
       .status(500)
@@ -371,7 +390,10 @@ exports.updateStudentDetails = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error updating student details", error: error.message });
+      .json({
+        message: "Error updating student details",
+        error: error.message,
+      });
   }
 };
 
@@ -386,11 +408,13 @@ exports.saveLinkedInCredentials = async (req, res) => {
 
     const { username, password } = req.body;
     if (!username || !password) {
-      return res.status(400).json({ message: "Username and password are required" });
+      return res
+        .status(400)
+        .json({ message: "Username and password are required" });
     }
 
     // Save the LinkedIn credentials
-    const student  = await Student.findOne({ email });
+    const student = await Student.findOne({ email });
 
     const creds = await LinkedInCreds.findOneAndUpdate(
       { student: student._id },
@@ -398,11 +422,33 @@ exports.saveLinkedInCredentials = async (req, res) => {
       { new: true, upsert: true }
     );
 
-    res.json({ message: "LinkedIn credentials saved successfully", updated_at: creds.updatedAt });
+    // Decrypt to verify (optional)
+    // const decryptedUsername = decryptAES(
+    //   username.cipher,
+    //   username.iv,
+    //   process.env.AES_ENCRYPTION_KEY,
+    //   username.authTag
+    // );
+    // const decryptedPassword = decryptAES(
+    //   password.cipher,
+    //   password.iv,
+    //   process.env.AES_ENCRYPTION_KEY,
+    //   password.authTag
+    // );
+    // console.log("Decrypted Username:", decryptedUsername);
+    // console.log("Decrypted Password:", decryptedPassword);
+
+    res.json({
+      message: "LinkedIn credentials saved successfully",
+      updated_at: creds.updatedAt,
+    });
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error saving LinkedIn credentials", error: error.message });
+      .json({
+        message: "Error saving LinkedIn credentials",
+        error: error.message,
+      });
   }
 };
 
@@ -429,6 +475,9 @@ exports.getLinkedInCredentials = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Error fetching LinkedIn credentials", error: error.message });
+      .json({
+        message: "Error fetching LinkedIn credentials",
+        error: error.message,
+      });
   }
 };

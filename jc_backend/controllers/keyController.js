@@ -1,5 +1,5 @@
 
 exports.getPublicKey = (req, res) => {
-  const key = process.env.PUBLIC_KEY_FOR_PASSWORD_ENCRYPTION.replace(/\\n/g, '\n');
+  const key = process.env.AES_ENCRYPTION_KEY;
   res.json({ key });
 };
