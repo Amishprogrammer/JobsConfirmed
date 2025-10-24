@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import { useState, useEffect } from "react";
 import JSEncrypt from "jsencrypt";
 
 export default function LinkedInCredential({

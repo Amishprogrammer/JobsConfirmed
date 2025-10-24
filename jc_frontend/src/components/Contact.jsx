@@ -1,6 +1,5 @@
-import React from "react";
 import { useState } from "react";
-import { Container, Row, Col, Card, Button, Alert, Form } from "react-bootstrap";
+import { Container, Row, Col, Alert } from "react-bootstrap";
 
 export default function Contact() {
     const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
