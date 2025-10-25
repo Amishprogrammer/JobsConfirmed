@@ -84,6 +84,23 @@ services:
     networks:
       - jc_net
 
+    # --- WEB APP SERVICE ---
+  web-app:
+    image: jc-web-app:latest
+    container_name: jc-web-app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_BACKEND_URI=${VITE_BACKEND_URI}
+      - VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
+      - VITE_VAPID_PRIVATE_KEY=${VITE_VAPID_PRIVATE_KEY}
+      - VITE_JWT_SECRET=${VITE_JWT_SECRET}
+    volumes:
+      - ./jc_frontend/dist:/app/dist
+    networks:
+      - jc_net
+
 volumes:
   jc-redis-data: {}
   jc-mongo-data: {}

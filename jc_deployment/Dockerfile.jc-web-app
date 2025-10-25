@@ -1,0 +1,27 @@
+# 1. Use Node.js 22.19.0 Alpine as base for a lightweight image
+FROM node:22.19.0-alpine
+
+# 2. Set working directory inside container
+WORKDIR /app
+
+# 3. Copy package.json and package-lock.json from jc_frontend/
+COPY ../jc_frontend/package*.json ./
+
+# 4. Install dependencies (production only)
+RUN npm install --omit=dev
+
+# 5. Copy rest of the app (excluding unwanted files)
+#    Use .dockerignore to skip .env, node_modules, .gitignore, README files
+COPY ../jc_frontend/ ./
+
+# 6. Start the app
+RUN npm run build
+
+# 7. Install a simple server to serve static files
+RUN npm install -g serve
+
+# 8. Expose port (adjust to your app’s port)
+EXPOSE 3000
+
+# 9. Start the app
+CMD ["serve", "-s", "build", "-l", "3000"]
