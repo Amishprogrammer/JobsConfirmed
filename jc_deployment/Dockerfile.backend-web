@@ -1,0 +1,42 @@
+# ----------------------------------------------------
+# STAGE 1: Build & Runtime (Single Stage)
+# Base: Ubuntu 22.04 LTS (Jammy Jellyfish)
+# ----------------------------------------------------
+FROM ubuntu:22.04
+
+# 1. Update packages and install necessary utilities (curl, gnupg, build-essential)
+RUN apt-get update && \
+    apt-get install -y \
+    zip \
+    unzip \
+    curl \
+    wget \
+    vim \
+    build-essential && \
+    # Clean up APT caches to reduce the image size
+    rm -rf /var/lib/apt/lists/*
+
+# 2. Install Node.js 22.x from NodeSource repository
+# This provides the latest stable 22.x version.
+RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+RUN echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list
+RUN apt-get update && apt-get install nodejs -y
+
+# 3. Create app directory and set as working directory
+WORKDIR /usr/src/app
+
+# 4. Copy package files first to leverage Docker cache for dependencies
+COPY package*.json ./
+
+# 5. Install production dependencies
+# This installation must occur *after* the package.json copy.
+RUN npm install --omit=dev
+
+# 6. Copy the rest of the application source code
+COPY . .
+
+# 7. Expose the port your Node.js app runs on
+EXPOSE 5000
+
+# 8. Define the command to start the application
+CMD [ "node", "server.js" ]
