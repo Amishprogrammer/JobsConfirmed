@@ -24,6 +24,9 @@ services:
       - jc-mongo-data:/data/db # Default data directory for MongoDB
     ports:
       - "27017:27017" # Default MongoDB port accessible from the host
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
     networks:
       - jc_net
 
