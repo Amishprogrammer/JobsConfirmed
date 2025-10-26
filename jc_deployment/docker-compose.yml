@@ -55,7 +55,7 @@ services:
 
   # --- WEB BACKEND SERVICE ---
   web-backend:
-    image: jc-web-backend:latest
+    image: jc-web-backend:${BUILD_VERSION}
     container_name: jc-web-backend
     restart: always
     ports:
@@ -81,12 +81,16 @@ services:
     volumes:
       - ./jc_backend:/app:cached
       - /app/node_modules
+    depends_on:
+      - mongo
+      - redis
+      - minio
     networks:
       - jc_net
 
-    # --- WEB APP SERVICE ---
+  # --- WEB APP SERVICE ---
   web-app:
-    image: jc-web-app:latest
+    image: jc-web-app:${BUILD_VERSION}
     container_name: jc-web-app
     restart: always
     ports:
@@ -98,6 +102,8 @@ services:
       - VITE_JWT_SECRET=${VITE_JWT_SECRET}
     volumes:
       - ./jc_frontend/dist:/app/dist
+    depends_on:
+      - web-backend
     networks:
       - jc_net
 
