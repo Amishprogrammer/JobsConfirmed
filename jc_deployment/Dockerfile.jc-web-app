@@ -8,7 +8,7 @@ WORKDIR /app
 COPY ../jc_frontend/package*.json ./
 
 # 4. Install dependencies (production only)
-RUN npm install --omit=dev
+RUN npm install
 
 # 5. Copy rest of the app (excluding unwanted files)
 #    Use .dockerignore to skip .env, node_modules, .gitignore, README files
