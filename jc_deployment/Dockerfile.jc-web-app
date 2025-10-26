@@ -15,8 +15,8 @@ RUN apt-get update && \
 # 4. Set working directory inside container
 WORKDIR /app
 
-# 5. Copy package.json and package-lock.json from jc_frontend/
-COPY ../jc_frontend/package*.json ./
+# 5. Copy package.json from jc_frontend/
+COPY ../jc_frontend/package.json ./
 
 # 6. Install dependencies (production only)
 RUN npm install
