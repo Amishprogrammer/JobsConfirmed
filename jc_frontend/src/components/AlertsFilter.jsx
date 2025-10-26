@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Button, Modal, Form, Badge } from "react-bootstrap";
 import { FaFilter } from "react-icons/fa";
 
@@ -8,11 +8,6 @@ export default function AlertsFilter({
   alertsFilters,
 }) {
   const [showFilter, setShowFilter] = useState(false);
-  const [filters, setFilters] = useState({
-    platform: "",
-    experience: "",
-    duration: "",
-  });
   const [professionalLevels, setProfessionalLevels] = useState([]);
   useEffect(() => {
     fetch(`${BACKEND_API_URL}/api/professional-levels`)
@@ -27,12 +22,12 @@ export default function AlertsFilter({
   const handleClose = () => setShowFilter(false);
 
   const handleApply = () => {
-    setAlertsFilters(filters);
+    setAlertsFilters(alertsFilters);
     handleClose();
   };
 
   const handleCloseFilters = () => {
-    setFilters({
+    setAlertsFilters({
       platform: "",
       experience: "",
       duration: "",
@@ -44,9 +39,9 @@ export default function AlertsFilter({
     <>
       {/* Filter Button */}
       <Button
-        variant="dark"
         className="d-flex align-items-center"
         onClick={handleOpen}
+        style={{ backgroundColor: '#282E3F', border: 'none' }}
       >
         <FaFilter className="me-2" /> Filter
         {Object.values(alertsFilters).filter((val) => val && val !== "").length > 0 && (
@@ -72,22 +67,23 @@ export default function AlertsFilter({
             <Form.Group className="mb-3">
               <Form.Label>Platform</Form.Label>
               <Form.Select
-                value={filters.platform || ""}
+                value={alertsFilters.platform || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, platform: e.target.value }))
+                  setAlertsFilters((prev) => ({ ...prev, platform: e.target.value }))
                 }
               >
                 <option value="">Select Platform</option>
                 <option value="LinkedIn">LinkedIn</option>
                 <option value="Instahyre">Instahyre</option>
+                <option value="Indeed">Indeed</option>
               </Form.Select>
             </Form.Group>
             <Form.Group className="mb-3">
               <Form.Label>Experience Level</Form.Label>
               <Form.Select
-                value={filters.experience || ""}
+                value={alertsFilters.experience || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({
+                  setAlertsFilters((prev) => ({
                     ...prev,
                     experience: e.target.value,
                   }))
@@ -104,9 +100,9 @@ export default function AlertsFilter({
             <Form.Group className="mb-3">
               <Form.Label>Duration</Form.Label>
               <Form.Select
-                value={filters.duration || ""}
+                value={alertsFilters.duration || ""}
                 onChange={(e) =>
-                  setFilters((prev) => ({ ...prev, duration: e.target.value }))
+                  setAlertsFilters((prev) => ({ ...prev, duration: e.target.value }))
                 }
               >
                 <option value="">Select Duration</option>
@@ -126,7 +122,7 @@ export default function AlertsFilter({
           <Button variant="danger" onClick={handleCloseFilters}>
             Clear Filters
           </Button>
-          <Button variant="dark" onClick={handleApply}>
+          <Button onClick={handleApply} style={{ backgroundColor: '#282E3F', border: 'none' }}>
             Apply Filters
           </Button>
         </Modal.Footer>

@@ -98,7 +98,7 @@ const CaptchaCanvas = forwardRef(
           aria-label="Captcha image. Click to refresh."
         />
         <div style={{ display: "flex", gap: 8 }}>
-          <Button variant="dark" size="sm" onClick={() => regenerate()}>
+          <Button size="sm" onClick={() => regenerate()} style={{ backgroundColor: '#282E3F', border: 'none' }}>
             <FiRefreshCw />
           </Button>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaTimes, FaCheck } from "react-icons/fa";
+import { getExperienceLabel } from "../utils/Helpers";
 
 export default function VerifyStudentRegistration({
   token,
@@ -99,7 +100,7 @@ export default function VerifyStudentRegistration({
 
   return (
     <div>
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Students pending Verification
         </h4>
@@ -112,6 +113,7 @@ export default function VerifyStudentRegistration({
             key={`${student._id}-${index}`}
             ref={isLast ? lastPendingStudentRef : null}
             className="border rounded mb-3 p-3"
+            style={{ backgroundColor: "#EBECF2" }}
           >
             <div key={student._id}>
               <div
@@ -123,7 +125,7 @@ export default function VerifyStudentRegistration({
               >
                 <h5 className="mb-0">{student.name}</h5>
                 <Badge bg="secondary" className="ms-2">
-                  {student.experience_level}
+                  {getExperienceLabel(student.experience_level)}
                 </Badge>
               </div>
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
+import { useEffect, useState } from "react";
+import { Spinner } from "react-bootstrap";
 
 export default function AlertMetricCard({
   BACKEND_API_URL,
@@ -8,11 +8,13 @@ export default function AlertMetricCard({
   email,
   token,
   setAlertsFilters,
+  alertsFilters,
 }) {
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [linkedInClicked, setLinkedInClicked] = useState(false);
   const [instahyreClicked, setInstahyreClicked] = useState(false);
+  const [indeedClicked, setIndeedClicked] = useState(false);
   const [todaysClicked, setTodaysClicked] = useState(false);
 
   useEffect(() => {
@@ -41,36 +43,76 @@ export default function AlertMetricCard({
     );
   }
 
+// useEffect(() => {
+//   const { platform, duration, experience } = alertsFilters || {};
+
+//   setLinkedInClicked(platform === "LinkedIn" && duration === "1hr" && !experience);
+//   setInstahyreClicked(platform === "Instahyre" && duration === "1hr" && !experience);
+//   setIndeedClicked(platform === "Indeed" && duration === "1hr" && !experience);
+//   setTodaysClicked(duration === "24hr" && !platform && !experience);
+
+// }, []);
+
   const setLinkedInClickedWrapper = (value) => {
+    if (indeedClicked) setIndeedClicked(false);
     if (instahyreClicked) setInstahyreClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setLinkedInClicked(value);
-    setAlertsFilters({ platform: value ? "LinkedIn" : "", experience: "", duration: value ? "1hr" : "" });
+    setAlertsFilters({
+      platform: value ? "LinkedIn" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
   };
 
   const setInstahyreClickedWrapper = (value) => {
     if (linkedInClicked) setLinkedInClicked(false);
+    if (indeedClicked) setIndeedClicked(false);
     if (todaysClicked) setTodaysClicked(false);
     setInstahyreClicked(value);
-    setAlertsFilters({ platform: value ? "Instahyre" : "", experience: "", duration: value ? "1hr" : "" });
+    setAlertsFilters({
+      platform: value ? "Instahyre" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
+  };
+
+  const setIndeedClickedWrapper = (value) => {
+    if (linkedInClicked) setLinkedInClicked(false);
+    if (instahyreClicked) setInstahyreClicked(false);
+    if (todaysClicked) setTodaysClicked(false);
+    setIndeedClicked(value);
+    setAlertsFilters({
+      platform: value ? "Indeed" : "",
+      experience: "",
+      duration: value ? "1hr" : "",
+    });
   };
 
   const setTodaysClickedWrapper = (value) => {
     if (linkedInClicked) setLinkedInClicked(false);
     if (instahyreClicked) setInstahyreClicked(false);
+    if (indeedClicked) setIndeedClicked(false);
+
     setTodaysClicked(value);
-    setAlertsFilters({ platform: "", experience: "", duration: value ? "24hr" : "" });
+    setAlertsFilters({
+      platform: "",
+      experience: "",
+      duration: value ? "24hr" : "",
+    });
   };
 
   return (
-    <div className="d-flex gap-2 mb-3">
+    <div className="d-flex gap-3 mb-3">
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (linkedInClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setLinkedInClickedWrapper(!linkedInClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
+
       >
         <div className="fw-bold text-primary">LinkedIn</div>
         <div>Last 1h</div>
@@ -79,11 +121,12 @@ export default function AlertMetricCard({
 
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
           (instahyreClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setInstahyreClickedWrapper(!instahyreClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
       >
         <div className="fw-bold text-secondary">Instahyre</div>
         <div>Last 1h</div>
@@ -92,11 +135,26 @@ export default function AlertMetricCard({
 
       <div
         className={
-          "text-center bg-light " +
+          "text-center " +
+          (indeedClicked ? "border border-dark" : "border") +
+          " rounded p-2"
+        }
+        onClick={() => setIndeedClickedWrapper(!indeedClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
+      >
+        <div className="fw-bold text-primary">Indeed</div>
+        <div>Last 1h</div>
+        <div className="fw-bold">{metrics.indeedAlerts}</div>
+      </div>
+
+      <div
+        className={
+          "text-center " +
           (todaysClicked ? "border border-dark" : "border") +
           " rounded p-2"
         }
         onClick={() => setTodaysClickedWrapper(!todaysClicked)}
+        style={{ backgroundColor: "#EBECF2" }}
       >
         <div className="fw-bold text-success">Today</div>
         <div>Last 24h</div>

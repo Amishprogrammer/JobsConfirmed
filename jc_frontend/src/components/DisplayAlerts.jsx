@@ -27,6 +27,8 @@ export default function DisplayAlerts({
     experience: "",
     duration: "",
   });
+  const [totalAlerts, setTotalAlerts] = useState(null);
+  const [totalPages, setTotalPages] = useState(null);
 
   const observer = useRef();
 
@@ -48,6 +50,8 @@ export default function DisplayAlerts({
     setAlerts([]);
     setPage(1);
     setHasMore(true);
+    setTotalAlerts(null);
+    setTotalPages(null);
   }, [keywordId, alertsFilters]);
 
   useEffect(() => {
@@ -55,9 +59,15 @@ export default function DisplayAlerts({
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
-        if (alertsFilters.platform) queryParams.append("platform", alertsFilters.platform);
-        if (alertsFilters.experience) queryParams.append("experience", alertsFilters.experience);
-        if (alertsFilters.duration) queryParams.append("duration", alertsFilters.duration);
+        if (alertsFilters.platform)
+          queryParams.append("platform", alertsFilters.platform);
+        if (alertsFilters.experience)
+          queryParams.append("experience", alertsFilters.experience);
+        if (alertsFilters.duration)
+          queryParams.append("duration", alertsFilters.duration);
+        if (totalAlerts !== null) queryParams.append("totalAlerts", totalAlerts);
+        if (totalPages !== null) queryParams.append("totalPages", totalPages);
+
         queryParams.append("page", page);
         queryParams.append("limit", 10);
         const res = await fetch(
@@ -75,7 +85,8 @@ export default function DisplayAlerts({
           setAlerts(
             (prev) => (page === 1 ? data.alerts : [...prev, ...data.alerts]) // reset for page 1
           );
-
+          setTotalAlerts(data.total);
+          setTotalPages(data.totalPages);
           setHasMore(page < data.totalPages);
         } else {
           console.error("Failed to fetch alerts");
@@ -141,8 +152,7 @@ export default function DisplayAlerts({
         } else {
           console.error("Failed to unbookmark");
         }
-      }
-      else{
+      } else {
         const res = await fetch(`/api/job-alerts/${alert._id}/bookmark`, {
           method: "POST",
           headers: {
@@ -176,26 +186,41 @@ export default function DisplayAlerts({
     <div>
       {/* Back button */}
       <div className="d-flex gap-2 mb-3">
-      {/* Back Button */}
-      <Button
-        variant="dark"
-        className="d-flex align-items-center"
-        onClick={() => {setAlertsFilters({
-          platform: "",
-          experience: "",
-          duration: "",
-        }); onBackClick();}}
-      >
-        <FaArrowLeft className="me-2" /> Back
-      </Button>
+        {/* Back Button */}
+        <Button
+          className="d-flex align-items-center"
+          onClick={() => {
+            setAlertsFilters({
+              platform: "",
+              experience: "",
+              duration: "",
+            });
+            onBackClick();
+          }}
+          style={{ backgroundColor: '#282E3F', border: 'none' }}
+        >
+          <FaArrowLeft className="me-2" /> Back
+        </Button>
 
-      {/* Filter Button */}
-      <AlertsFilter BACKEND_API_URL={BACKEND_API_URL} setAlertsFilters={setAlertsFilters} alertsFilters={alertsFilters} />
-    </div>
+        {/* Filter Button */}
+        <AlertsFilter
+          BACKEND_API_URL={BACKEND_API_URL}
+          setAlertsFilters={setAlertsFilters}
+          alertsFilters={alertsFilters}
+        />
+      </div>
 
-      <AlertMetricCard BACKEND_API_URL={BACKEND_API_URL} keywordId={keywordId} role={role} email={email} token={token} setAlertsFilters={setAlertsFilters}/>
+      <AlertMetricCard
+        BACKEND_API_URL={BACKEND_API_URL}
+        keywordId={keywordId}
+        role={role}
+        email={email}
+        token={token}
+        setAlertsFilters={setAlertsFilters}
+        alertsFilters={alertsFilters}
+      />
 
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-3">
+      <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: "#282E3F" }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Job Alerts for {formatKeyword(keyword)}
         </h4>
@@ -208,6 +233,7 @@ export default function DisplayAlerts({
             key={`${alert._id}-${index}`}
             ref={isLast ? lastAlertRef : null}
             className="border rounded mb-3 p-3"
+            style={{ backgroundColor: "#EBECF2" }}
           >
             <div
               className="d-flex flex-wrap justify-content-between align-items-center"
@@ -235,10 +261,10 @@ export default function DisplayAlerts({
             <Collapse in={openId === alert._id}>
               <div className="mt-3 position-relative">
                 <button
-                  className="btn btn-light position-absolute top-0 end-0 p-2"
+                  className="btn position-absolute top-0 end-0 p-2"
                   onClick={() => handleBookmark(alert)}
                   style={{
-                    background: "transparent",
+                    backgroundColor: "#EBECF2",
                     border: "none",
                   }}
                 >
@@ -263,16 +289,17 @@ export default function DisplayAlerts({
                     View Job
                   </button>
                 </p>
-                <p>
-                  <strong>Posted On:</strong>{" "}
-                  {formatDateTime(alert.job.time_posted)}
-                </p>
+                {alert.job.time_posted && (
+                  <p>
+                    <strong>Posted On:</strong>{" "}
+                    {formatDateTime(alert.job.time_posted)}
+                  </p>
+                )}
               </div>
             </Collapse>
           </div>
         );
       })}
-
       {loading && (
         <div className="text-center">
           <Spinner animation="border" />

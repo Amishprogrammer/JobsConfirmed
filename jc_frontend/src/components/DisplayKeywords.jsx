@@ -64,7 +64,7 @@ export default function DisplayKeywords({
 
   return (
     <div className="d-flex flex-wrap gap-3 pt-3">
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white">
+      <div className="w-100 border rounded shadow-sm p-2" style={{ backgroundColor: "#282E3F", color: "white" }}>
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           {role === "student" ? "Subscribed" : "Active"} Keywords
         </h4>
@@ -74,7 +74,7 @@ export default function DisplayKeywords({
           <div
             key={k._id}
             className="p-3 border rounded shadow-sm cursor-pointer"
-            style={{ width: "100%" }}
+            style={{ width: "100%", backgroundColor: "#EBECF2" }}
             onClick={() => onKeywordClick(k._id, k.keyword)}
           >
             <div
@@ -105,7 +105,7 @@ export default function DisplayKeywords({
           </div>
         ))
       ) : (
-        <div>No keywords found</div>
+        <div className="d-flex flex-wrap w-100 justify-content-center">No keywords found</div>
       )}
     </div>
   );

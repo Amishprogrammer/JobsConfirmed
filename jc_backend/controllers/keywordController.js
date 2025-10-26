@@ -157,3 +157,20 @@ exports.getUnsubscribedKeywordsByStudent = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+exports.searchKeywords = async (req, res) => {
+  try {
+    const { term } = req.query;
+    if (!term) {
+      return res.status(400).json({ message: "Search term is required" });
+    }
+
+    const keywords = await Keyword.find({
+      keyword: { $regex: term, $options: "i" },
+    });
+
+    res.json({ keywords });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
