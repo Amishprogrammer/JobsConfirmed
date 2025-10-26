@@ -126,6 +126,8 @@ class LinkedInScraper:
                         time.sleep(0.2)
 
                     log.warning(f"done publishing for {company_name}.")
+                    # ✅ Acknowledge message after success
+                    ch.basic_ack(delivery_tag=method.delivery_tag)
                     target_time = datetime.datetime.now(pytz.timezone('Asia/Kolkata')).replace(hour=0, minute=0, second=0, microsecond=0)
                     now = datetime.datetime.now(pytz.timezone('Asia/Kolkata'))
                     if now > target_time:
@@ -133,13 +135,19 @@ class LinkedInScraper:
                     seconds_left = int((target_time - now).total_seconds())
                     self.driver.quit()
                     log.info(f"Waiting for {seconds_left} seconds")
-                    time.sleep(seconds_left)
+                    countdown = seconds_left
+                    while countdown > 0:
+                        hours = countdown // 3600
+                        minutes = (countdown % 3600) // 60
+                        seconds = countdown % 60
+                        print(f"Resuming in {hours:02d}h {minutes:02d}m {seconds:02d}s...")
+                        for x in range(600):
+                            time.sleep(1)
+                        countdown -= 600
                     self.driver, options = create_driver(args.session_id, headless=True)
                     self.published_today = 0
                     use_cookies_or_login(self.driver, args.session_id, options)
 
-                # ✅ Acknowledge message after success
-                ch.basic_ack(delivery_tag=method.delivery_tag)
                 return True
 
 
@@ -148,7 +156,7 @@ class LinkedInScraper:
                 ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
                 return False
 
-        consume_from_queue("companies_queue", callback=handle_company)
+        consume_from_queue("companies_queue", callback=handle_company, heartbeat_interval=600)
 
     def profile_consumer(self, driver):
         """
@@ -177,7 +185,16 @@ class LinkedInScraper:
                     seconds_left = int((target_time - now).total_seconds())
                     self.driver.quit()
                     ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-                    human_sleep(50000,86400)
+                    seconds_left = random.randint(18100,18600)
+                    countdown = seconds_left
+                    while countdown > 0:
+                        hours = countdown // 3600
+                        minutes = (countdown % 3600) // 60
+                        seconds = countdown % 60
+                        print(f"Resuming in {hours:02d}h {minutes:02d}m {seconds:02d}s...")
+                        for x in range(600):
+                            time.sleep(1)
+                        countdown -= 600
                     self.driver, options = create_driver(args.session_id, headless=True)
                     use_cookies_or_login(self.driver, args.session_id, options)
                     DAILY_PROCESS_LIMIT = random.randint(170, 230)
@@ -223,7 +240,7 @@ class LinkedInScraper:
                 ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
                 return False
 
-        consume_from_queue("profiles_queue", callback=handle_profile)
+        consume_from_queue("profiles_queue", callback=handle_profile, heartbeat_interval=600)
 
 
 if __name__ == "__main__":
