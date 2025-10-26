@@ -1,16 +1,16 @@
 # Node modules
-node_modules
+**/node_modules
 npm-debug.log
 
 # Environment files
-.env
-.env.*
+**/.env
+**/.env.*
 
 # Git & docs
 .git
-.gitignore
-*.md
-LICENSE
+**/.gitignore
+**/*.md
+**/LICENSE
 
 # OS/IDE files
 .DS_Store
@@ -19,6 +19,6 @@ LICENSE
 .idea
 
 # Logs & temp
-logs
-*.log
-tmp
+**/logs
+**/*.log
+**/tmp
