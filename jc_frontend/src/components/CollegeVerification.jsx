@@ -8,6 +8,10 @@ export default function CollegeVerification() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tokenFromUrl = params.get("token");
+    if(!tokenFromUrl) {
+      window.location.href = `/`;
+      return;
+    }
     setToken(tokenFromUrl || "");
   }, []);
 
@@ -74,10 +78,9 @@ export default function CollegeVerification() {
       >
         <h1 className="mb-4">Verify {college.name}</h1>
         <Button
-          variant="dark"
           size="lg"
           onClick={handleVerify}
-          style={{ padding: "10px 30px" }}
+          style={{ padding: "10px 30px", backgroundColor: '#282E3F', border: 'none' }}
         >
           Verify your College
         </Button>

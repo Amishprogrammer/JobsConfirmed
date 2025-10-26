@@ -1,0 +1,26 @@
+.editor-content img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.editor-content table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid black;
+}
+
+.editor-content table th {
+  border: 1px solid black;
+  padding: 8px;
+  text-align: left;
+  background-color: #e9ecef;
+  font-weight: bold;
+}
+
+.editor-content table td {
+  border: 1px solid black;
+  padding: 8px;
+  text-align: left;
+  background-color: #f8f9fa;
+}

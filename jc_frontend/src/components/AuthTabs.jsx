@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
+import opaqueLogo from "../assets/logo/opaqueLogo.png";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -89,7 +90,9 @@ export default function AuthTabs() {
     fetch(`${BACKEND_API_URL}/api/professional-levels`)
       .then((res) => res.json())
       .then((data) => setProfessionalLevels(data))
-      .catch((err) => console.error("Error fetching professional levels:", err));
+      .catch((err) =>
+        console.error("Error fetching professional levels:", err)
+      );
   }, [isRegister, BACKEND_API_URL]);
 
   useEffect(() => {
@@ -354,14 +357,23 @@ export default function AuthTabs() {
   return (
     <div
       className="d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100 p-4"
-      style={{ minHeight: "80vh" }}
+      style={{ minHeight: "80vh", backgroundColor: "#EBECF2" }}
     >
+      <div className="mb-2 text-center d-flex align-items-center justify-content-center gap-2">
+        <img src={opaqueLogo} alt="JobsConfirmed Logo" width={40} height={40} />
+        <h2 className="mb-1">JobsConfirmed</h2>
+      </div>
+      <p className="text-muted mb-2 text-center">
+        Empowering Careers, Connecting Futures
+      </p>
       <div className="card p-4 shadow w-100" style={{ maxWidth: "400px" }}>
         <Tabs defaultActiveKey="student" className="mb-3" justify>
           {/* ===================== Student ===================== */}
           <Tab eventKey="student" title="Student">
             <h5 className="text-center mb-3">
-              {isRegister ? "Student Registration" : "Student Login"}
+              {isRegister
+                ? "Register yourself as a student"
+                : "Login with your student account"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
             <Form
@@ -490,7 +502,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="bg-dark border-0 w-100 mb-2">
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>
@@ -499,7 +511,9 @@ export default function AuthTabs() {
           {/* ===================== College ===================== */}
           <Tab eventKey="college" title="College">
             <h5 className="text-center mb-3">
-              {isRegister ? "College Registration" : "College Login"}
+              {isRegister
+                ? "Register yourself as a college"
+                : "Login with your college account"}
             </h5>
             {message && <Alert variant={message.type}>{message.text}</Alert>}
             <Form
@@ -717,7 +731,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="bg-dark border-0 w-100 mb-2">
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>

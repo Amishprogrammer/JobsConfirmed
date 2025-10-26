@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  # --- REDIS SERVICE ---
+  redis:
+    image: redis:8.2.2
+    container_name: jc-redis
+    restart: unless-stopped
+    volumes:
+      - jc-redis-data:/data # Map the named volume to the container's /data directory
+    ports:
+      - "6379:6379"
+    networks:
+      - jc_net # Attach to the custom network
+
+  # --- MONGO SERVICE ---
+  mongo:
+    build: 
+      context: .        # The build context (directory to look for files)
+      dockerfile: Dockerfile.mongo # The specific Dockerfile name
+    container_name: jc-mongo
+    restart: always
+    volumes:
+      - jc-mongo-data:/data/db # Default data directory for MongoDB
+    ports:
+      - "27017:27017" # Default MongoDB port accessible from the host
+    networks:
+      - jc_net
+
+  # --- MINIO SERVICE ---
+  minio:
+    image: minio/minio:latest
+    container_name: jc-minio
+    restart: always
+    ports:
+      # 9000: The main API port for MinIO services and SDKs
+      - "9000:9000"
+      # 9001: The Console/Browser UI port
+      - "9001:9001"
+    environment:
+      # MinIO Access Key (Username)
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      # MinIO Secret Key (Password)
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    # Command to start MinIO server and specify the data storage path
+    command: server /data --console-address ":9001"
+    volumes:
+      # Persistent volume for MinIO data and configuration
+      - jc-minio-data:/data
+    networks:
+      - jc_net
+
+volumes:
+  jc-redis-data: {}
+  jc-mongo-data: {}
+  jc-minio-data: {}
+
+networks:
+  jc_net: # Define the custom network
+    driver: bridge

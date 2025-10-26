@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Badge, Button, Spinner } from "react-bootstrap";
 import { formatKeyword } from "../utils/KeywordFormatter";
-import { FaPlus, FaTimes } from "react-icons/fa";
+import { FaPlus, FaTimes, FaArrowLeft } from "react-icons/fa";
 
 export default function KeywordSubscription({
+  onBack,
   token,
   BACKEND_API_URL,
   email,
@@ -136,15 +137,26 @@ export default function KeywordSubscription({
   if (loading) return <Spinner animation="border" />;
 
   return (
-    <div className="container mt-4">
-      <div className="w-100 border rounded shadow-sm p-2 bg-dark text-white mb-2">
+    <div className="container-fluid mt-4">
+      <Button
+        onClick={onBack}
+        className="mb-3"
+        style={{ backgroundColor: "#282E3F", border: "none" }}
+      >
+        <FaArrowLeft className="me-2" /> Back
+      </Button>
+
+      <div
+        className="w-100 border rounded shadow-sm p-2 text-white mb-2"
+        style={{ backgroundColor: "#282E3F" }}
+      >
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           Manage Your Keyword Subscriptions
         </h4>
       </div>
       <div className="row mt-3">
         {/* College Keywords */}
-        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
+        <div className="col-md-12 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Available Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {collegeKeywords.map((keyword) => (
@@ -165,7 +177,7 @@ export default function KeywordSubscription({
         </div>
 
         {/* Student Keywords */}
-        <div className="col-md-6 border border-dark p-3 shadow-sm m-2 rounded">
+        <div className="col-md-12 border border-dark p-3 shadow-sm m-2 rounded">
           <h5>Subscribed Keywords</h5>
           <div className="d-flex flex-wrap gap-2">
             {studentKeywords.map((keyword) => (
@@ -187,8 +199,13 @@ export default function KeywordSubscription({
       </div>
 
       {/* Submit button */}
-      <div className="mt-4">
-        <Button onClick={handleSubmit} disabled={saving} className="btn-dark">
+      <div className="mt-3 mb-4">
+        <Button
+          onClick={handleSubmit}
+          disabled={saving}
+          className="btn"
+          style={{ backgroundColor: "#282E3F", border: "none" }}
+        >
           {saving ? "Saving..." : "Save Preferences"}
         </Button>
       </div>
