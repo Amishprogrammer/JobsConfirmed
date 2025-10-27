@@ -60,8 +60,8 @@ def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-456
 def collect_job_links_to_db(keywords):
     # session = get_session_with_retries()
     replaced = False
-    for years in range(6, 13):
-        if years>6:
+    for years in range(12, 14):
+        if years>12:
             random_time = random.randint(600,1200)
             time_now = datetime.now(pytz.timezone('Asia/Kolkata')) + timedelta(seconds=random_time)
             log.info(f"Waiting for {random_time} seconds, will start at {time_now}")
@@ -81,9 +81,9 @@ def collect_job_links_to_db(keywords):
                 response, _ = session_get_response('instahyre', session, search_url, log, headers=instahyre_headers, tout=30,json_response=True, rate=1.18)
             instahyre_headers['cookies'] = generate_full_cookie(session)
             instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")
-            meta_data = response.get('meta','')
-            job_lists = response.get('objects')
-            log.info(f"Jobs for exp: {years} are :{job_lists}")
+            meta_data = response.get('meta',{})
+            job_lists = response.get('objects',[])
+            # log.info(f"Jobs for exp: {years} are :{job_lists}")
             for job_details in job_lists:
                 job_doc = {}
                 job_doc['job_title'] = job_details.get('title')
@@ -114,6 +114,9 @@ def collect_job_links_to_db(keywords):
                                 log.info(f"Job alert: {job_alert_doc}")
             if meta_data:
                 next_link = meta_data.get('next')
+                if years == 12 and not replaced:
+                    replaced = True
+                    next_link = next_link.replace('&offset=20', '&offset=780')
                 if next_link:
                     search_url = base_url + next_link
         

@@ -5,6 +5,7 @@ import pika
 import json
 import time
 import os
+import sys
 import requests
 from requests.auth import HTTPBasicAuth
 import logging
@@ -148,7 +149,7 @@ def execute_blocking_task(ch, method, properties, body):
     log.info(f"Worker thread finished and message acknowledged.")
 
 
-def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_interval=300):
+def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_interval=600):
     """
     Start consuming messages from a RabbitMQ queue indefinitely.
     Uses ThreadPoolExecutor to offload blocking work and keep the Pika thread alive.
@@ -176,7 +177,7 @@ def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_inte
             # THE HEARTBEAT FIX: Keep the main Pika thread responsive
             while channel.is_open:
                 connection.process_data_events() 
-                time.sleep(0.01)
+                time.sleep(1)
 
         except (pika.exceptions.StreamLostError, pika.exceptions.AMQPConnectionError, ConnectionAbortedError) as e:
             log.warning(f"[!] Connection lost or failed: {e}. Reconnecting in 5 seconds...")
@@ -193,8 +194,10 @@ def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_inte
                 try:
                     connection.close()
                     log.info("Consumer connection closed cleanly.")
+                    sys.exit(0)
                 except Exception as e:
                     log.error(f"Error closing consumer connection: {e}")
+                    sys.exit(1)
 
 # ------------------------
 # Queue Monitoring (Unchanged)
