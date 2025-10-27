@@ -24,6 +24,10 @@ app.use(cookieParser());
   await connectRedis();
 })();
 
+app.use("/health", (req, res) => {
+  res.status(200).send("Services are up and running!");
+});
+
 const authRoutes = require("./routes/authRoutes");
 app.use("/api/auth", authRoutes);
 
@@ -78,5 +82,5 @@ app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
 const keyRoutes = require("./routes/keyRoutes");
 app.use("/api/keys", keyRoutes);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.APPLICATION_PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
