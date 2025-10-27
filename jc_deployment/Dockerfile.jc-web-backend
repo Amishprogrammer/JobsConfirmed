@@ -24,6 +24,7 @@ RUN npm install --omit=dev
 # 7. Copy rest of the app (excluding unwanted files)
 #    Use .dockerignore to skip .env, node_modules, .gitignore, README files
 COPY ../jc_backend/ ./
+RUN rm ./.env
 
 # 8. Expose port (adjust to your app’s port)
 EXPOSE 5000

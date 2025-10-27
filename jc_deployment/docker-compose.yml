@@ -79,8 +79,7 @@ services:
       - BASE_URL=${BASE_URL}
       - AES_ENCRYPTION_KEY=${AES_ENCRYPTION_KEY}
     volumes:
-      - ./jc_backend:/app:cached
-      - /app/node_modules
+      - jc-web-backend-data:/app
     depends_on:
       - mongo
       - redis
@@ -95,13 +94,8 @@ services:
     restart: always
     ports:
       - "3000:3000"
-    environment:
-      - VITE_BACKEND_URI=${VITE_BACKEND_URI}
-      - VITE_VAPID_PUBLIC_KEY=${VITE_VAPID_PUBLIC_KEY}
-      - VITE_VAPID_PRIVATE_KEY=${VITE_VAPID_PRIVATE_KEY}
-      - VITE_JWT_SECRET=${VITE_JWT_SECRET}
     volumes:
-      - ./jc_frontend/dist:/app/dist
+      - jc-web-app-data:/app
     depends_on:
       - web-backend
     networks:
@@ -111,6 +105,8 @@ volumes:
   jc-redis-data: {}
   jc-mongo-data: {}
   jc-minio-data: {}
+  jc-web-backend-data: {}
+  jc-web-app-data: {}
 
 networks:
   jc_net: # Define the custom network
