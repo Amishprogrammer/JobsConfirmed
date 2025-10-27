@@ -4,7 +4,7 @@ import copy
 import pymongo
 from jc_scripts.core.logger import log
 from bson import ObjectId
-from datetime import datetime
+from datetime import datetime, timezone
 import subprocess
 import time
 import shutil
@@ -189,8 +189,11 @@ def safe_insert(coll_instance, query, data):
     """Insert only if not already present."""
     existing = coll_instance.find_one(query)
     if not existing:
-        data['createdAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
-        data['updatedAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
+        utc_now = datetime.now(timezone.utc)
+        ist = pytz.timezone('Asia/Kolkata')
+        ist_time = utc_now.astimezone(ist)
+        data['createdAt'] = ist_time
+        data['updatedAt'] = ist_time
         log.info(f"Inserting into {coll_instance.name}: {data}")
         return coll_instance.insert_one(data).inserted_id
     return None
@@ -205,9 +208,12 @@ def bulk_insert(coll_instance, data_list, ordered=False):
 
 def upsert(coll_instance, query, data):
     """Update if exists, otherwise insert."""
-    data['updatedAt'] = datetime.now(pytz.timezone('Asia/Kolkata'))
+    utc_now = datetime.now(timezone.utc)
+    ist = pytz.timezone('Asia/Kolkata')
+    ist_time = utc_now.astimezone(ist)
+    data['updatedAt'] = ist_time
     result = coll_instance.update_one(query, {"$set": data}, upsert=True)
-    log.info(f"Upserted {coll_instance} with query {query}: {data}")
+    log.info(f"Upserted {coll_instance.name} with query={query} | data={data}")
     return result.upserted_id or result.modified_count
 
 
