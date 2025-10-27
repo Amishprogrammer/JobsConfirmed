@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>JobsConfirmed Report</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h1 { color: #2c3e50; }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+            text-align: left;
+        }
+        .section {
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <h1>JobsConfirmed Analytics Report</h1>
+    <p><strong>Generated on:</strong> {{ generated_on }}</p>
+
+    <div class="section">
+        <h2>1. Students logged in daily (last 30 days)</h2>
+        {% if students_daily %}
+        <table>
+            <tr><th>User ID</th><th>Day Count</th></tr>
+            {% for s in students_daily %}
+            <tr><td>{{ s.user_id }}</td><td>{{ s.day_count }}</td></tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>No students found.</p>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>2. Unique Login Locations > 50 km</h2>
+        {% if far_locations %}
+        <table>
+            <tr><th>Latitude</th><th>Longitude</th><th>Distance (km)</th></tr>
+            {% for loc in far_locations %}
+            <tr><td>{{ loc.lat }}</td><td>{{ loc.lon }}</td><td>{{ loc.distance_km }}</td></tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>No distant locations found.</p>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>3. Alerts Counts by Timeframe</h2>
+        <table>
+            <tr><th>Timeframe</th><th>Count</th></tr>
+            {% for label, count in alerts_count.items() %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>4. Profiles with Resume Found (by Company)</h2>
+        {% if profiles_resume %}
+        <table>
+            <tr><th>Company</th><th>Count</th></tr>
+            {% for p in profiles_resume %}
+            <tr><td>{{ p._id }}</td><td>{{ p.count }}</td></tr>
+            {% endfor %}
+        </table>
+        {% else %}
+        <p>No profiles found.</p>
+        {% endif %}
+    </div>
+</body>
+</html>

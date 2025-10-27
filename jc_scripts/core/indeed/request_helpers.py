@@ -1,3 +1,21 @@
+import os, tempfile, time, random
+import undetected_chromedriver as uc
+import os
+import pickle
+import time
+import random
+from selenium.webdriver.common.keys import Keys
+import undetected_chromedriver as uc
+from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.webdriver import WebDriver
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, NoSuchElementException, StaleElementReferenceException
+
+from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
+from jc_scripts.core.logger import log
+from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
+import psutil
 import pytz
 import re
 import requests
@@ -291,6 +309,33 @@ def make_request(
     response_to_return['content_type'] = content_type
     return response_to_return
 
+
+# def create_driver(session_id: int = 1, headless: bool = True):
+def create_driver(session_id=1, headless=True):
+    options = uc.ChromeOptions()
+    if headless:
+        options.add_argument("--headless=new")
+        # options.add_argument("--disable-gpu")
+        options.add_argument("--window-size=1920,1080")
+
+    # always unique user-data-dir
+    profile_dir = os.path.join(tempfile.gettempdir(), f"chrome_profile_{session_id}_{int(time.time()*1000)}")
+    os.makedirs(profile_dir, exist_ok=True)
+    options.add_argument(f"--user-data-dir={profile_dir}")
+
+    options.add_argument("--no-sandbox")
+    # options.add_argument("--disable-dev-shm-usage")
+    # options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--disable-infobars")
+    # options.add_argument("--disable-extensions")
+    options.add_argument("--lang=en-US,en")
+    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+
+    # Delay creation slightly if multiple instances
+    time.sleep(random.uniform(1, 3))
+    driver = uc.Chrome(options=options)
+    driver.set_window_size(1920, 1080)
+    return driver, options
 
 # def get_final_response(s, requests_docs, forum, forum_dir, dynamic_payload_args, retry_limit=1):
 #     final_request = None
