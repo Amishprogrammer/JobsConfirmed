@@ -24,6 +24,9 @@ services:
       - jc-mongo-data:/data/db # Default data directory for MongoDB
     ports:
       - "27017:27017" # Default MongoDB port accessible from the host
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
     networks:
       - jc_net
 
@@ -50,10 +53,60 @@ services:
     networks:
       - jc_net
 
+  # --- WEB BACKEND SERVICE ---
+  web-backend:
+    image: jc-web-backend:${BUILD_VERSION}
+    container_name: jc-web-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=${MONGO_URI}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - APPLICATION_PORT=${APPLICATION_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - FRONTEND_URI=${FRONTEND_URI}
+      - FRONTEND_URI_LOCALHOST=${FRONTEND_URI_LOCALHOST}
+      - UPDATES_EMAIL_USER=${UPDATES_EMAIL_USER}
+      - UPDATES_EMAIL_APP_PASS=${UPDATES_EMAIL_APP_PASS}
+      - HELP_EMAIL_USER=${HELP_EMAIL_USER}
+      - HELP_EMAIL_APP_PASS=${HELP_EMAIL_APP_PASS}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
+      - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME}
+      - BASE_URL=${BASE_URL}
+      - AES_ENCRYPTION_KEY=${AES_ENCRYPTION_KEY}
+    volumes:
+      - jc-web-backend-data:/app
+    depends_on:
+      - mongo
+      - redis
+      - minio
+    networks:
+      - jc_net
+
+  # --- WEB APP SERVICE ---
+  web-app:
+    image: jc-web-app:${BUILD_VERSION}
+    container_name: jc-web-app
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - jc-web-app-data:/app
+    depends_on:
+      - web-backend
+    networks:
+      - jc_net
+
 volumes:
   jc-redis-data: {}
   jc-mongo-data: {}
   jc-minio-data: {}
+  jc-web-backend-data: {}
+  jc-web-app-data: {}
 
 networks:
   jc_net: # Define the custom network
