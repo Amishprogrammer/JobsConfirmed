@@ -17,10 +17,12 @@
 - Web Backend : Custom image is built with Dockerfile.jc-web-backend
               : Command to build image to be ran from top level dir as code is in sibling directory
                 - docker build -t jc-web-backend:latest -f jc_deployment/Dockerfile.jc-web-backend .
+                - Add --no-cache to build from scratch
               : environment varibles to be passed at runtime from docker compose file
 
 - Web App : Custom image is built with Dockerfile.jc-web-app
           : Command to build image to be ran from top level dir as code is in sibling directory
             - docker build -t jc-web-app:latest -f jc_deployment/Dockerfile.jc-web-app .
+            - Add --no-cache to build from scratch
           : environment varibles are copied as part of the .env file
             as variables are injected during the build
