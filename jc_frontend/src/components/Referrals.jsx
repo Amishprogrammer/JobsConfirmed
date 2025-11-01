@@ -86,20 +86,15 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
     [loadingCompanies, hasMore]
   );
 
-  const handleJobClick = async (profile) => {
+  const handleProfileClick = async (profile) => {
     try {
-      await fetch(`/api/companies/${profile._id}/click`, {
+      await fetch(`${BACKEND_API_URL}/api/companies/${profile._id}/click`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
           Key: JSON.stringify({ email: email, role: role }),
         },
-        body: JSON.stringify({
-          profileId: profile._id,
-          collegeId: localStorage.getItem("college_id"),
-          email: email,
-        }),
       });
 
       window.open(profile.link, "_blank", "noopener,noreferrer");
@@ -232,7 +227,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
                 style={{ color: "white", cursor: "pointer", backgroundColor: "#282E3F" }}
                 onMouseOver={(e) => (e.currentTarget.style.color = "white")}
                 onMouseOut={(e) => (e.currentTarget.style.color = "white")}
-                onClick={() => handleJobClick(profile)}
+                onClick={() => handleProfileClick(profile)}
               >
                 View Profile
               </a>
