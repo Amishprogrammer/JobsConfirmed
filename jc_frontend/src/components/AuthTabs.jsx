@@ -8,6 +8,8 @@ const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
 export default function AuthTabs() {
   const [isRegister, setIsRegister] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [colleges, setColleges] = useState([]);
   const [message, setMessage] = useState(null);
   const [countries, setCountries] = useState([]);
@@ -130,6 +132,7 @@ export default function AuthTabs() {
   const handleStudentRegister = async (e) => {
     e.preventDefault();
     try {
+      setRegistering(true);
       if (captchaInputStudent.trim() !== captchaValueStudent.trim()) {
         captchaRefStudent.current.regenerate();
         setCaptchaInputStudent("");
@@ -160,6 +163,8 @@ export default function AuthTabs() {
       }
     } catch {
       setMessage({ type: "danger", text: "Network error. Try again." });
+    } finally {
+      setRegistering(false);
     }
   };
 
@@ -188,6 +193,7 @@ export default function AuthTabs() {
     e.preventDefault();
 
     try {
+      setRegistering(true);
       if (captchaInputCollege.trim() !== captchaValueCollege.trim()) {
         captchaRefCollege.current.regenerate();
         setCaptchaInputCollege("");
@@ -224,6 +230,8 @@ export default function AuthTabs() {
       }
     } catch {
       setMessage({ type: "danger", text: "Network error. Try again." });
+    } finally {
+      setRegistering(false);
     }
   };
 
@@ -502,7 +510,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }} disabled={registering || logging}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>
@@ -731,7 +739,7 @@ export default function AuthTabs() {
                   required
                 />
               </Form.Group>
-              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }}>
+              <Button type="submit" className="border-0 w-100 mb-2" style={{ backgroundColor: '#282E3F' }} disabled={registering || logging}>
                 {isRegister ? "Register" : "Login"}
               </Button>
             </Form>

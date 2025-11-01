@@ -1,5 +1,6 @@
 const College = require("../models/College");
 const Student = require("../models/Student");
+const User = require("../models/User");
 const LoginHistory = require("../models/LoginHistory");
 const CollegeHomeContent = require("../models/CollegeHomeContent");
 const bcrypt = require("bcryptjs");
@@ -41,16 +42,14 @@ exports.registerCollege = async (req, res) => {
     }
 
     // Check if email already exists
-    const existing = await College.findOne({ email });
+    const existing = await User.findOne({ email });
     if (existing) {
       return res
         .status(400)
-        .json({ message: "College already registered with this email" });
+        .json({ message: "User already registered with this email" });
     }
-
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-
+    
+    // Create College entry
     const college = new College({
       name,
       college_website,
@@ -65,11 +64,22 @@ exports.registerCollege = async (req, res) => {
       poc_name,
       poc_number,
       range_of_number_of_students,
-      password: hashedPassword,
       token: jwt.sign({ email }, process.env.JWT_SECRET, { expiresIn: "7d" }),
     });
 
     await college.save();
+    
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create User entry
+    const user = new User({
+      email,
+      password: hashedPassword,
+      role: "college",
+      college: college._id,
+    });
+    await user.save();
 
     const collegeHomeContent = new CollegeHomeContent({
       college: college._id,
@@ -165,7 +175,7 @@ exports.getCollegeDetails = async (req, res) => {
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
-    console.log("Fetched college for verification:", college.email);
+    console.log("Fetched college for verification:", college.name);
     if (college.isVerified) {
       return res.status(400).json({ message: "College already verified" });
     }
@@ -193,8 +203,24 @@ exports.verifyCollege = async (req, res) => {
       return res.status(404).json({ message: "College not found" });
     }
 
-    college.isVerified = true;
-    await college.save();
+    let userEmail = "";
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+      if (err) {
+        console.error("Token verification failed:", err.message);
+        return res.status(400).json({ message: "Invalid or expired token" });
+      }
+      userEmail = decoded.email;
+    });
+
+
+    const user = await User.findOne({ email: userEmail, college: college._id, role: "college" });
+    if (!user) {
+      console.error("User not found for college:", college.name);
+      return res.status(404).json({ message: "Associated user not found" });
+    }
+
+    user.isVerified = true;
+    await user.save();
 
     res.json({ message: "College verified successfully" });
   } catch (error) {
