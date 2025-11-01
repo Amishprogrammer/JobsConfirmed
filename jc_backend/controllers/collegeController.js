@@ -46,7 +46,7 @@ exports.registerCollege = async (req, res) => {
     if (existing) {
       return res
         .status(400)
-        .json({ message: "User already registered with this email" });
+        .json({ message: "College already registered with this email." });
     }
     
     // Create College entry
