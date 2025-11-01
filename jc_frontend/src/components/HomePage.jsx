@@ -35,7 +35,6 @@ export default function HomePage() {
           className="btn btn-outline-light mt-5 mb-5"
           onClick={scrollToNextSection}
           style={{
-            transform: "translateX(-50%)",
             alignItems: "center",
             justifyContent: "center",
             width: "40px",
