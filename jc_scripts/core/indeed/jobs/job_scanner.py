@@ -151,14 +151,17 @@ def extract_job_url(redirect_url):
     else:
         return None
 
-def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = '' ,page_number = 0, page = ''):
+def collect_job_links_to_db(driver = None, keyword_id = '' ,page_number = 0, page = ''):
+    if not driver:
+        log.error("Driver not initialized.")
+        return
     keyword = jc_keywords.find_one({'_id': keyword_id}).get('keyword', 'all')
     if not page:
         page_number = jc_keywords.find_one({'_id': keyword_id}).get('indeed_page', 0)
         page = build_indeed_url(keyword, "India", page_number)
-        set_window_topmost_by_title('user',topmost=True,timeout=5)
+        # set_window_topmost_by_title('user',topmost=True,timeout=5)
         driver.get(page)
-        set_window_topmost_by_title('user',topmost=False,timeout=5)
+        # set_window_topmost_by_title('user',topmost=False,timeout=5)
         upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': 0})
     try:
         # driver.get(page)
@@ -253,9 +256,9 @@ def collect_job_links_to_db(driver = create_driver(headless=True), keyword_id = 
             job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword':keyword_id},{'job': job_id, 'keyword':keyword_id})
             if job_alert:
                 count += 1
-        set_window_topmost_by_title(f'{keyword}',topmost=True,timeout=5)
+        # set_window_topmost_by_title(f'{keyword}',topmost=True,timeout=5)
         page = click_page(driver=driver, page_number=page_number)
-        set_window_topmost_by_title(f'{keyword}', topmost=False)
+        # set_window_topmost_by_title(f'{keyword}', topmost=False)
         number = re.search(r'start=(\d+)&', page, re.I)
         if number:
             page_number = str(int(number.group(1)))
