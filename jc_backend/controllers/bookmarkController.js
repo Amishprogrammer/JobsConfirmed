@@ -18,8 +18,8 @@ exports.getBookmarks = async (req, res) => {
           .status(400)
           .json({ message: "Email path parameter is missing." });
       }
-  
-      user = await User.findOne({ email, role });
+
+      const user = await User.findOne({ email, role });
       userId = user ? user._id : null;
   
       if (!userId) {
