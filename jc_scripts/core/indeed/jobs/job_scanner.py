@@ -1,30 +1,44 @@
 import argparse
-import undetected_chromedriver as uc
-from selenium.webdriver.common.by import By
 import re
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException, ElementClickInterceptedException
 import time
 import json
-from urllib.parse import parse_qs, urlparse
 import base64
-from jc_scripts.core.indeed.request_helpers import create_driver
+from urllib.parse import parse_qs, urlparse, urljoin
+
+import cloudscraper  # Replaces selenium/undetected_chromedriver
+from parsel import Selector  # Replaces selenium's find_elements
+from requests.exceptions import RequestException
+
+# --- Assuming these custom modules exist and work as intended ---
+# (If jc_scripts.core.indeed.request_helpers.create_driver was only for selenium,
+# it's no longer needed for the scraper itself, but the callback uses it.)
+# We will replace create_driver with cloudscraper.create_session
 from jc_scripts.core.indeed.queue_helpers import consume_from_queue
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
-from selenium.common.exceptions import WebDriverException
-from jc_scripts.core.indeed.jobs.screen_toggler import set_window_topmost_by_title
-driver = None
-def analyze_page(driver, save_prefix="indeed_block"):
-    html = driver.page_source
-    url = driver.current_url
-    status_hint = "unknown"
+# from jc_scripts.core.indeed.jobs.screen_toggler import set_window_topmost_by_title # Cannot be used
+# --- End of custom modules ---
+
+# Base URL for resolving relative links
+BASE_INDEED_URL = "https://in.indeed.com"
+
+def analyze_page_cloud(html: str, url: str, save_prefix="indeed_block"):
+    """
+    Analyzes static HTML from a failed request to diagnose blocking.
+    Replaces the selenium 'analyze_page'.
+    """
     ts = int(time.time())
-    driver.save_screenshot(f"{save_prefix}_{ts}.png")
-    with open(f"{save_prefix}_{ts}.html", "w", encoding="utf-8") as f:
-        f.write(html)
+    filename = f"{save_prefix}_{ts}.html"
+    
+    try:
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(html)
+    except Exception as e:
+        log.error(f"Could not save block page HTML: {e}")
+
     lowered = html.lower()
+    status_hint = "unknown"
+
     if "captcha" in lowered or "recaptcha" in lowered:
         status_hint = "captcha"
     elif "access denied" in lowered or "blocked" in lowered or "forbidden" in lowered:
@@ -32,31 +46,75 @@ def analyze_page(driver, save_prefix="indeed_block"):
     elif "service temporarily unavailable" in lowered or "503" in lowered:
         status_hint = "service_challenge"
     elif "please enable javascript" in lowered:
-        status_hint = "js_required"
+        status_hint = "js_required" # cloudscraper cannot solve this
     else:
         status_hint = "unknown_or_dynamic"
-    print("URL:", url)
-    print("Likely block type:", status_hint)
-    print("Saved:", f"{save_prefix}_{ts}.png", f"{save_prefix}_{ts}.html")
+
+    log.warning(f"URL: {url}")
+    log.warning(f"Likely block type: {status_hint}")
+    log.warning(f"Saved block page to: {filename}")
     return status_hint
 
+def handle_cloudflare_verification(session, html: str, current_url: str, keyword: str):
+    """
+    Detects Cloudflare or 'Additional Verification Required' pages and handles them.
+    Simulates clicking checkbox + Return Home by resending requests.
+    """
+    lowered = html.lower()
+
+    # Detect the block
+    if (
+        "additional verification required" in lowered
+        or "cloudflare" in lowered
+        or "ray id" in lowered
+        or 'id="returnhome"' in lowered
+    ):
+        log.warning(f"[⚠] Cloudflare verification page detected at {current_url}")
+
+        # Simulate 'Return Home' click
+        home_url = "https://www.indeed.com/"
+        try:
+            session.get(home_url, timeout=10)
+            log.info("[✔] Simulated Return Home click. Retrying search...")
+        except Exception as e:
+            log.error(f"Error visiting home page: {e}")
+            return "blocked"
+
+        # Rebuild the Indeed search URL for retry
+        retry_url = build_indeed_url(keyword, "India", 0)
+        time.sleep(5)
+        try:
+            response = session.get(retry_url, timeout=20)
+            if "additional verification required" in response.text.lower():
+                log.error("[❌] Still blocked after retry. Giving up for now.")
+                analyze_page_cloud(response.text, retry_url)
+                return "blocked"
+            else:
+                log.info("[✔] Successfully bypassed verification page. Resuming scraping.")
+                return response.text  # return new HTML to continue scraping
+        except Exception as e:
+            log.error(f"Retry request failed: {e}")
+            return "blocked"
+
+    return None  # no verification detected
+
+
+# --- Database Collections ---
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs_data = get_jc_collection('jobsconfirmed', 'jobs')
 jc_job_alert = get_jc_collection('jobsconfirmed', 'jobalerts')
+
+# --- Helper Functions (Unchanged) ---
+# These functions are pure Python and remain the same.
 
 def safe_b64decode(data: str) -> dict:
     """Decode base64 (URL-safe) JSON payload safely from Indeed."""
     if not data:
         return {}
-
-    # Convert URL-safe to standard base64 (just in case)
     data = data.replace("-", "+").replace("_", "/")
-
-    # Fix padding
     missing_padding = len(data) % 4
     if missing_padding:
         data += "=" * (4 - missing_padding)
-
     try:
         decoded_bytes = base64.b64decode(data)
         decoded_str = decoded_bytes.decode("utf-8")
@@ -65,25 +123,6 @@ def safe_b64decode(data: str) -> dict:
         log.error(f"Decoding error: {e}")
         return {"raw": data}
 
-def click_page(driver, page_number: int):
-    wait = WebDriverWait(driver, 10)
-    try:
-        # Construct CSS selector or use XPath to match the data-testid attribute
-        page_btn = wait.until(
-            EC.element_to_be_clickable(
-                (By.CSS_SELECTOR, f"a[data-testid='pagination-page-next']")
-            )
-        )
-
-        # driver.execute_script("arguments[0].scrollIntoView(true);", page_btn)
-        page_btn.click()
-        time.sleep(3)
-        log.info(f"Clicked page {page_number}")
-        return driver.current_url
-    except Exception as e:
-        log.error(f"Could not click page {page_number}: {e}")
-        return ''
-
 def parse_job_payload(body: dict) -> dict:
     """Parse the Indeed job payload from autoOpenTwoPaneViewjobResponse."""
     if not body:
@@ -91,9 +130,8 @@ def parse_job_payload(body: dict) -> dict:
     base64_str = body.get("base64EncodedJson")
     return safe_b64decode(base64_str)
 
-jobs_data = []
-
 def build_indeed_url(keyword, location="India", start=0):
+    """Builds the Indeed search URL."""
     base_url = (
         "https://in.indeed.com/jobs?"
         f"q={keyword}"
@@ -107,259 +145,295 @@ def build_indeed_url(keyword, location="India", start=0):
     )
     return base_url
 
-def click_go_home(driver, timeout=10):
-    """
-    Click the 'Go home' anchor on Indeed block page.
-    Tries several fallbacks and uses JS click if necessary.
-    """
-    wait = WebDriverWait(driver, timeout)
-    selectors = [
-        (By.CSS_SELECTOR, 'a[data-tn-element="auth-page-go-home-button-link"]'),
-        (By.CSS_SELECTOR, 'a.dd-privacy-allow'),
-        (By.LINK_TEXT, "Go home"),
-        (By.XPATH, '//a[@data-tn-element="auth-page-go-home-button-link"]'),
-        (By.XPATH, '//a[contains(@class,"dd-privacy-allow") and normalize-space()="Go home"]'),
-    ]
-
-    last_exc = None
-    for by, sel in selectors:
-        try:
-            el = wait.until(EC.element_to_be_clickable((by, sel)))
-            try:
-                el.click()
-                return True
-            except ElementClickInterceptedException:
-                driver.execute_script("arguments[0].click();", el)
-                return True
-        except TimeoutException as e:
-            last_exc = e
-            # try next selector
-    # If nothing worked, raise with helpful info
-    # raise TimeoutException(f"Could not find/click 'Go home' link using selectors. Last error: {last_exc}")
-    return ''
-
 def extract_job_url(redirect_url):
-    # Parse the URL
+    """
+    Extracts the 'jk' parameter from a redirect URL and builds
+    the canonical job URL.
+    """
     parsed_url = urlparse(redirect_url)
-    
-    # Extract the 'jk' parameter
     job_key = parse_qs(parsed_url.query).get('jk', [None])[0]
-    
     if job_key:
-        # Construct the main job URL
         return f"https://in.indeed.com/viewjob?jk={job_key}"
     else:
         return None
 
-def collect_job_links_to_db(driver = None, keyword_id = '' ,page_number = 0, page = ''):
-    if not driver:
-        log.error("Driver not initialized.")
-        return
-    keyword = jc_keywords.find_one({'_id': keyword_id}).get('keyword', 'all')
+# --- Core Scraping Logic (Refactored) ---
+
+def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
+    """
+    Fetches job links from a single Indeed page using cloudscraper and parsel,
+    then recursively follows pagination.
+    """
+    if not session:
+        log.error("Cloudscraper session not initialized.")
+        return False
+
+    keyword_doc = jc_keywords.find_one({'_id': keyword_id})
+    if not keyword_doc:
+        log.error(f"Keyword ID {keyword_id} not found.")
+        return False
+        
+    keyword = keyword_doc.get('keyword', 'all')
+    
     if not page:
-        page_number = jc_keywords.find_one({'_id': keyword_id}).get('indeed_page', 0)
+        page_number = keyword_doc.get('indeed_page', 0)
         page = build_indeed_url(keyword, "India", page_number)
-        # set_window_topmost_by_title('user',topmost=True,timeout=5)
-        driver.get(page)
-        # set_window_topmost_by_title('user',topmost=False,timeout=5)
+        # We start from page 0, or the last saved page
         upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': 0})
+
+    log.info(f"Attempting to scrape page: {page}")
+
     try:
-        # driver.get(page)
-        wait = WebDriverWait(driver, 15)
-        time.sleep(3)
-        driver.execute_script("window.scrollBy(0, 500);")
-        time.sleep(2)
-        driver.execute_script("window.scrollBy(0, document.body.scrollHeight);")
-        time.sleep(5)
-        # Handle optional checkboxes
+        # 1. Fetch the page using cloudscraper
         try:
-            checkbox = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "input[type='checkbox']")))
-            if checkbox:
-                checkbox.click()
-            time.sleep(2)
-            search_btn = wait.until(EC.element_to_be_clickable((By.CSS_SELECTOR, "button[type='submit']")))
-            if search_btn:
-                search_btn.click()
-            time.sleep(2)
-        except Exception as e:
-            # log.error(f"No checkbox/search button: {e}")
-            pass
+            response = session.get(page, timeout=20)
+            html = response.text
+            cf_check = handle_cloudflare_verification(session, html, response.url, keyword)
+            if cf_check == "blocked":
+                return "blocked"
+            elif isinstance(cf_check, str):  # We got fresh HTML after retry
+                html = cf_check
+            response.raise_for_status()  # Raise HTTPError for bad responses (4xx, 5xx)
+        except RequestException as e:
+            log.error(f"Failed to fetch {page}: {e}")
+            analyze_page_cloud(e.response.text if e.response else '', page)
+            return False
+        html = response.text
+        # 2. Parse the HTML content
+        selector = Selector(text=html)
 
-        # Optional return home click
-        try:
-            return_home = wait.until(EC.element_to_be_clickable((By.ID, "returnHome")))
-            if return_home:
-                return_home.click()
-                time.sleep(2)
-        except Exception as e:
-            pass
-
-        # selenium_cookies = driver.get_cookies()
-        # cookies_dict = {c["name"]: c["value"] for c in selenium_cookies}
-
-        # Grab initial data and decode job payload
-        # initial_data = driver.execute_script("return window._initialData;")
-        # job_payload = parse_job_payload(initial_data.get('autoOpenTwoPaneViewjobResponse', {}).get('body'))
-
-        # Extract jobs from page
-            count = 0
-        job_cards = driver.find_elements(By.CSS_SELECTOR, "td.resultContent")
+        # 3. Extract job cards
+        job_cards = selector.css("td.resultContent")
+        
         if not job_cards:
-            analyze_page(driver)
-            if driver.current_url == 'https://in.indeed.com/':
-                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
-                return
+            log.warning("No job cards found on page.")
+            analyze_page_cloud(html, response.url)
+            # Check for redirection to homepage, which can mean the end
+            if response.url == 'https://in.indeed.com/':
+                log.warning("Redirected to homepage. Ending scrape for this keyword.")
+                return "success"
+            # Handle auth-wall redirect (which cloudscraper shouldn't hit, but if it does)
+            if 'secure.indeed.com/auth' in response.url:
+                log.error("Hit an auth wall. Cannot proceed without browser.")
+
+                return "blocked"
+
+        count = 0
         for card in job_cards:
             try:
-                title_el = card.find_element(By.CSS_SELECTOR, "h2.jobTitle a span")
-                title = title_el.get_attribute("title") or title_el.text
-            except Exception:
-                title = ''
+                # Extract data using CSS selectors
+                title = card.css("h2.jobTitle a span::attr(title)").get()
+                if not title:
+                    title = card.css("h2.jobTitle a span::text").get()
+                
+                company = card.css("span[data-testid='company-name']::text").get()
+                location = card.css("div[data-testid='text-location']::text").get()
+                
+                # Get the relative redirect URL and make it absolute
+                job_url_relative = card.css("h2.jobTitle a::attr(href)").get()
+                redirect_url = urljoin(BASE_INDEED_URL, job_url_relative)
+                
+                # Use the existing helper to get the canonical URL
+                job_url = extract_job_url(redirect_url)
 
-            try:
-                company = card.find_element(By.CSS_SELECTOR, "span[data-testid='company-name']").text
-            except Exception:
-                company = ''
-
-            try:
-                location = card.find_element(By.CSS_SELECTOR, "div[data-testid='text-location']").text
-            except Exception:
-                location = ''
-
-            # try:
-            #     job_type = card.find_element(By.CSS_SELECTOR, "ul li").text
-            # except Exception:
-            #     job_type = ''
-
-            try:
-                job_url = card.find_element(By.CSS_SELECTOR, "h2.jobTitle a").get_attribute("href")
-            except Exception:
-                job_url = ''
-            try:
-                metadata_block = card.find_element(By.CSS_SELECTOR, "div.jobMetaDataGroup")
-                metadata_items = metadata_block.find_elements(By.CSS_SELECTOR, "li.metadata div[data-testid='attribute_snippet_testid']")
-                metadata_texts = [item.text.strip() for item in metadata_items if item.text.strip()]
+                metadata_items = card.css("div.jobMetaDataGroup li.metadata div[data-testid='attribute_snippet_testid']::text").getall()
+                metadata_texts = [item.strip() for item in metadata_items if item.strip()]
                 metadata = " | ".join(metadata_texts) if metadata_texts else ''
-            except Exception:
-                metadata = ''
-            job_url = extract_job_url(job_url)
-            job_id = safe_insert(jc_jobs_data,{'job_link': job_url, "source":"Indeed"},{
-                "job_title": title,
-                "company": company,
-                "location": location,
-                "source": "Indeed",
-                "job_link": job_url,
-                "metadata": metadata
-            })
-            if not job_id:
-                job_id = jc_jobs_data.find_one({"job_link": job_url}).get('_id')
-            job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword':keyword_id},{'job': job_id, 'keyword':keyword_id})
-            if job_alert:
-                count += 1
-        # set_window_topmost_by_title(f'{keyword}',topmost=True,timeout=5)
-        page = click_page(driver=driver, page_number=page_number)
-        # set_window_topmost_by_title(f'{keyword}', topmost=False)
-        number = re.search(r'start=(\d+)&', page, re.I)
-        if number:
-            page_number = str(int(number.group(1)))
-            upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
-            if driver.current_url == 'https://in.indeed.com/':
-                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
-                return
-        else:
-            # t%253D
-            number = re.search(r'secure.indeed.com\/auth.*start%\d*D(\d+)%', driver.current_url, re.I)
-            if number:
-                page_number = str(int(number.group(1)))
-                upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
-                set_window_topmost_by_title(f'sign', topmost=True)
-                if click_go_home(driver) == '':
-                    return
-                set_window_topmost_by_title(f'search', topmost=False)
-                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number, page=page)
-                return
-            if driver.current_url == 'https://in.indeed.com/':
-                collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number)
-                return
-            page_number = 0
+
+                if not job_url:
+                    continue # Skip if we couldn't parse a valid job link
+
+                # 4. Save to database (same logic as before)
+                job_id = safe_insert(jc_jobs_data, {'job_link': job_url, "source": "Indeed"}, {
+                    "job_title": title.strip() if title else '',
+                    "company": company.strip() if company else '',
+                    "location": location.strip() if location else '',
+                    "source": "Indeed",
+                    "job_link": job_url,
+                    "metadata": metadata
+                })
+                
+                if not job_id:
+                    job_id = jc_jobs_data.find_one({"job_link": job_url}).get('_id')
+                
+                job_alert = safe_insert(jc_job_alert, {'job': job_id, 'keyword': keyword_id}, {'job': job_id, 'keyword': keyword_id})
+                
+                if job_alert:
+                    count += 1
+            
+            except Exception as e:
+                log.error(f"Error parsing a job card: {e}")
+                
+        log.info(f"Inserted {count} new jobs for keyword '{keyword}'.")
+
+        # 5. Handle Pagination
+        # Instead of clicking, we find the 'next' link's href
+        next_page_link = selector.css("a[data-testid='pagination-page-next']::attr(href)").get()
+
+        if not next_page_link:
+            log.info(f"No 'next page' link found. Finished scraping for keyword '{keyword}'.")
+            return True # Base case for recursion: no more pages
+
+        # Construct the next page URL
+        next_page_url = urljoin(BASE_INDEED_URL, next_page_link)
+        
+        # Extract the 'start' param from the new URL to save it
+        try:
+            parsed_next_url = urlparse(next_page_url)
+            query_params = parse_qs(parsed_next_url.query)
+            new_start_val = int(query_params.get('start', [0])[0])
+            page_number = new_start_val
+        except Exception as e:
+            log.error(f"Could not parse 'start' from next page URL {next_page_url}: {e}")
+            return True# Stop if pagination breaks
+
+        # Stop if we're finding too few jobs (as per original logic)
         if count < 10:
-            log.info(f'\n\nCount was less than 10: {count}')
-            return
-        if page:
-            upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
-            log.info(f"[+] now page is {page}, page number: {page_number}")
-            collect_job_links_to_db(driver = driver,keyword_id=keyword_id, page_number=page_number, page=page)
-            return
+            log.info(f'Count was less than 10 ({count}). Stopping pagination.')
+            return "success"
+
+        # 6. Recurse for the next page
+        upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
+        log.info(f"[+] Found next page. New 'start' is {page_number}. Continuing...")
+        
+        # Add a delay to be respectful to the server
+        time.sleep(3) 
+        
+        collect_job_links_to_db(
+            session=session,
+            keyword_id=keyword_id,
+            page_number=page_number,
+            page=next_page_url
+        )
+
     except Exception as e:
-        log.error(f"Error in scraping: {e}")
-    finally:
-        if driver:
-            driver.quit()
-        else:
-            return
+        log.error(f"Critical error in scraping loop: {e}", exc_info=True)
+        # The 'finally' block from the original is removed.
+        # The session is managed by the 'callback' function.
 
 
-def scrapper(driver, keyword):
+def scrapper(session, keyword):
+    """
+    Main scraper orchestration function.
+    Takes a cloudscraper session instead of a selenium driver.
+    """
     try:
         key_doc = jc_keywords.find_one({"keyword": keyword})
         if not key_doc:
             raise ValueError(f"Keyword '{keyword}' not found in keywords collection. Please insert it first.")
+        
         key_id = key_doc.get("_id")
-        last_page_num = key_doc.get("indeed_page", 0)
-        log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id})")
-        search_key = keyword.strip().split() 
-        collect_job_links_to_db(driver, key_id, last_page_num)
+        last_page_num = key_doc.get("indeed_page", 0) # This is the 'start' parameter
+        
+        log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id}) from start={last_page_num}")
+        
+        # Start the recursive scraping process
+        collect_job_links_to_db(session, key_id, last_page_num)
+        
     except Exception as e:
-        log.error(f"Error in scrapper: {e}")
+        log.error(f"Error in scrapper: {e}", exc_info=True)
 
 
 def callback(ch, method, properties, body):
     """
     Consumer callback function to process messages from RabbitMQ queue.
+    Creates and destroys a cloudscraper session for each message.
     """
-    global driver
-    driver, options = create_driver(headless=False)
+    session = None
     try:
-        # Decode body and load JSON message
+        # Create a new session
+        session = cloudscraper.CloudScraper()
+        
         message = json.loads(body.decode("utf-8"))
-        keywords = message.get("keyword", "")
-        log.info(f" [x] Received: {message}")
-        # Call your scraper or processing function
-        scrapper(driver, keywords)
-        # Acknowledge successful processing
-        log.info(" [✔] Done processing message.")
-        ch.basic_ack(delivery_tag=method.delivery_tag)
-        return True
+        keyword = message.get("keyword", "")
+        log.info(f"[x] Received message for keyword: {keyword}")
+        
+        # Run the scraper
+        result = scrapper(session, keyword)
+
+        # Handle result
+        if result == "blocked":
+            log.warning("Session blocked by authwall or captcha. Restarting session and retrying once.")
+            if session:
+                session.close()
+            time.sleep(5)
+            # Retry once with a fresh session
+            new_session = cloudscraper.CloudScraper()
+            retry_result = scrapper(new_session, keyword)
+            new_session.close()
+            if retry_result == "success":
+                log.info("Retry successful after session restart.")
+                if ch:
+                    ch.basic_ack(delivery_tag=method.delivery_tag)
+            else:
+                log.error("Retry failed. Skipping this message to prevent infinite loop.")
+                if ch:
+                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue= True)  # Skip instead of requeue
+            return
+
+        elif result == "success":
+            log.info(f"[✔] Successfully processed keyword: {keyword}")
+            if ch:
+                ch.basic_ack(delivery_tag=method.delivery_tag)
+        else:
+            log.error(f"Scraper returned error status for keyword: {keyword}. Skipping.")
+            if ch:
+                ch.basic_nack(delivery_tag=method.delivery_tag, requeue= True)  # Skip instead of requeue
 
     except Exception as e:
-        log.error(f"Error processing message: {e}")
-
-        # Negative acknowledge → message will go back to queue
-        # (set requeue=False if you don’t want to retry)
-        driver.quit()
+        log.error(f"Error processing message: {e}", exc_info=True)
+        # This will retry message later, but won't kill the consumer
         if ch and method:
             ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-        return False
+
+    finally:
+        if session:
+            try:
+                session.close()
+            except Exception:
+                pass
 
 
-# testing
-# keyword = input("Enter the keyword: ")
-# if not keyword:
-#     safe_insert(jc_keywords, {'keyword': ''},{'keyword': ''})
-# else:
-#     safe_insert(jc_keywords, {'keyword': keyword},{'keyword': keyword})
-# data = {"keyword": keyword}
-# json_string = json.dumps(data)
-# body = json_string.encode('utf-8')
-# callback(body=body, ch=None, method=None, properties=None)
+# --- Test Runner (Modified) ---
+def run_test():
+    """Run the scraper for a single keyword for testing."""
+    print("--- Running in Test Mode ---")
+    keyword = input("Enter the keyword: ")
+    if not keyword:
+        keyword = "python developer" # Default for testing
+        log.info(f"No keyword entered, using default: '{keyword}'")
+
+    # Ensure keyword is in the DB
+    key_doc = jc_keywords.find_one({'keyword': keyword})
+    if not key_doc:
+        log.info(f"Inserting '{keyword}' into keywords collection.")
+        safe_insert(jc_keywords, {'keyword': keyword}, {'keyword': keyword, 'indeed_page': 0})
+    else:
+        # Reset page number for test
+        upsert(jc_keywords, {'_id': key_doc['_id']}, {'indeed_page': 0})
+
+    # Prepare fake message body
+    data = {"keyword": keyword}
+    json_string = json.dumps(data)
+    body = json_string.encode('utf-8')
+    
+    # Call the callback directly for testing (no RabbitMQ)
+    callback(body=body, ch=None, method=None, properties=None)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run RabbitMQ Indeed scraper consumer")
-    parser.add_argument("--session-id", type=str, default="1", help="Indeed Consumer session ID")
+    parser.add_argument("--session-id", type=str, default="1", help="Session ID (no longer used by cloudscraper)")
+    parser.add_argument("--test", action="store_true", help="Run in local test mode without RabbitMQ")
     args = parser.parse_args()
-    # driver, options = create_driver(session_id=args.session_id, headless=False)
-    args = parser.parse_args()
-    try:
-        consume_from_queue("indeed_scraper_queue", callback=callback)
-    finally:
-        pass
+
+    if args.test:
+        run_test()
+    else:
+        try:
+            log.info("Starting RabbitMQ consumer...")
+            consume_from_queue("indeed_scraper_queue", callback=callback)
+        except Exception as e:
+            log.critical(f"Consumer failed to start: {e}")
+        finally:
+            log.info("Consumer shutting down.")

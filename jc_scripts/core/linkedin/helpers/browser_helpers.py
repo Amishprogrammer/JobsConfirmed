@@ -362,49 +362,45 @@ def use_cookies_or_login(driver, profile, options):
         if not success:
             cleanup_driver(driver)
         return success
-
-def get_scrollable_div(driver, company = False, timeout=10):
+def get_scrollable_div(driver, company=False, timeout=10):
     """
-    Locates the main scrollable <ul> element containing the job cards.
-    Uses a primary selector and a robust fallback if the primary fails.
+    Locates the main scrollable container (<ul> or parent <div>)
+    for job cards on LinkedIn or similar job pages.
+    Returns the element to perform scrolling on.
     """
     try:
-        # NOTE: Your primary strategy is likely to fail due to dynamic/missing classes.
-        # It's kept here for completeness, but the robust fallback is better.
         if company:
+            # Company job listing structure
             scrollable_element = WebDriverWait(driver, timeout).until(
-                EC.presence_of_element_located((
-                    By.CSS_SELECTOR, "ul[role='list']"
-                )))
-        else:
-            scrollable_element = WebDriverWait(driver, timeout).until(
-            EC.presence_of_element_located((
-                By.CSS_SELECTOR, "ul.semantic-search-results-list" 
-            )))
-        log.info("[+] Found scrollable job list <ul> via primary selector.")
-        return scrollable_element
-    except Exception as e:
-        log.warning(f"[-] Primary selector failed: {e}")
-        try:
-            # --- Robust Fallback Strategy: Find a job card (li) and get its parent <ul> ---
-            first_li = WebDriverWait(driver, timeout).until(
-                EC.presence_of_element_located((
-                    By.CSS_SELECTOR, "li[data-occludable-job-id]"
-                ))
+                EC.presence_of_element_located((By.CSS_SELECTOR, "ul[role='list']"))
             )
-            
-            # Navigate from <li> to its parent <ul>, which is the scrollable container.
-            # The original XPath was './parent::ul/parent::div', which is likely the wrapper DIV.
-            # However, in most LinkedIn structures, the <ul> itself is the scrollable element.
-            # We'll use the <ul> as the default scroll element based on common LinkedIn structure.
-            scrollable_ul = first_li.find_element(By.XPATH, "./parent::ul") 
-            
-            log.info("[+] Found scrollable job list <ul> via robust fallback.")
-            return scrollable_ul
-        except Exception as e:
-            log.error(f"[-] FATAL: Could not find scrollable div using any method: {e}")
-        return None
+            log.info("[+] Found scrollable job list <ul> via primary selector (company).")
+            return scrollable_element
+        else:
+            # General job results page
+            first_li = WebDriverWait(driver, timeout).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "li.scaffold-layout__list-item"))
+            )
 
+            # Try to identify the true scrollable container
+            parent_ul = first_li.find_element(By.XPATH, "./parent::ul")
+            # Check if parent <ul> is scrollable
+            is_scrollable = driver.execute_script(
+                "return arguments[0].scrollHeight > arguments[0].clientHeight;", parent_ul
+            )
+
+            if is_scrollable:
+                log.info("[+] Found scrollable <ul> element.")
+                return parent_ul
+            else:
+                # If <ul> itself isn't scrollable, try its parent <div>
+                grandparent_div = parent_ul.find_element(By.XPATH, "./parent::div")
+                log.info("[+] Using parent <div> as scrollable container.")
+                return grandparent_div
+
+    except Exception as e:
+        log.error(f"[-] FATAL: Could not find scrollable container: {e}")
+        return None
 
 def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay=(0.8, 1.6)):
     for _ in range(1):
@@ -428,6 +424,7 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
                     "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
                     scrollable_div, step
                 )
+                # input("Enter to scroll:")
                 log.info(f"[+] Scroll iteration {i+1}/{iterations}")
                 time.sleep(random.uniform(*delay))
         
