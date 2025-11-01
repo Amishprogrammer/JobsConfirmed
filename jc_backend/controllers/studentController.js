@@ -1,5 +1,6 @@
 const Student = require("../models/Student");
 const College = require("../models/College");
+const User = require("../models/User");
 const LoginHistory = require("../models/LoginHistory");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -42,17 +43,26 @@ exports.registerStudent = async (req, res) => {
     } = req.body;
 
     // Check if already exists
-    const existingStudent = await Student.findOne({ email });
-    if (existingStudent) {
-      return res.status(400).json({ message: "Student already registered" });
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: "Student already registered with this email." });
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    const student = new Student({
-      name,
+
+    // Create User entry
+    const user = new User({
       email,
       password: hashedPassword,
+      role: "student",
+      college,
+    });
+    await user.save();
+
+    const student = new Student({
+      user: user._id,
+      name,
       experience_level,
       college,
       linkedin_url,
