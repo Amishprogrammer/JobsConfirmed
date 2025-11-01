@@ -38,15 +38,15 @@ export default function Header() {
           {/* Links on the right */}
           <Navbar.Collapse id="basic-navbar-nav" className="me-4">
             <Nav className="ms-auto">
-              <Nav.Link href="/login" className="text-white ms-4">
+              {/* <Nav.Link href="/login" className="text-white ms-4">
                 Login / Register
-              </Nav.Link>
+              </Nav.Link> */}
               <Nav.Link href="/about" className="text-white ms-4">
                 About
               </Nav.Link>
-              <Nav.Link href="/contact" className="text-white ms-4">
+              {/* <Nav.Link href="/contact" className="text-white ms-4">
                 Contact
-              </Nav.Link>
+              </Nav.Link> */}
             </Nav>
           </Navbar.Collapse>
         </Container>

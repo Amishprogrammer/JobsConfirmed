@@ -6,7 +6,8 @@ import {
   FaNetworkWired,
   FaEye,
   FaTools,
-  FaCheckCircle
+  FaCheckCircle,
+  FaEnvelope
 } from "react-icons/fa";
 import landingPageBackgroundImageForOverlay from "../assets/images/landingPageBackgroundImageForOverlay.png";
 import whyChooseUsImage from "../assets/images/whyChooseUs.jpg";
@@ -42,8 +43,13 @@ export default function AboutUs() {
           }}
         ></div>
         <div style={{ position: "relative", zIndex: 2 }}>
-          <h1 className="display-4 fw-bold">Empowering Careers, Connecting Futures</h1>
-          <p className="lead">We connect students with top opportunities through data aggregation and powerful data-driven insights.</p>
+          <h1 className="display-4 fw-bold">
+            Empowering Careers, Connecting Futures
+          </h1>
+          <p className="lead">
+            We connect students with top opportunities through data aggregation
+            and powerful data-driven insights.
+          </p>
         </div>
       </section>
 
@@ -54,23 +60,28 @@ export default function AboutUs() {
             <Col md={8}>
               <h2 className="fw-bold mb-3">About Our Product</h2>
               <p className="text-muted">
-                Our platform aggregates job openings from multiple sources, helping colleges
-                manage placements efficiently. With our advanced analytics, students can find
-                relevant opportunities faster, and administrators can track progress with ease.
+                Our platform aggregates job openings from multiple sources,
+                helping colleges manage placements efficiently. With our
+                advanced analytics, students can find relevant opportunities
+                faster, and administrators can track progress with ease.
               </p>
             </Col>
           </Row>
         </Container>
       </section>
-        <section className="py-5" style={{ backgroundColor: "#EBECF2" }}>
+      <section className="py-5" style={{ backgroundColor: "#EBECF2" }}>
         <Container>
           <h2 className="text-center fw-bold mb-5">What We Offer</h2>
 
           {/* 1 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <div style={{ textAlign: "center" }} ><FaRocket size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }} >Fastest Access to Job Openings</h4>
+              <div style={{ textAlign: "center" }}>
+                <FaRocket size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Fastest Access to Job Openings
+              </h4>
               <p>
                 As soon as a recruiter posts an opening, our system makes it
                 instantly available to eligible students. This ensures real-time
@@ -93,8 +104,12 @@ export default function AboutUs() {
           {/* 2 */}
           <Row className="align-items-center mb-5 flex-md-row-reverse">
             <Col md={6}>
-              <div style={{ textAlign: "center" }}><FaNetworkWired size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }}>Referral & Networking System</h4>
+              <div style={{ textAlign: "center" }}>
+                <FaNetworkWired size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Referral & Networking System
+              </h4>
               <p>
                 We’ve built a referral ecosystem that integrates with
                 professional networks, helping students:
@@ -123,8 +138,12 @@ export default function AboutUs() {
           {/* 3 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <div style={{ textAlign: "center" }}><FaEye size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }}>Boosted Visibility for Students & Institutions</h4>
+              <div style={{ textAlign: "center" }}>
+                <FaEye size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Boosted Visibility for Students & Institutions
+              </h4>
               <p>
                 We boost student and institutional profiles across industries to
                 improve:
@@ -153,11 +172,13 @@ export default function AboutUs() {
           {/* 4 */}
           <Row className="align-items-center mb-5 flex-md-row-reverse">
             <Col md={6}>
-              <div style={{ textAlign: "center" }}><FaChartLine size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }}>Student Management Dashboard for Colleges</h4>
-              <p>
-                A powerful portal for institutions offering:
-              </p>
+              <div style={{ textAlign: "center" }}>
+                <FaChartLine size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Student Management Dashboard for Colleges
+              </h4>
+              <p>A powerful portal for institutions offering:</p>
               <ul>
                 <li>Day-to-day tracking of student engagement</li>
                 <li>Placement activity insights</li>
@@ -182,8 +203,12 @@ export default function AboutUs() {
           {/* 5 */}
           <Row className="align-items-center mb-5">
             <Col md={6}>
-              <div style={{ textAlign: "center" }}><FaTools size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }}>Resume Upload & Review Tool</h4>
+              <div style={{ textAlign: "center" }}>
+                <FaTools size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Resume Upload & Review Tool
+              </h4>
               <p>
                 Students can upload resumes directly on the portal, allowing
                 placement teams to:
@@ -212,8 +237,12 @@ export default function AboutUs() {
           {/* 6 */}
           <Row className="align-items-center flex-md-row-reverse">
             <Col md={6}>
-              <div style={{ textAlign: "center" }}><FaUsers size={50} className="text-primary mb-3" /></div>
-              <h4 style={{ textAlign: "center" }}>Platform Integration with Top Hiring Channels</h4>
+              <div style={{ textAlign: "center" }}>
+                <FaUsers size={50} className="text-primary mb-3" />
+              </div>
+              <h4 style={{ textAlign: "center" }}>
+                Platform Integration with Top Hiring Channels
+              </h4>
               <p>
                 We bring the best of LinkedIn, InstaHire, and Indeed into one
                 powerful platform — combining job listings, networking, and
@@ -250,13 +279,34 @@ export default function AboutUs() {
             <Col md={6}>
               <h2 className="fw-bold mb-4">Why Choose Us</h2>
               <ul className="list-unstyled">
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Tailored for colleges and universities</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Real-time job aggregation and updates</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Seamless integration and support</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Institutional performance dashboards</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Enhanced placement efficiency</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Data-driven student monitoring</li>
-                <li className="mb-3"><FaCheckCircle className="text-success me-2" /> Custom support for colleges & placement cells</li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Tailored for
+                  colleges and universities
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Real-time job
+                  aggregation and updates
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Seamless
+                  integration and support
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Institutional
+                  performance dashboards
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Enhanced
+                  placement efficiency
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Data-driven
+                  student monitoring
+                </li>
+                <li className="mb-3">
+                  <FaCheckCircle className="text-success me-2" /> Custom support
+                  for colleges & placement cells
+                </li>
               </ul>
             </Col>
           </Row>
@@ -269,11 +319,24 @@ export default function AboutUs() {
         style={{ backgroundColor: "#282E3F" }}
       >
         <Container>
-          <h3 className="fw-bold mb-3">Ready to Transform Your Placement Process?</h3>
-          <p className="mb-4">Let’s work together to make your students career-ready.</p>
-          <Button variant="light" size="lg" href="/contact">
+          <h3 className="fw-bold mb-3">
+            Ready to Transform Your Placement Process?
+          </h3>
+          <p className="mb-4">
+            Let’s work together to make your students career-ready.
+          </p>
+          {/* <Button variant="light" size="lg" href="/contact">
             Contact Us
-          </Button>
+          </Button> */}
+          <p>For any inquiries, please reach out to us by clicking on the below email address.</p>
+          <a
+            href={`https://mail.google.com/mail/?view=cm&to=contact.jobsconfirmed@gmail.com&su=Support%20Request&body=Hi%20Team,%0A%0AWe%20would%20like%20to%20connect%20to%20explore%20the%20product.%0A%0AThank%20you.`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-decoration-none text-white"
+          >
+            contact.jobsconfirmed@gmail.com
+          </a>
         </Container>
       </section>
     </div>

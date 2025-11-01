@@ -62,7 +62,7 @@ export default function App() {
                 </>
               }
             />
-            <Route
+            {/* <Route
               path="/contact"
               element={
                 <>
@@ -71,7 +71,7 @@ export default function App() {
                   <Footer />
                 </>
               }
-            />
+            /> */}
             <Route
               path="/about"
               element={
@@ -82,7 +82,7 @@ export default function App() {
                 </>
               }
             />
-            <Route
+            {/* <Route
               path="/login"
               element={
                 <>
@@ -107,7 +107,7 @@ export default function App() {
                   <InternalHeader /> <CollegeVerification /> <InternalFooter />
                 </>
               }
-            />
+            /> */}
             <Route
               path="*"
               element={
