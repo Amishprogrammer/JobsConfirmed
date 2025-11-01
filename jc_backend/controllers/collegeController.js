@@ -104,66 +104,6 @@ exports.registerCollege = async (req, res) => {
   }
 };
 
-exports.loginCollege = async (req, res) => {
-  try {
-    const { email, password, location, deviceInfo } = req.body;
-    const college = await College.findOne({ email });
-    if (!college) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    if (!college.isVerified) {
-      return res
-        .status(403)
-        .json({ message: "Please verify your email first" });
-    }
-
-    const isMatch = await bcrypt.compare(password, college.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    const token = jwt.sign(
-      { id: college._id, role: "college", email: college.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "12h" }
-    );
-
-    LoginHistory.create({
-      user: college._id,
-      userAgent: deviceInfo?.userAgent || "",
-      platform: deviceInfo?.platform || "",
-      language: deviceInfo?.language || "",
-      screenWidth: deviceInfo?.screenWidth || 0,
-      screenHeight: deviceInfo?.screenHeight || 0,
-      timezone: deviceInfo?.timezone || "",
-      isMobile: deviceInfo?.isMobile || false,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      role: "college",
-      college: college._id,
-    });
-
-    res.json({
-      message: "Login successful",
-      college: {
-        name: college.name,
-        email: college.email,
-        role: "college",
-        token: token,
-        college: college._id,
-      },
-    });
-  } catch (error) {
-    console.error("Login error:", error.message);
-    res.status(500).json({ message: "Error logging in", error: error.message });
-  }
-};
-
-exports.logoutCollege = (req, res) => {
-  res.json({ message: "Logged out successfully" });
-};
-
 exports.getCollegeDetails = async (req, res) => {
   try {
     const { token } = req.params;

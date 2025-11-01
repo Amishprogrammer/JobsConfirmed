@@ -82,63 +82,6 @@ exports.registerStudent = async (req, res) => {
   }
 };
 
-exports.loginStudent = async (req, res) => {
-  try {
-    const { email, password, location, deviceInfo } = req.body;
-    const student = await Student.findOne({ email });
-    if (!student) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    if (!student.isVerified) {
-      return res.status(403).json({ message: "Your account is not verified" });
-    }
-
-    if (student.isBlocked) {
-      return res.status(403).json({ message: "Your account is blocked" });
-    }
-
-    const isMatch = await bcrypt.compare(password, student.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    const token = jwt.sign(
-      { id: student._id, role: "student", email: student.email },
-      process.env.JWT_SECRET,
-      { expiresIn: "12h" }
-    );
-
-    LoginHistory.create({
-      userAgent: deviceInfo?.userAgent || "",
-      platform: deviceInfo?.platform || "",
-      language: deviceInfo?.language || "",
-      screenWidth: deviceInfo?.screenWidth || 0,
-      screenHeight: deviceInfo?.screenHeight || 0,
-      timezone: deviceInfo?.timezone || "",
-      isMobile: deviceInfo?.isMobile || false,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      role: "student",
-      student: student._id,
-      college: student.college,
-    });
-
-    res.json({
-      message: "Login successful",
-      student: {
-        name: student.name,
-        email: student.email,
-        role: "student",
-        token: token,
-        college: student.college,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Error logging in", error: error.message });
-  }
-};
-
 exports.getStudentProfile = async (req, res) => {
   try {
     const { email, role } = req.user;
@@ -158,10 +101,6 @@ exports.getStudentProfile = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: "Error logging in", error: error.message });
   }
-};
-
-exports.logoutStudent = (req, res) => {
-  res.json({ message: "Logged out successfully" });
 };
 
 exports.getPendingVerificationStudents = async (req, res) => {
