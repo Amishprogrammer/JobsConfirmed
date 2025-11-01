@@ -36,7 +36,7 @@ worker_executor = ThreadPoolExecutor(max_workers=1)
 # ------------------------
 # Utility: Connection Helper (Unchanged)
 # ------------------------
-def get_connection(retries=5, delay=5, heartbeat=300, blocked_connection_timeout=600):
+def get_connection(retries=5, delay=5, heartbeat=30, blocked_connection_timeout=120):
     """
     Create a RabbitMQ connection with retry logic and heartbeats.
     """
@@ -149,7 +149,7 @@ def execute_blocking_task(ch, method, properties, body):
     log.info(f"Worker thread finished and message acknowledged.")
 
 
-def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_interval=600):
+def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_interval=300):
     """
     Start consuming messages from a RabbitMQ queue indefinitely.
     Uses ThreadPoolExecutor to offload blocking work and keep the Pika thread alive.
@@ -162,7 +162,7 @@ def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_inte
     while True:
         connection = None
         try:
-            connection = get_connection(heartbeat=heartbeat_interval)
+            connection = get_connection(heartbeat=30, blocked_connection_timeout=120)
             channel = connection.channel()
             channel.queue_declare(queue=queue_name, durable=True)
             channel.basic_qos(prefetch_count=1)

@@ -23,22 +23,26 @@ jc_company = get_jc_collection("jobsconfirmed", "companies")
 DAILY_PROCESS_LIMIT = random.randint(170, 230)
 KEYWORDS = [
     "referral", "recommendation", "recommend someone", "refer", "refer a candidate",
+    "ping me", "ask for referral", "reach out", "contact me", "get in touch","message me", "email me",
     "resume", " cv ", "portfolio", "projects", "work samples",
-    r"(a-zA-Z0-9._%+-)+@(a-zA-Z0-9.-)+\.(a-zA-Z){2,}",
-    r"\+?\d(\d\s.\-){7,}\d"
+    # Regex patterns
+    r"[a-zA-Z0-9\._%+-]+@[a-zA-Z0-9\.-]+\.[a-zA-Z]{2,}",  # email
+    r"\+?\d[\d\s\.\-]{7,}\d"  # phone
 ]
 
 def contains_keyword(text, keywords=KEYWORDS):
     text = text.lower()
     for kw in keywords:
-        # If kw looks like a regex (email), search without \b word boundaries
-        if kw.startswith("(") or "@" in kw:
-            if re.search(kw, text):
+        # Detect if it's a regex pattern
+        if any(ch in kw for ch in ".+*?[]()\\|@"):
+            if re.search(kw, text, flags=re.IGNORECASE):
                 return True
         else:
-            if re.search(rf"\b{re.escape(kw.lower())}\b", text):
+            if re.search(rf"\b{re.escape(kw)}\b", text):
                 return True
     return False
+
+
 class LinkedInScraper:
     """
     A class to manage LinkedIn scraping operations, encapsulating the driver,
@@ -141,9 +145,13 @@ class LinkedInScraper:
                         minutes = (countdown % 3600) // 60
                         seconds = countdown % 60
                         print(f"Resuming in {hours:02d}h {minutes:02d}m {seconds:02d}s...")
-                        for x in range(600):
-                            time.sleep(1)
-                        countdown -= 600
+                        
+                        for x in range(300):
+                            dots = "." * ((x % 6) + 1)
+                            print(f"\rLoading{dots:<6}", end="", flush=True)  # overwrite the same line
+                            time.sleep(1) 
+                        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+                        countdown -= 300
                     self.driver, options = create_driver(args.session_id, headless=True)
                     self.published_today = 0
                     use_cookies_or_login(self.driver, args.session_id, options)
@@ -156,7 +164,7 @@ class LinkedInScraper:
                 ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
                 return False
 
-        consume_from_queue("companies_queue", callback=handle_company, heartbeat_interval=600)
+        consume_from_queue("companies_queue", callback=handle_company)
 
     def profile_consumer(self, driver):
         """
@@ -185,16 +193,19 @@ class LinkedInScraper:
                     seconds_left = int((target_time - now).total_seconds())
                     self.driver.quit()
                     ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-                    seconds_left = random.randint(18100,18600)
+                    seconds_left = random.randint(40100,40600)
                     countdown = seconds_left
                     while countdown > 0:
                         hours = countdown // 3600
                         minutes = (countdown % 3600) // 60
                         seconds = countdown % 60
                         print(f"Resuming in {hours:02d}h {minutes:02d}m {seconds:02d}s...")
-                        for x in range(600):
-                            time.sleep(1)
-                        countdown -= 600
+                        for x in range(300):
+                            dots = "." * ((x % 6) + 1)
+                            print(f"\rLoading{dots:<6}", end="", flush=True)  # overwrite the same line
+                            time.sleep(1) 
+                        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+                        countdown -= 300
                     self.driver, options = create_driver(args.session_id, headless=True)
                     use_cookies_or_login(self.driver, args.session_id, options)
                     DAILY_PROCESS_LIMIT = random.randint(170, 230)
@@ -240,7 +251,7 @@ class LinkedInScraper:
                 ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
                 return False
 
-        consume_from_queue("profiles_queue", callback=handle_profile, heartbeat_interval=600)
+        consume_from_queue("profiles_queue", callback=handle_profile)
 
 
 if __name__ == "__main__":

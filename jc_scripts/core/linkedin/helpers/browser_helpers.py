@@ -64,7 +64,7 @@ def create_driver(session_id: int = 1, headless: bool = False):
     except Exception as e:
         log.warning("⚠️ Auto-detect failed, retrying with explicit version_main")
         # Get Chrome version manually if needed
-        driver = uc.Chrome(version_main=140, options=options)  # adjust if your Chrome is 140.x
+        driver = uc.Chrome(version_main=142, options=options)  # adjust if your Chrome is 140.x
         log.info("✅ Launched Chrome (explicit mode)")
     resolutions = [(1920, 1080), (1366, 768), (1440, 900), (1536, 864)]
     width, height = random.choice(resolutions)
