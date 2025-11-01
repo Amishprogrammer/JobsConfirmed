@@ -2,7 +2,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 50px;
+  min-height: 50px;
   background-color: #282e3f;
   color: white;
   font-family: "Courier New", monospace;
@@ -11,8 +11,10 @@
 
 .typewriter-text {
   border-right: 3px solid white;
-  white-space: nowrap;
-  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  display: inline-block;
   font-size: 2rem;
   animation: blink 0.7s steps(2, start) infinite;
 }
