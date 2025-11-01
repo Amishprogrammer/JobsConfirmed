@@ -72,7 +72,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
     try {
       if (viewedJob.isBookmarked) {
         const res = await fetch(
-          `/api/job-alerts/${viewedJob.jobAlertId._id}/unbookmark`,
+          `${BACKEND_API_URL}/api/job-alerts/${viewedJob.jobAlert._id}/unbookmark`,
           {
             method: "POST",
             headers: {
@@ -80,11 +80,6 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
               Authorization: `Bearer ${token}`,
               Key: JSON.stringify({ email: email, role: role }),
             },
-            body: JSON.stringify({
-              jobId: viewedJob.jobId._id,
-              collegeId: localStorage.getItem("college_id"),
-              email: email,
-            }),
           }
         );
 
@@ -99,7 +94,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
         }
       } else {
         const res = await fetch(
-          `/api/job-alerts/${viewedJob.jobAlertId._id}/bookmark`,
+          `${BACKEND_API_URL}/api/job-alerts/${viewedJob.jobAlert._id}/bookmark`,
           {
             method: "POST",
             headers: {
@@ -108,9 +103,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
               Key: JSON.stringify({ email: email, role: role }),
             },
             body: JSON.stringify({
-              jobId: viewedJob.jobId._id,
-              collegeId: localStorage.getItem("college_id"),
-              email: email,
+              job: viewedJob.job._id,
             }),
           }
         );
@@ -154,12 +147,12 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
                 setOpenId(openId === viewedJob._id ? null : viewedJob._id)
               }
             >
-              <h5 className="mb-0">{viewedJob.jobId.job_title}</h5>
+              <h5 className="mb-0">{viewedJob.job.job_title}</h5>
               <div className="justify-content-right">
                 <Badge bg="info" className="m-2">
-                  {getExperienceLabel(viewedJob.jobAlertId.experience)}
+                  {getExperienceLabel(viewedJob.jobAlert.experience)}
                 </Badge>
-                {viewedJob.jobAlertId.ease && (
+                {viewedJob.jobAlert.ease && (
                   <Badge bg="primary" className="m-2">
                     Easy Apply
                   </Badge>
@@ -180,18 +173,18 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
                   {viewedJob.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
                 </button>
                 <p>
-                  <strong>Source:</strong> {viewedJob.jobId.source}
+                  <strong>Source:</strong> {viewedJob.job.source}
                 </p>
                 <p>
-                  <strong>Company:</strong> {viewedJob.jobId.company}
+                  <strong>Company:</strong> {viewedJob.job.company}
                 </p>
                 <p>
-                  <strong>Location:</strong> {viewedJob.jobId.location}
+                  <strong>Location:</strong> {viewedJob.job.location}
                 </p>
                 <p>
                   <strong>Job Link:</strong>{" "}
                   <a
-                    href={viewedJob.jobId.job_link}
+                    href={viewedJob.job.job_link}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-decoration-none"
@@ -201,7 +194,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role }) {
                 </p>
                 <p>
                   <strong>Posted On:</strong>{" "}
-                  {formatDateTime(viewedJob.jobId.time_posted)}
+                  {formatDateTime(viewedJob.job.time_posted)}
                 </p>
                 <p>
                   <strong>Viewed On:</strong>{" "}
