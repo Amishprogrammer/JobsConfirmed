@@ -1,3 +1,4 @@
+const { mongoose } = require("mongoose");
 const College = require("../models/College");
 const Student = require("../models/Student");
 const User = require("../models/User");
@@ -173,23 +174,9 @@ exports.verifyCollege = async (req, res) => {
 
 exports.getHomeContent = async (req, res) => {
   try {
-    const { email } = req.params;
-    const role = req.user.role;
-
-    let college = null;
-    if(role !== "college") {
-      const student = await Student.findOne({ email });
-      if (!student) {
-        return res.status(404).json({ message: "Student not found" });
-      }
-      college = await College.findOne({ _id: student.college });
-    }
-    else{
-      college = await College.findOne({ email });
-    }
-
+    const { college_id } = req.params;
     const homeContent = await CollegeHomeContent.findOne({
-      college: college._id,
+      college: new mongoose.Types.ObjectId(college_id),
     });
     res.json({ content: homeContent ? homeContent.content : "" });
   } catch (error) {
@@ -202,16 +189,16 @@ exports.getHomeContent = async (req, res) => {
 
 exports.saveHomeContent = async (req, res) => {
   try {
-    const { email } = req.params;
+    const { college_id } = req.params;
     const { content } = req.body;
 
-    const college = await College.findOne({ email });
-    if (!college) {
-      return res.status(404).json({ message: "College not found" });
+    const role = req.user.role;
+    if (role !== "college") {
+      return res.status(403).json({ message: "Not authorized to access this resource" });
     }
 
     const homeContent = await CollegeHomeContent.findOneAndUpdate(
-      { college: college._id },
+      { college: new mongoose.Types.ObjectId(college_id) },
       { content },
       { new: true, upsert: true }
     );

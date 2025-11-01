@@ -14,6 +14,6 @@ router.get("/getCollegeNames", getCollegeNames);
 router.get("/college-with-token/:token", getCollegeDetails);
 router.post("/verify", verifyCollege);
 router.post("/register", registerCollege);
-router.get("/:email/get-home-content", validateAuth, getHomeContent);
-router.post("/:email/save-home-content", validateAuth, saveHomeContent);
+router.get("/:college_id/get-home-content", validateAuth, getHomeContent);
+router.post("/:college_id/save-home-content", validateAuth, saveHomeContent);
 module.exports = router;
