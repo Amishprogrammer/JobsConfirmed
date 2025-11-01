@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Container, Button } from "react-bootstrap";
 
+const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
+
 export default function CollegeVerification() {
   const [token, setToken] = useState("");
   const [college, setCollege] = useState({});
@@ -17,7 +19,7 @@ export default function CollegeVerification() {
 
   useEffect(() => {
     if (!token) return;
-    fetch(`/api/colleges/college-with-token/${token}`)
+    fetch(`${BACKEND_API_URL}/api/colleges/college-with-token/${token}`)
     .then((res) => {
       if (!res.ok) {
         throw new Error(`HTTP error! status: ${res.status}`);
@@ -34,7 +36,7 @@ export default function CollegeVerification() {
 
   const handleVerify = async () => {
     if (!token) return;
-    const res = await fetch(`/api/colleges/verify`, {
+    const res = await fetch(`${BACKEND_API_URL}/api/colleges/verify`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -45,7 +47,7 @@ export default function CollegeVerification() {
     });
     if (res.ok) {
       alert("College verified successfully! You can now log in.");
-      window.location.href = `/`;
+      window.location.href = `/login`;
     } else {
       if (res.status === 400) {
         const error = await res.json();
@@ -89,4 +91,3 @@ export default function CollegeVerification() {
     </Container>
   );
 }
-    

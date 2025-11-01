@@ -2,10 +2,8 @@ const mongoose = require("mongoose");
 
 const studentSchema = new mongoose.Schema(
   {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-
     experience_level: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "ProfessionalLevel",
@@ -26,7 +24,9 @@ const studentSchema = new mongoose.Schema(
     comments: { type: String, default: "" },
     isVerified: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
-    subscribed_keywords: [{ type: mongoose.Schema.Types.ObjectId, ref: "Keyword" }],
+    subscribed_keywords: [
+      { type: mongoose.Schema.Types.ObjectId, ref: "Keyword" },
+    ],
   },
   { timestamps: true }
 );
