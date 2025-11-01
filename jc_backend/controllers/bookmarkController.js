@@ -2,6 +2,7 @@ const Bookmark = require("../models/Bookmark");
 const JobClick = require("../models/JobClick");
 const Student = require("../models/Student");
 const College = require("../models/College");
+const User = require("../models/User");
 
 exports.getBookmarks = async (req, res) => {
   const { page = 1, limit = 10 } = req.query;
@@ -18,13 +19,8 @@ exports.getBookmarks = async (req, res) => {
           .json({ message: "Email path parameter is missing." });
       }
   
-      if (role === "student") {
-        const student = await Student.findOne({ email: email });
-        userId = student ? student._id : null;
-      } else if (role === "college") {
-        const college = await College.findOne({ email: email });
-        userId = college ? college._id : null;
-      }
+      user = await User.findOne({ email, role });
+      userId = user ? user._id : null;
   
       if (!userId) {
         return res.status(404).json({
@@ -36,12 +32,9 @@ exports.getBookmarks = async (req, res) => {
       const limitNum = parseInt(limit, 10) || 10;
       const skip = (pageNum - 1) * limitNum;
   
-      let bookmarks = await Bookmark.find({
-        [role === "student" ? "studentId" : "collegeId"]: userId,
-        role: role,
-      })
-        .populate("jobId")
-        .populate("jobAlertId")
+      let bookmarks = await Bookmark.find({ user: userId })
+        .populate("job")
+        .populate("jobAlert")
         .sort({ bookmarkedAt: -1 })
         .skip(skip)
         .limit(limitNum)
@@ -52,10 +45,7 @@ exports.getBookmarks = async (req, res) => {
         isBookmarked: true
       }));
   
-      const total = await Bookmark.countDocuments({
-        [role === "student" ? "studentId" : "collegeId"]: userId,
-        role: role,
-      });
+      const total = await Bookmark.countDocuments({ user: userId });
   
       res.status(200).json({
         page: pageNum,
