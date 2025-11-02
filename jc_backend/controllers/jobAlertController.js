@@ -112,7 +112,7 @@ exports.getJobAlerts = async (req, res) => {
 
     const query = { keyword: keywordId };
     if (experience) {
-      query.experience = experience;
+      query.experience = Number(experience);
     }
 
     if (duration) {
