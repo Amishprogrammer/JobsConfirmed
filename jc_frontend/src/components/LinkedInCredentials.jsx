@@ -14,7 +14,6 @@ export default function LinkedInCredentials({
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [lastUpdated, setLastUpdated] = useState(null);
   const [alertType, setAlertType] = useState("warning");
 
 // Helpers
@@ -80,8 +79,6 @@ async function encryptAES(plaintext, base64Key) {
 
         const creds = await response.json();
         if (creds && creds.updated_at) {
-          setLastUpdated(creds.updated_at);
-
           const daysSinceUpdate =
             (Date.now() - new Date(creds.updated_at)) / (1000 * 60 * 60 * 24);
 
@@ -156,10 +153,8 @@ async function encryptAES(plaintext, base64Key) {
 
       const creds = await response.json();
       if (creds && creds.updated_at) {
-        setLastUpdated(creds.updated_at);
-
         const daysSinceUpdate =
-          (Date.now() - new Date(lastUpdated)) / (1000 * 60 * 60 * 24);
+          (Date.now() - new Date(creds.updated_at)) / (1000 * 60 * 60 * 24);
 
         if (daysSinceUpdate <= 30) {
           setAlertType("success");

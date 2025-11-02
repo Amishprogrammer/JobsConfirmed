@@ -2,6 +2,7 @@ const Company = require("../models/Company");
 const Profile = require("../models/Profile");
 const Student = require("../models/Student");
 const ProfileClick = require("../models/ProfileClick");
+const User = require("../models/User");
 
 exports.searchCompanies = async (req, res) => {
   try {
@@ -39,27 +40,17 @@ exports.getReferralsByCompany = async (req, res) => {
 
 exports.storeProfileClick = async (req, res) => {
   try {
-    const { profileId } = req.params;
-    const { email, role } = req.user;
-    const { collegeId } = req.body;
-
-    let studentId = null;
-    if (role === "student") {
-      const student = await Student.findOne({ email });
-      studentId = student._id;
-    }
+    const { profile } = req.params;
+    const email = req.user.email;
+    const user = await User.findOne({ email });
 
     query = {
-      profileId,
-      collegeId,
-      ...(role === "student" && studentId ? { studentId } : {}),
+      profile,
+      user: user._id,
     };
 
     const update = {
       $set: { clickedAt: new Date() },
-      $setOnInsert: {
-        role,
-      },
     };
 
     const newClick = await ProfileClick.findOneAndUpdate(query, update, {

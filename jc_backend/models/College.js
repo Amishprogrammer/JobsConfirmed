@@ -24,7 +24,6 @@ const collegeSchema = new mongoose.Schema(
     zip_code: { type: String, required: true },
 
     // Contact info
-    email: { type: String, required: true, unique: true },
     contact: { type: String, required: true },
 
     // Point of Contact
@@ -37,12 +36,6 @@ const collegeSchema = new mongoose.Schema(
       ref: "StudentRange",
       required: true,
     },
-
-    // Auth
-    password: { type: String, required: true },
-
-    // Verification
-    isVerified: { type: Boolean, default: false },
     token: { type: String, required: true },
   },
   { timestamps: true }

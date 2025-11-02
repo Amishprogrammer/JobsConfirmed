@@ -76,7 +76,7 @@ export default function VerifyStudentRegistration({
 
   const updateRegistration = async (student, isAccepted) => {
     try {
-      const res = await fetch(`/api/students/${student._id}/verify`, {
+      const res = await fetch(`${BACKEND_API_URL}/api/students/${student._id}/verify`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
