@@ -17,12 +17,12 @@ export default function DailyLoginBarChart({
   role,
 }) {
   const [loginData, setLoginData] = useState([]);
-
+  const collegeId = localStorage.getItem("college_id");
   useEffect(() => {
     const fetchLoginMetrics = async () => {
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/metrics/students/daily-logins`,
+          `${BACKEND_API_URL}/api/metrics/${collegeId}/students/daily-logins`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

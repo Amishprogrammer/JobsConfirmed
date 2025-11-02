@@ -103,7 +103,7 @@ export default function DisplayAlerts({
 
   const handleJobClick = async (alert) => {
     try {
-      await fetch(`/api/job-alerts/${alert._id}/click`, {
+      await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/click`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -111,10 +111,7 @@ export default function DisplayAlerts({
           Key: JSON.stringify({ email: email, role: role }),
         },
         body: JSON.stringify({
-          jobId: alert.job._id,
-          jobAlertId: alert._id,
-          collegeId: localStorage.getItem("college_id"),
-          email: email,
+          job: alert.job._id,
         }),
       });
 
@@ -128,19 +125,13 @@ export default function DisplayAlerts({
   const handleBookmark = async (alert) => {
     try {
       if (alert.isBookmarked) {
-        const res = await fetch(`/api/job-alerts/${alert._id}/unbookmark`, {
+        const res = await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/unbookmark`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
             Key: JSON.stringify({ email: email, role: role }),
           },
-          body: JSON.stringify({
-            jobId: alert.job._id,
-            jobAlertId: alert._id,
-            collegeId: localStorage.getItem("college_id"),
-            email: email,
-          }),
         });
 
         if (res.ok) {
@@ -153,7 +144,7 @@ export default function DisplayAlerts({
           console.error("Failed to unbookmark");
         }
       } else {
-        const res = await fetch(`/api/job-alerts/${alert._id}/bookmark`, {
+        const res = await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/bookmark`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -161,9 +152,7 @@ export default function DisplayAlerts({
             Key: JSON.stringify({ email: email, role: role }),
           },
           body: JSON.stringify({
-            jobId: alert.job._id,
-            collegeId: localStorage.getItem("college_id"),
-            email: email,
+            job: alert.job._id,
           }),
         });
 

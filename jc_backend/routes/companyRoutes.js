@@ -9,6 +9,6 @@ const validateAuth = require("../middleware/authMiddleware");
 
 router.get("/search", validateAuth, searchCompanies);
 router.get("/:companyId/referrals", validateAuth, getReferralsByCompany);
-router.post("/:profileId/click", validateAuth, storeProfileClick);
+router.post("/:profile/click", validateAuth, storeProfileClick);
 
 module.exports = router;
