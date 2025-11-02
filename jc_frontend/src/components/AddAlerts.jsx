@@ -7,7 +7,7 @@ export default function AddAlerts(props) {
   const [keyword, setKeyword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const keywordRegex = /^[A-Za-z\s#+.-]+$/;
+  const keywordRegex = /^[A-Za-z0-9\s#+.-]+$/;
 
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -78,7 +78,7 @@ export default function AddAlerts(props) {
     setError("");
 
     if (!keywordRegex.test(keyword)) {
-      setError("Keyword can only contain alphabets, spaces, # and +.");
+      setError("Keyword can only contain alphabets, numbers, spaces, # and +.");
       return;
     }
 

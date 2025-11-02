@@ -71,7 +71,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
   const handleBookmark = async (bookmark) => {
     try {
       const res = await fetch(
-        `/api/job-alerts/${bookmark.jobAlertId._id}/unbookmark`,
+        `${BACKEND_API_URL}/api/job-alerts/${bookmark.jobAlert._id}/unbookmark`,
         {
           method: "POST",
           headers: {
@@ -79,11 +79,6 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
             Authorization: `Bearer ${token}`,
             Key: JSON.stringify({ email: email, role: role }),
           },
-          body: JSON.stringify({
-            jobId: bookmark.jobId._id,
-            collegeId: localStorage.getItem("college_id"),
-            email: email,
-          }),
         }
       );
 
@@ -121,12 +116,12 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
                 setOpenId(openId === bookmark._id ? null : bookmark._id)
               }
             >
-              <h5 className="mb-0">{bookmark.jobId.job_title}</h5>
+              <h5 className="mb-0">{bookmark.job.job_title}</h5>
               <div className="justify-content-right">
                 <Badge bg="info" className="m-2">
-                  {getExperienceLabel(bookmark.jobAlertId.experience)}
+                  {getExperienceLabel(bookmark.jobAlert.experience)}
                 </Badge>
-                {bookmark.jobAlertId.ease && (
+                {bookmark.jobAlert.ease && (
                   <Badge bg="primary" className="m-2">
                     Easy Apply
                   </Badge>
@@ -147,18 +142,18 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
                   {bookmark.isBookmarked ? <FaBookmark /> : <FaRegBookmark />}
                 </button>
                 <p>
-                  <strong>Source:</strong> {bookmark.jobId.source}
+                  <strong>Source:</strong> {bookmark.job.source}
                 </p>
                 <p>
-                  <strong>Company:</strong> {bookmark.jobId.company}
+                  <strong>Company:</strong> {bookmark.job.company}
                 </p>
                 <p>
-                  <strong>Location:</strong> {bookmark.jobId.location}
+                  <strong>Location:</strong> {bookmark.job.location}
                 </p>
                 <p>
                   <strong>Job Link:</strong>{" "}
                   <a
-                    href={bookmark.jobId.job_link}
+                    href={bookmark.job.job_link}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-decoration-none"
@@ -168,7 +163,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
                 </p>
                 <p>
                   <strong>Posted On:</strong>{" "}
-                  {formatDateTime(bookmark.jobId.time_posted)}
+                  {formatDateTime(bookmark.job.time_posted)}
                 </p>
                 <p>
                   <strong>Bookmarked On:</strong>{" "}

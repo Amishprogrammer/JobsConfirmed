@@ -40,7 +40,7 @@ export default function Dashboard() {
 
   const navigate = useNavigate();
   const role = localStorage.getItem("role");
-  const user = JSON.parse(localStorage.getItem(role));
+  const user = JSON.parse(localStorage.getItem("user"));
   const token = localStorage.getItem("token");
   const college_id = localStorage.getItem("college_id");
   const { isSubscribed } = usePushNotifications({
@@ -62,15 +62,14 @@ export default function Dashboard() {
   const handleLogout = async () => {
     try {
       const response = await fetch(
-        `${BACKEND_API_URL}/api/${rolePlural}/logout`,
+        `${BACKEND_API_URL}/api/auth/logout`,
         {
           method: "POST",
           credentials: "include",
         }
       );
       if (response.ok) {
-        const role = localStorage.getItem("role");
-        localStorage.removeItem(role);
+        localStorage.removeItem("user");
         localStorage.removeItem("role");
         localStorage.removeItem("token");
         localStorage.removeItem("college_id");

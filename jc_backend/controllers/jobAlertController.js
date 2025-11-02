@@ -4,24 +4,19 @@ const JobClick = require("../models/JobClick");
 const Student = require("../models/Student");
 const Bookmark = require("../models/Bookmark");
 const College = require("../models/College");
+const User = require("../models/User");
 
 exports.storeJobClick = async (req, res) => {
   try {
-    const { jobId, collegeId, email } = req.body;
-    const { jobAlertId } = req.params;
+    const { job } = req.body;
+    const { jobAlert } = req.params;
 
-    const role = req.user.role;
-
-    let studentId = null;
-    if (role === "student") {
-      const student = await Student.findOne({ email });
-      studentId = student ? student._id : null;
-    }
+    const email = req.user.email;
+    const user = await User.findOne({ email });
 
     const query = {
-      jobAlertId,
-      collegeId,
-      ...(role === "student" && studentId ? { studentId } : {}),
+      jobAlert,
+      user: user._id,
     };
 
     const update = {
@@ -29,8 +24,7 @@ exports.storeJobClick = async (req, res) => {
         clickedAt: new Date(),
       },
       $setOnInsert: {
-        jobId,
-        role,
+        job,
       },
     };
 
@@ -49,24 +43,17 @@ exports.storeJobClick = async (req, res) => {
 
 exports.bookmarkJobAlert = async (req, res) => {
   try {
-    const { jobId, collegeId, email } = req.body;
-    const { jobAlertId } = req.params;
+    const { jobAlert } = req.params;
+    const { job } = req.body;
+    const email = req.user.email;
 
-    const role = req.user.role;
-
-    let studentId = null;
-    if (role === "student") {
-      const student = await Student.findOne({ email });
-      studentId = student ? student._id : null;
-    }
+    const user = await User.findOne({ email });
 
     const query = {
-      jobAlertId,
-      collegeId,
-      ...(role === "student" && studentId ? { studentId } : {}),
-      role,
+      jobAlert,
+      job,
+      user: user._id,
       bookmarkedAt: new Date(),
-      jobId,
     };
     const newBookmark = await Bookmark.insertOne(query);
 
@@ -79,22 +66,14 @@ exports.bookmarkJobAlert = async (req, res) => {
 
 exports.unBookmarkJobAlert = async (req, res) => {
   try {
-    const { jobId, collegeId, email } = req.body;
-    const { jobAlertId } = req.params;
+    const { jobAlert } = req.params;
 
-    const role = req.user.role;
-
-    let studentId = null;
-    if (role === "student") {
-      const student = await Student.findOne({ email });
-      studentId = student ? student._id : null;
-    }
+    const email = req.user.email;
+    const user = await User.findOne({ email });
 
     const query = {
-      jobAlertId,
-      collegeId,
-      ...(role === "student" && studentId ? { studentId } : {}),
-      role,
+      jobAlert,
+      user: user._id,
     };
 
     await Bookmark.deleteOne(query);
@@ -122,13 +101,8 @@ exports.getJobAlerts = async (req, res) => {
     let userId = null;
     const skip = (page - 1) * limit;
 
-    if (role === "student") {
-      const student = await Student.findOne({ email: email });
-      userId = student ? student._id : null;
-    } else if (role === "college") {
-      const college = await College.findOne({ email: email });
-      userId = college ? college._id : null;
-    }
+    const user = await User.findOne({ email, role });
+    userId = user ? user._id : null;
 
     if (!userId) {
       return res.status(404).json({
@@ -138,7 +112,7 @@ exports.getJobAlerts = async (req, res) => {
 
     const query = { keyword: keywordId };
     if (experience) {
-      query.experience = experience;
+      query.experience = Number(experience);
     }
 
     if (duration) {
@@ -196,21 +170,12 @@ exports.getJobAlerts = async (req, res) => {
     const alertIds = alerts.map((a) => a._id);
 
     let bookmarks = [];
-    if (role === "student") {
-      bookmarks = await Bookmark.find({
-        role: "student",
-        studentId: userId,
-        jobAlertId: { $in: alertIds },
-      }).select("jobAlertId");
-    } else if (role === "college") {
-      bookmarks = await Bookmark.find({
-        role: "college",
-        collegeId: userId,
-        jobAlertId: { $in: alertIds },
-      }).select("jobAlertId");
-    }
+    bookmarks = await Bookmark.find({
+        user: userId,
+        jobAlert: { $in: alertIds },
+      }).select("jobAlert");
 
-    const bookmarkedAlertIds = bookmarks.map((b) => b.jobAlertId.toString());
+    const bookmarkedAlertIds = bookmarks.map((b) => b.jobAlert.toString());
 
     // Add `isBookmarked` field to each alert
     alerts = alerts.map((alert) => ({
