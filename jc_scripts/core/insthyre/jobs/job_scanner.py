@@ -60,8 +60,8 @@ def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-456
 def collect_job_links_to_db(keywords):
     # session = get_session_with_retries()
     replaced = False
-    for years in range(12, 14):
-        if years>12:
+    for years in range(0, 20):
+        if years>0:
             random_time = random.randint(600,1200)
             time_now = datetime.now(pytz.timezone('Asia/Kolkata')) + timedelta(seconds=random_time)
             log.info(f"Waiting for {random_time} seconds, will start at {time_now}")
@@ -84,6 +84,7 @@ def collect_job_links_to_db(keywords):
             meta_data = response.get('meta',{})
             job_lists = response.get('objects',[])
             # log.info(f"Jobs for exp: {years} are :{job_lists}")
+            count = 20
             for job_details in job_lists:
                 job_doc = {}
                 job_doc['job_title'] = job_details.get('title')
@@ -93,6 +94,7 @@ def collect_job_links_to_db(keywords):
                 job_doc['company'] = job_details.get('employer',{}).get('company_name','').lower()
                 job_id = safe_insert(jc_jobs,{'job_link':job_doc.get('job_link')}, job_doc)
                 if not job_id:
+                    count -= 1
                     job_id = jc_jobs.find_one({'job_link':job_doc.get('job_link')}).get('_id')
                 for key in job_details.get('keywords',[]):
                     keyword_doc = jc_keywords.find_one({'keyword':key.lower()})
@@ -112,11 +114,14 @@ def collect_job_links_to_db(keywords):
                             job_alert_doc['experience'] = int(get_experience_key(years))
                             if safe_insert(jc_jobs_alerts, job_alert_doc,job_alert_doc):
                                 log.info(f"Job alert: {job_alert_doc}")
+            if count == 0:
+                log.info(f"All jobs for exp: {years} are already in DB, moving to next experience level.")
+                break
             if meta_data:
                 next_link = meta_data.get('next')
-                if years == 12 and not replaced:
-                    replaced = True
-                    next_link = next_link.replace('&offset=20', '&offset=780')
+                # if years == 12 and not replaced:
+                #     replaced = True
+                #     next_link = next_link.replace('&offset=20', '&offset=780')
                 if next_link:
                     search_url = base_url + next_link
         
