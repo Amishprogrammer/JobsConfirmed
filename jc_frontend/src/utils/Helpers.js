@@ -17,7 +17,10 @@ professionalLevels.forEach((level) => {
 });
 
 const getExperienceLabel = (exp) => {
-  return experienceMap.get(exp.toString()) || "Unknown";
+  if (exp === null || exp === undefined) {
+    return "Experience Not Specified";
+  }
+  return experienceMap.get(exp.toString()) || "Experience Not Specified";
 };
 
 export { getExperienceLabel };
