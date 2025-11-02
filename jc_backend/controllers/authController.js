@@ -33,7 +33,8 @@ exports.userLogin = async (req, res) => {
         return res.status(403).json({ message: "Your account is blocked" });
       }
 
-      const isMatch = await bcrypt.compare(password, user.password);
+      const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
+      const isMatch = await bcrypt.compare(decodedPassword, user.password);
       if (!isMatch) {
         return res.status(400).json({ message: "Invalid credentials" });
       }

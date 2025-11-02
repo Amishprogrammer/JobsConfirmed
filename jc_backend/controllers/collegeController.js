@@ -60,7 +60,6 @@ exports.registerCollege = async (req, res) => {
       state,
       zip_code,
       country,
-      email,
       contact,
       poc_name,
       poc_number,
@@ -71,7 +70,8 @@ exports.registerCollege = async (req, res) => {
     await college.save();
     
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
+    const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
     // Create User entry
     const user = new User({

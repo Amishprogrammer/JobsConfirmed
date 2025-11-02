@@ -117,6 +117,11 @@ export default function AuthTabs() {
       .catch((err) => console.error("Error fetching countries:", err));
   }, [isRegister, BACKEND_API_URL]);
 
+  const encodePassword = (password) => {
+    // Use btoa to encode the password in base64
+    return btoa(password);
+  };
+
   const [studentData, setStudentData] = useState({
     name: "",
     email: "",
@@ -141,10 +146,12 @@ export default function AuthTabs() {
         setCaptchaInputStudent("");
         throw new Error("Captcha does not match. Please try again.");
       }
+      // Encode password before sending
+      const encodedPassword = encodePassword(studentData.password);
       const res = await fetch(`${BACKEND_API_URL}/api/students/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(studentData),
+        body: JSON.stringify({ ...studentData, password: encodedPassword }),
       });
       const data = await res.json();
       setStudentData({
@@ -202,10 +209,12 @@ export default function AuthTabs() {
         setCaptchaInputCollege("");
         throw new Error("Captcha does not match. Please try again.");
       }
+      // Encode password before sending
+      const encodedPassword = encodePassword(collegeData.password);
       const res = await fetch(`${BACKEND_API_URL}/api/colleges/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(collegeData),
+        body: JSON.stringify({ ...collegeData, password: encodedPassword }),
       });
       const data = await res.json();
       setCollegeData({
@@ -312,7 +321,7 @@ export default function AuthTabs() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: authData.email,
-          password: authData.password,
+          password: encodePassword(authData.password),
           location: location,
           deviceInfo: deviceInfo,
         }),
