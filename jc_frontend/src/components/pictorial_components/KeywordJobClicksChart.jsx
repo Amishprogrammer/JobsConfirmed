@@ -22,12 +22,12 @@ export default function KeywordJobClicksChart({
   role,
 }) {
   const [data, setData] = useState({ top5: [], rest: [] });
-
+  const collegeId = localStorage.getItem("college_id");
   useEffect(() => {
     const fetchKeywordClicks = async () => {
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/metrics/jobs/keyword-clicks`,
+          `${BACKEND_API_URL}/api/metrics/${collegeId}/jobs/keyword-clicks`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

@@ -18,12 +18,10 @@ const loginHistorySchema = new mongoose.Schema(
       enum: ["student", "college"],
       required: true,
     },
-    student: {
+    user: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Student",
-      required: function () {
-        return this.role === "student";
-      },
+      refPath: "User",
+      required: true,
     },
     college: {
       type: mongoose.Schema.Types.ObjectId,

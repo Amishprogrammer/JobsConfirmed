@@ -12,7 +12,7 @@ function ProtectedRoute({ children }) {
       try {
         const token = localStorage.getItem("token");
         const role = localStorage.getItem("role");
-        const data = JSON.parse(localStorage.getItem(role));
+        const data = JSON.parse(localStorage.getItem("user"));
         if (!token) {
           setIsAuthenticated(false);
           return;

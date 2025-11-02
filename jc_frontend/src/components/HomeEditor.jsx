@@ -7,13 +7,14 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
   const [initialData, setInitialData] = useState("");
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const college_id = localStorage.getItem("college_id");
 
   // Fetch content initially
   useEffect(() => {
     const fetchContent = async () => {
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/colleges/${email}/get-home-content`,
+          `${BACKEND_API_URL}/api/colleges/${college_id}/get-home-content`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -38,7 +39,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
   const handleSave = async () => {
     try {
       const res = await fetch(
-        `${BACKEND_API_URL}/api/colleges/${email}/save-home-content`,
+        `${BACKEND_API_URL}/api/colleges/${college_id}/save-home-content`,
         {
           method: "POST",
           headers: {
