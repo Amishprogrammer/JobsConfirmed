@@ -1,6 +1,5 @@
 import os, tempfile, time, random
 import undetected_chromedriver as uc
-import os
 import pickle
 import time
 import random
@@ -315,26 +314,67 @@ def create_driver(session_id=1, headless=True):
     options = uc.ChromeOptions()
     if headless:
         options.add_argument("--headless=new")
-        # options.add_argument("--disable-gpu")
         options.add_argument("--window-size=1920,1080")
-
-    # always unique user-data-dir
-    profile_dir = os.path.join(tempfile.gettempdir(), f"chrome_profile_{session_id}_{int(time.time()*1000)}")
-    os.makedirs(profile_dir, exist_ok=True)
-    options.add_argument(f"--user-data-dir={profile_dir}")
-
-    options.add_argument("--no-sandbox")
-    # options.add_argument("--disable-dev-shm-usage")
-    # options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--disable-infobars")
-    # options.add_argument("--disable-extensions")
-    options.add_argument("--lang=en-US,en")
-    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-
-    # Delay creation slightly if multiple instances
+        
+        # New: Force focus and high-DPI/Retina display rendering
+        options.add_argument("--force-device-scale-factor=1") 
+        options.add_argument("--high-dpi-support=1")
+        options.add_argument("--disable-infobars")
+        options.add_argument("--disable-notifications")
+        options.add_argument("--disable-extensions")
+        options.add_argument("--disable-dev-shm-usage")
+        options.add_argument("--no-sandbox")
+        
+        # New: Simulate a standard scrolling environment
+        options.add_argument("--hide-scrollbars")
+        
+        # New: Try to bypass a flag check
+        options.add_argument("--enable-automation") # Note: This is usually for opposite, but try if uc patches it
+        
+        # Your previous args (keep these)
+        options.add_argument("--disable-blink-features=AutomationControlled")
+        options.add_argument("--lang=en-US,en")
+        options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+        
+    # ... (rest of your profile setup)
+    # ...
+    
+    # Delay creation slightly
     time.sleep(random.uniform(1, 3))
     driver = uc.Chrome(options=options)
-    driver.set_window_size(1920, 1080)
+    
+    # 2. CDP Commands for Overrides (MUST be executed *after* driver creation)
+    if headless:
+        # Override the WebGL/Renderer details (common detection points)
+        # Note: These values should mimic a common, real system (e.g., Windows 10/11)
+        driver.execute_cdp_cmd('Page.addScriptToEvaluateOnNewDocument', {
+            'source': '''
+                Object.defineProperty(navigator, 'webdriver', {
+                    get: () => undefined
+                });
+                
+                // Spoof vendor and renderer for WebGL/Canvas fingerprinting
+                Object.defineProperty(Object.getPrototypeOf(navigator), 'platform', {
+                    get: () => 'Win32'
+                });
+                
+                // Spoof the WebGL renderer string
+                const getParameter = WebGLRenderingContext.prototype.getParameter;
+                WebGLRenderingContext.prototype.getParameter = function(parameter) {
+                    // UNMASKED_VENDOR_WEBGL
+                    if (parameter === 37445) {
+                        return 'Google Inc.';
+                    }
+                    // UNMASKED_RENDERER_WEBGL
+                    if (parameter === 37446) {
+                        // Mimics a real Windows GPU
+                        return 'Google ANGLE';
+                    }
+                    return getParameter(parameter);
+                };
+            '''
+        })
+    
     return driver, options
 
 # def get_final_response(s, requests_docs, forum, forum_dir, dynamic_payload_args, retry_limit=1):
