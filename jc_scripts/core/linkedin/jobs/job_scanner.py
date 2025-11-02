@@ -33,18 +33,23 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
     and inserts a unique job alert into the database for every unique
     combination of job, keyword, and experience filter used to find it.
     """
-    initial_id = scroll_and_click_jobs(driver, iterations=5, delay=(1, 3), jobs=True)
     latest_flag = 'f_TPR=r1800&' if latest else ''
     under_10 = 'f_EA=true&' if under10 else ''
     experience_flag = 'f_E='
     experience_link = experience_flag + "1&"
-    search_url = f"https://www.linkedin.com/jobs/search-results/?{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
-    log.info(f"Navigating to search URL for experience level {x}: {search_url}")
+    search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+    # log.info(f"Navigating to search URL for experience level {x}: {search_url}")
     driver.get(search_url)
     count = 0
-    for x in range(0, 7):
+    for x in range(1, 7):
         experience_link = experience_flag + f"{x}&"
-        search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={"%20".join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
+        human_sleep()
+        log.info(f"Navigating to search URL for experience level {x}: {search_url}")
+        if x > 0:
+            search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+            driver.get(search_url)
+        initial_id = scroll_and_click_jobs(driver, iterations=5, delay=(1, 3), jobs=True)
+        search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}&{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={"%20".join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
         driver.get(search_url)
         if "session_redirect" in driver.current_url:
@@ -67,6 +72,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
             job_cards = driver.find_elements(By.XPATH, "//div[@data-job-id]")
             new_jobs_found = 0
             log.info(f"[+] Number of job_cards on page: {len(job_cards)}")
+            human_sleep(2, 4)
             for card in job_cards:
                 job_objid = None
                 try:
@@ -175,6 +181,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                 log.error(f"[-] Error clicking 'Next page' button: {e}. Ending scrape for this experience level.")
                 break
     log.info(f"Scraping completed for keyword. Total jobs processed: {count}")
+    return True
 
 
 def scrapper(driver, keyword,  latest, under10):
@@ -186,6 +193,7 @@ def scrapper(driver, keyword,  latest, under10):
         log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id})")
         search_key = keyword.strip().split() 
         collect_job_links_to_db(driver, search_key, key_id, latest, under10)
+        return True
     except Exception as e:
         log.error(f"Error in scrapper: {e}")
 
