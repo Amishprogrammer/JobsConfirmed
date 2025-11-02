@@ -4,6 +4,7 @@ const { redisClient } = require("../config/redisClient");
 const LoginHistory = require("../models/LoginHistory");
 const JobClick = require("../models/JobClick");
 const College = require("../models/College");
+const User = require("../models/User");
 
 async function getAlerts(keyword, source = "", duration = 1) {
   const sinceDate = new Date(Date.now() - duration * 60 * 60 * 1000);
@@ -96,8 +97,9 @@ exports.getDailyLoginMetrics = async (req, res) => {
         .json({ message: "Only colleges can access login metrics" });
     }
 
-    const email = req.user.email;
-    const college = await College.findOne({ email });
+    const { collegeId } = req.params;
+
+    const college = await College.findOne({ _id: collegeId });
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
@@ -163,21 +165,25 @@ exports.getKeywordJobClicks = async (req, res) => {
         .status(403)
         .json({ message: "Only colleges can access job click metrics" });
     }
-    const email = req.user.email;
-    const college = await College.findOne({ email });
+    const { collegeId } = req.params;
+    const college = await College.findOne({ _id: collegeId });
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
+
+    // Get all users from this college with role 'student'
+    const students = await User.find({ college: college._id, role: "student" });
+    const studentIds = students.map((s) => s._id);
     // Aggregate job clicks by keyword
     const clicks = await JobClick.aggregate([
       // Join with JobAlert to get jobAlert info
       {
-        $match: { collegeId: college._id, role: "student" },
+        $match: { user: { $in: studentIds } },
       },
       {
         $lookup: {
           from: "jobalerts",
-          localField: "jobAlertId",
+          localField: "jobAlert",
           foreignField: "_id",
           as: "jobAlert",
         },

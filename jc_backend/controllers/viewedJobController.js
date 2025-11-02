@@ -51,7 +51,7 @@ exports.getViewedJobs = async (req, res) => {
     }));
 
     const total = await JobClick.countDocuments({
-      userId: userId,
+      user: userId,
     });
 
     res.status(200).json({
