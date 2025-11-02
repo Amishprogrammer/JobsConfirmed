@@ -13,6 +13,22 @@ services:
     networks:
       - jc_net # Attach to the custom network
 
+  # --- RabbitMQ SERVICE ---
+  rabbitmq:
+    image: rabbitmq:4.2-management        # includes the web management UI
+    container_name: jc-rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"    # main RabbitMQ connection (AMQP)
+      - "15672:15672"  # management UI (HTTP)
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}         # default username
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}     # default password
+    volumes:
+      - jc-rabbitmq-data:/var/lib/rabbitmq    # persist messages and queues
+    networks:
+      - jc_net
+
   # --- MONGO SERVICE ---
   mongo:
     build: 
@@ -84,6 +100,7 @@ services:
       - mongo
       - redis
       - minio
+      - rabbitmq
     networks:
       - jc_net
 
@@ -107,6 +124,7 @@ volumes:
   jc-minio-data: {}
   jc-web-backend-data: {}
   jc-web-app-data: {}
+  jc-rabbitmq-data: {}
 
 networks:
   jc_net: # Define the custom network
