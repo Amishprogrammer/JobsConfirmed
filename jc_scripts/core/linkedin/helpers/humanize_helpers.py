@@ -12,7 +12,7 @@ def human_sleep(a=2, b=5):
     print(f"sleeping for {sleep} seconds")
     time.sleep(sleep)
 
-def human_scroll(driver, steps=3):
+def human_scroll(driver, steps=5):
     """Scroll slowly like a human"""
     log.info(f"Human scrolling {steps} steps")
     for _ in range(steps):

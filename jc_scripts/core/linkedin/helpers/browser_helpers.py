@@ -203,7 +203,7 @@ def collect_profiles_exhaustive(driver, company):
     # Loop to click "Show more results"
     while True:
         try:
-            human_scroll(driver, steps=2)
+            human_scroll(driver)
             show_more_button = WebDriverWait(driver, 5).until(
                 EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
             )
