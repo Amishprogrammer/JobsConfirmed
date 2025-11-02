@@ -109,16 +109,37 @@ exports.getPendingVerificationStudents = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const students = await Student.find({ isVerified: false })
+    const role = req.user.role;
+    if (role !== "college") {
+      return res
+        .status(403)
+        .json({ message: "Only colleges can access this endpoint" });
+    }
+
+    const email = req.user.email;
+    const user = await User.findOne({ email });
+
+    const collegeId = user.college;
+
+    const users = await User.find({ isVerified: false, college: collegeId, role: 'student' })
       .sort({ name: 1 })
       .skip(skip)
       .limit(limit);
 
-    const totalStudents = await Student.countDocuments({ isVerified: false });
+    const userList = users.map(user => user._id);
+    const userIdEmailMap = {};
+    users.forEach(user => {
+      userIdEmailMap[user._id.toString()] = user.email;
+    });
+    const students = await Student.find({ user: { $in: userList } }).lean();
+    students.forEach(student => {
+      student.email = userIdEmailMap[student.user.toString()];
+    });
+    const totalUsers = await User.countDocuments({ isVerified: false, college: collegeId, role: 'student' });
 
     res.json({
       pendingStudents: students,
-      totalPages: Math.ceil(totalStudents / limit),
+      totalPages: Math.ceil(totalUsers / limit),
       currentPage: page,
     });
   } catch (error) {
@@ -138,15 +159,21 @@ exports.verifyStudent = async (req, res) => {
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
-    if (student.isVerified) {
+
+    const user = await User.findOne({ _id: student.user, role: "student" });
+    if (!user) {
+      return res.status(404).json({ message: "Associated user not found" });
+    }
+
+    if (user.isVerified) {
       return res.status(200).json({ message: "Student already verified" });
     }
     if (!isAccepted) {
-      await Student.deleteOne({ _id: studentId });
+      await user.deleteOne({ _id: student.user });
       return res.json({ message: "Student registration rejected and removed" });
     } else {
-      student.isVerified = true;
-      await student.save();
+      user.isVerified = true;
+      await user.save();
       res.json({ message: "Student verified successfully" });
     }
   } catch (error) {
