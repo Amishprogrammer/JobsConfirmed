@@ -1,6 +1,7 @@
 const Keyword = require("../models/Keyword");
 const KeywordCollegeRelation = require("../models/KeywordCollegeRelation");
 const Student = require("../models/Student");
+const User = require("../models/User");
 
 exports.createKeyword = async (req, res) => {
   try {
@@ -87,7 +88,11 @@ exports.getSubscribedKeywordsByStudent = async (req, res) => {
 
     let subscribed_keywords = [];
     if (role === "student") {
-      const student = await Student.findOne({ email });
+      const user = await User.findOne({ email });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const student = await Student.findOne({ user: user._id });
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
@@ -130,7 +135,11 @@ exports.getUnsubscribedKeywordsByStudent = async (req, res) => {
 
     let subscribed_keywords = [];
     if (role === "student") {
-      const student = await Student.findOne({ email });
+      const user = await User.findOne({ email });
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const student = await Student.findOne({ user: user._id });
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
