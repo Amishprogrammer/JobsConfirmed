@@ -16,6 +16,11 @@ professionalLevels.forEach((level) => {
   experienceMap.set(level.value, level.label);
 });
 
+const experienceMapById = new Map();
+professionalLevels.forEach((level) => {
+  experienceMapById.set(level._id.toString(), level.label);
+});
+
 const getExperienceLabel = (exp) => {
   if (exp === null || exp === undefined) {
     return "Experience Not Specified";
@@ -23,4 +28,12 @@ const getExperienceLabel = (exp) => {
   return experienceMap.get(exp.toString()) || "Experience Not Specified";
 };
 
-export { getExperienceLabel };
+const getExperienceLabelById = (id) => {
+  if (id === null || id === undefined) {
+    return "Experience Not Specified";
+  }
+  return experienceMapById.get(id.toString()) || "Experience Not Specified";
+};
+
+
+export { getExperienceLabel, getExperienceLabelById };
