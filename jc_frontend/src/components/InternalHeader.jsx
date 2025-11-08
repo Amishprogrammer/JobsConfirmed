@@ -1,11 +1,13 @@
 import { Navbar, Nav } from "react-bootstrap";
 import logo from "../assets/logo/logo.png";
 
+const token = localStorage.getItem("token");
+
 export default function Header() {
   return (
     <div>
     <Navbar expand="lg" className="shadow-sm px-3 fixed-top" style={{ backgroundColor: '#282E3F' }}>
-      <Navbar.Brand href="/" className="text-white">
+      <Navbar.Brand href= {token ? "/dashboard" : "/"} className="text-white">
         <img
           src={logo}
           alt="MyLogo"
