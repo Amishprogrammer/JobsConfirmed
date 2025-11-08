@@ -2,12 +2,11 @@ import React, { useEffect, useState } from "react";
 import TextEditor from "./TextEditor";
 import "../assets/css/editor-style.css";
 
-export default function HomeEditor({ token, BACKEND_API_URL, email, role }) {
+export default function HomeEditor({ token, BACKEND_API_URL, email, role, college_id }) {
   const [content, setContent] = useState("");
   const [initialData, setInitialData] = useState("");
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const college_id = localStorage.getItem("college_id");
 
   // Fetch content initially
   useEffect(() => {

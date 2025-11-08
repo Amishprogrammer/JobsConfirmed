@@ -15,6 +15,7 @@ export default function AnalyticsDashboard({
   token,
   email,
   role,
+  college_id,
 }) {
   return (
     <div>
@@ -27,12 +28,14 @@ export default function AnalyticsDashboard({
         token={token}
         email={email}
         role={role}
+        college_id={college_id}
       />
       <KeywordJobClicksChart
         BACKEND_API_URL={BACKEND_API_URL}
         token={token}
         email={email}
         role={role}
+        college_id={college_id}
       />
     </div>
   );

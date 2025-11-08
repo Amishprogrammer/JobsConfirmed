@@ -4,7 +4,6 @@ import {
   Bar,
   XAxis,
   YAxis,
-  CartesianGrid,
   Tooltip,
   ResponsiveContainer,
   LabelList,
@@ -15,14 +14,14 @@ export default function DailyLoginBarChart({
   token,
   email,
   role,
+  college_id,
 }) {
   const [loginData, setLoginData] = useState([]);
-  const collegeId = localStorage.getItem("college_id");
   useEffect(() => {
     const fetchLoginMetrics = async () => {
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/metrics/${collegeId}/students/daily-logins`,
+          `${BACKEND_API_URL}/api/metrics/${college_id}/students/daily-logins`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
