@@ -82,6 +82,7 @@ exports.userLogin = async (req, res) => {
           role: user.role,
           token: token,
           college: user.college,
+          permissions: user.permissions || [],
         },
       });
     } catch (error) {

@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema(
     college: { type: mongoose.Schema.Types.ObjectId, ref: "College", required: true },
     isVerified: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
-    permissions: [{ type: mongoose.Schema.Types.ObjectId, ref: "Permission" }, { default: [] }],
+    permissions: [{ type: String }, { default: [] }],
   },
   { timestamps: true }
 );

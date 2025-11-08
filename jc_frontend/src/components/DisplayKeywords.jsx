@@ -3,6 +3,9 @@ import { formatDateTime } from "../utils/DateTimeFormatter";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { Spinner } from "react-bootstrap";
 import { FaTrash } from "react-icons/fa";
+import { lazy } from "react";
+
+const NoPermission = lazy(() => import("./NoPermission"));
 
 export default function DisplayKeywords({
   token,
@@ -12,13 +15,17 @@ export default function DisplayKeywords({
   reloadKeywords,
   email,
   role,
+  user_permissions,
+  no_permission_callback,
 }) {
   const [keywords, setKeywords] = useState([]);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     const fetchKeywords = async () => {
       try {
+        if (!user_permissions.includes("view_keywords")) {
+          return;
+        }
         const response = await fetch(
           `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed`,
           {
@@ -87,8 +94,9 @@ export default function DisplayKeywords({
     }
   };
 
-  // Utility function (can be defined outside your component)
-
+  if (!user_permissions.includes("view_keywords")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
   return (
     <div className="d-flex flex-wrap gap-3 pt-3">
       <div

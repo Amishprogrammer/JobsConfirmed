@@ -9,6 +9,7 @@ const mongoose = require("mongoose");
 const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
 const LinkedInCreds = require("../models/LinkedInCreds");
+const Permission = require("../models/Permission");
 const crypto = require("crypto");
 
 // AES Decryption function
@@ -52,12 +53,17 @@ exports.registerStudent = async (req, res) => {
     const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
     const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
+    // Create Permission entries for the student
+    const basicPermissions = await Permission.find({ role: { $in: ["student", "all"] }, type: "basic" });
+    const permissionKeys = basicPermissions.map(perm => perm.key);
+
     // Create User entry
     const user = new User({
       email,
       password: hashedPassword,
       role: "student",
       college,
+      permissions: permissionKeys,
     });
     await user.save();
 

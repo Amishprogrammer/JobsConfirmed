@@ -1,13 +1,17 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, lazy } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaTimes, FaCheck } from "react-icons/fa";
 import { getExperienceLabelById } from "../utils/Helpers";
+
+const NoPermission = lazy(() => import("./NoPermission"));
 
 export default function VerifyStudentRegistration({
   token,
   BACKEND_API_URL,
   email,
   role,
+  user_permissions,
+  no_permission_callback
 }) {
   const [pendingStudents, setPendingStudents] = useState([]);
   const [page, setPage] = useState(1);
@@ -39,6 +43,9 @@ export default function VerifyStudentRegistration({
 
   useEffect(() => {
     const fetchPendingStudents = async () => {
+      if(!user_permissions.includes("verify_student_registrations")){
+        return;
+      }
       setLoading(true);
       try {
         const res = await fetch(
@@ -97,6 +104,10 @@ export default function VerifyStudentRegistration({
       console.error(err);
     }
   };
+
+  if (!user_permissions.includes("verify_student_registrations")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
 
   return (
     <div>
