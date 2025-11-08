@@ -116,12 +116,28 @@ exports.getCollegeDetails = async (req, res) => {
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
-    console.log("Fetched college for verification:", college.name);
-    if (college.isVerified) {
+    let userEmail = "";
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+      if (err) {
+        console.error("Token verification failed:", err.message);
+        return res.status(400).json({ message: "Invalid or expired token" });
+      }
+      userEmail = decoded.email;
+    });
+
+    const user = await User.findOne({ email: userEmail, college: college._id, role: "college" });
+    if (!user) {
+      console.error("User not found for college:", college.name);
+      return res.status(404).json({ message: "Associated user not found" });
+    }
+
+    if (user.isVerified) {
       return res.status(400).json({ message: "College already verified" });
     }
+
     res.json({ college });
   } catch (error) {
+    console.error("Error fetching college details:", error.message);
     res
       .status(500)
       .json({

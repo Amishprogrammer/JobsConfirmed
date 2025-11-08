@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Keyword = require("../models/Keyword");
 const KeywordCollegeRelation = require("../models/KeywordCollegeRelation");
 const Student = require("../models/Student");
@@ -179,6 +180,43 @@ exports.searchKeywords = async (req, res) => {
     });
 
     res.json({ keywords });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteSubscribedKeyword = async (req, res) => {
+  try {
+    const { collegeId, keywordId } = req.params;
+    if (!collegeId || !keywordId) {
+      return res
+        .status(400)
+        .json({ message: "collegeId and keywordId are required" });
+    }
+
+    const existingRelation = await KeywordCollegeRelation.findOne({
+      keyword: new mongoose.Types.ObjectId(keywordId),
+      college: new mongoose.Types.ObjectId(collegeId),
+    });
+
+    if (!existingRelation) {
+      return res
+        .status(404)
+        .json({ message: "This Keyword is not subscribed by the college" });
+    }
+
+    await Student.updateMany(
+      { college: new mongoose.Types.ObjectId(collegeId), subscribed_keywords: existingRelation.keyword },
+      { $pull: { subscribed_keywords: existingRelation.keyword } }
+    );
+
+    await KeywordCollegeRelation.deleteOne({
+      keyword: new mongoose.Types.ObjectId(keywordId),
+      college: new mongoose.Types.ObjectId(collegeId),
+    });
+
+    res.json({ message: "Subscribed keyword deleted successfully" });
+
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

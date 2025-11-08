@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Form, Spinner, Modal, Alert } from "react-bootstrap";
 import { FaArrowLeft, FaTimes, FaDownload, FaUpload } from "react-icons/fa";
-import { getExperienceLabel } from "../utils/Helpers";
+import { getExperienceLabelById } from "../utils/Helpers";
 
 export default function StudentManagement({
   onBack,
@@ -296,7 +296,7 @@ export default function StudentManagement({
           </p>
           <p>
             <strong>Experience Level:</strong>{" "}
-            {getExperienceLabel(selectedStudentDetails.experience_level)}
+            {getExperienceLabelById(selectedStudentDetails.experience_level)}
           </p>
           <p>
             <strong>LinkedIn:</strong>{" "}
