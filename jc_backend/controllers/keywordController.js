@@ -3,36 +3,50 @@ const Keyword = require("../models/Keyword");
 const KeywordCollegeRelation = require("../models/KeywordCollegeRelation");
 const Student = require("../models/Student");
 const User = require("../models/User");
+const College = require("../models/College");
+
+const getKeywordLimitForCollege = async (collegeId) => {
+  const college = await College.findById(collegeId);
+  return college ? college.keyword_limit : null;
+}
 
 exports.createKeyword = async (req, res) => {
   try {
     let { keyword, collegeId } = req.body;
+    
     keyword = keyword.trim().toLowerCase();
     if (!keyword || !collegeId) {
       return res
-        .status(400)
-        .json({ message: "Keyword and collegeId are required" });
+      .status(400)
+      .json({ message: "Keyword and collegeId are required" });
     }
-
+    
     // Find if keyword already exists
     let existingKeyword = await Keyword.findOne({ keyword: keyword });
-
+    
     // If keyword doesn't exist, create it
     if (!existingKeyword) {
       existingKeyword = new Keyword({ keyword });
       await existingKeyword.save();
     }
-
+    
     // Check if relation already exists
     const existingRelation = await KeywordCollegeRelation.findOne({
       keyword: existingKeyword._id,
       college: collegeId,
     });
-
+    
     if (existingRelation) {
       return res
-        .status(400)
-        .json({ message: "This keyword is already added for the college" });
+      .status(400)
+      .json({ message: "This keyword is already added for the college" });
+    }
+    
+    const keywordLimit = await getKeywordLimitForCollege(collegeId);
+    const existingRelationsCount = await KeywordCollegeRelation.countDocuments({ college: collegeId });
+
+    if (keywordLimit !== null && existingRelationsCount >= keywordLimit) {
+      return res.status(400).json({ message: `Keyword limit of ${keywordLimit} reached, cannot add more keywords.` });
     }
 
     // Create relation
@@ -118,7 +132,13 @@ exports.getSubscribedKeywordsByStudent = async (req, res) => {
       updatedAt: rel.keyword.updatedAt,
     }));
 
-    res.json({ keywords });
+    if (role === "student") {
+      return res.json({ keywords });
+    }
+    const keywordLimit = await getKeywordLimitForCollege(collegeId);
+    const totalSubscribed = keywords.length;
+
+    res.json({ keywords, totalSubscribed, keywordLimit });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
