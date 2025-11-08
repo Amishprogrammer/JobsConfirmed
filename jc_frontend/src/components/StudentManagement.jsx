@@ -9,6 +9,7 @@ export default function StudentManagement({
   BACKEND_API_URL,
   email,
   role,
+  college_id,
 }) {
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");

@@ -8,6 +8,7 @@ export default function CollegeAdministration({
   BACKEND_API_URL,
   email,
   role,
+  college_id,
 }) {
   const [activeSection, setActiveSection] = useState(null);
 
@@ -26,6 +27,7 @@ export default function CollegeAdministration({
         BACKEND_API_URL={BACKEND_API_URL}
         email={email}
         role={role}
+        college_id={college_id}
       />
     );
   }
