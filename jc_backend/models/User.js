@@ -4,6 +4,7 @@ const USER_ROLES = ["student", "college", "admin"];
 
 const userSchema = new mongoose.Schema(
   {
+    name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true },
     role: { type: String, enum: USER_ROLES, required: true },

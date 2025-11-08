@@ -80,6 +80,7 @@ exports.registerCollege = async (req, res) => {
 
     // Create User entry
     const user = new User({
+      name,
       email,
       password: hashedPassword,
       role: "college",
