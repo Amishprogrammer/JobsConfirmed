@@ -73,6 +73,7 @@ export default function Dashboard() {
         localStorage.removeItem("role");
         localStorage.removeItem("token");
         localStorage.removeItem("college_id");
+        loacalStorage.removeItem("user_permissions");
         navigate("/");
       } else {
         console.error("Logout failed");
