@@ -18,10 +18,36 @@ export default function StudentManagement({
   const [selectedStudentDetails, setSelectedStudentDetails] = useState(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showCommentsModal, setShowCommentsModal] = useState(false);
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [updatedDetails, setUpdatedDetails] = useState({});
   const [comments, setComments] = useState("");
+  const [modifiedPermissions, setModifiedPermissions] = useState([]);
+  const [allPermissions, setAllPermissions] = useState([]);
+
+  useEffect(() => {
+    const fetchAllPermissions = async () => {
+      try {
+        const res = await fetch(
+          `${BACKEND_API_URL}/api/permissions/get-permissions?role_type=student&permission_type=all`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+          }
+        );
+        const data = await res.json();
+        setAllPermissions(data.permissions || []);
+      } catch (err) {
+        console.error("Error fetching all permissions:", err);
+      }
+    };
+
+    fetchAllPermissions();
+  }, [BACKEND_API_URL, token, email, role]);
 
   useEffect(() => {
     const delayDebounce = setTimeout(() => {
@@ -77,6 +103,7 @@ export default function StudentManagement({
       );
       const data = await res.json();
       setSelectedStudentDetails(data);
+      setModifiedPermissions(data.permissions || []);
     } catch (err) {
       console.error("Error fetching student details:", err);
     }
@@ -179,7 +206,10 @@ export default function StudentManagement({
       );
       const data = await res.json();
       if (res.ok) {
-        setSelectedStudentDetails({ ...selectedStudentDetails, comments: comments });
+        setSelectedStudentDetails({
+          ...selectedStudentDetails,
+          comments: comments,
+        });
         setComments(comments);
         setTimeout(() => {
           setShowCommentsModal(false);
@@ -187,6 +217,46 @@ export default function StudentManagement({
       }
     } catch (err) {
       console.error("Error updating comments:", err);
+    }
+  };
+
+  const handleUpdatePermissions = async () => {
+    try {
+      const res = await fetch(
+        `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            permissions: modifiedPermissions,
+          }),
+        }
+      );
+      if (res.ok) {
+        setSelectedStudentDetails({
+          ...selectedStudentDetails,
+          permissions: modifiedPermissions,
+        });
+        setTimeout(() => {
+          setShowPermissionsModal(false);
+        }, 1500);
+      }
+    } catch (err) {
+      console.error("Error updating permissions:", err);
+    }
+  };
+
+  const handleToggle = (key) => {
+    if (modifiedPermissions.includes(key)) {
+      setModifiedPermissions(
+        modifiedPermissions.filter((perm) => perm !== key)
+      );
+    } else {
+      setModifiedPermissions([...modifiedPermissions, key]);
     }
   };
 
@@ -625,6 +695,84 @@ export default function StudentManagement({
                   }
                 >
                   Update Comments
+                </Button>
+              </Modal.Footer>
+            </Modal>
+          )}
+          <Button
+            onClick={() => {
+              setShowPermissionsModal(true);
+            }}
+            style={{
+              backgroundColor: "#282E3F",
+              color: "#fff",
+              border: "none",
+            }}
+            className="ms-2"
+          >
+            Manage Permissions
+          </Button>
+          {showPermissionsModal && (
+            <Modal
+              show={showPermissionsModal}
+              onHide={() => {
+                setShowPermissionsModal(false);
+              }}
+              backdrop="static"
+              keyboard={false}
+              centered
+            >
+              <Modal.Header>
+                <Modal.Title>Manage Student Permissions</Modal.Title>
+                <FaTimes
+                  className="ms-auto"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setShowPermissionsModal(false);
+                  }}
+                />
+              </Modal.Header>
+              <Modal.Body>
+                <div className="list-group">
+                  {allPermissions.map((perm) => (
+                    <label
+                      key={perm._id}
+                      className="list-group-item d-flex align-items-center"
+                    >
+                      <input
+                        type="checkbox"
+                        className="form-check-input me-2"
+                        checked={modifiedPermissions.includes(perm.key)}
+                        onChange={() => handleToggle(perm.key)}
+                      />
+                      <div>
+                        <strong>{perm.name}</strong>
+                        <div className="text-muted small">
+                          {perm.description}
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setShowPermissionsModal(false);
+                  }}
+                >
+                  Close
+                </Button>
+                <Button
+                  variant="dark"
+                  onClick={handleUpdatePermissions}
+                  disabled={
+                    JSON.stringify(modifiedPermissions.sort()) ===
+                    JSON.stringify(selectedStudentDetails.permissions.sort())
+                  }
+                >
+                  Update Permissions
                 </Button>
               </Modal.Footer>
             </Modal>

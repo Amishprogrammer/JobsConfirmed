@@ -82,5 +82,9 @@ app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
 const keyRoutes = require("./routes/keyRoutes");
 app.use("/api/keys", keyRoutes);
 
+const permissionRoutes = require("./routes/permissionRoutes");
+app.use("/api/permissions", permissionRoutes);
+
 const PORT = process.env.APPLICATION_PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+
