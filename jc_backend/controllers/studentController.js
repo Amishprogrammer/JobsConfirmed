@@ -59,6 +59,7 @@ exports.registerStudent = async (req, res) => {
 
     // Create User entry
     const user = new User({
+      name,
       email,
       password: hashedPassword,
       role: "student",
@@ -413,8 +414,9 @@ exports.updateStudentDetails = async (req, res) => {
     Object.assign(student, remainingBody);
     await student.save();
     const user = await User.findOne({ _id: student.user });
-    if (email && user && user.email !== email) {
+    if (email && user && (user.email !== email || user.name !== remainingBody.name)) {
       user.email = email;
+      user.name = remainingBody.name;
       await user.save();
     }
     res.json({ message: "Student details updated successfully", student });
