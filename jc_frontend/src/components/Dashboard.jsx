@@ -43,6 +43,9 @@ export default function Dashboard() {
   const user = JSON.parse(localStorage.getItem("user"));
   const token = localStorage.getItem("token");
   const college_id = localStorage.getItem("college_id");
+  const user_permissions = JSON.parse(
+    localStorage.getItem("user_permissions") || "[]"
+  );
   const { isSubscribed } = usePushNotifications({
     vapidPublicKey: vapidPublicKey,
     backendUrl: BACKEND_API_URL,
@@ -73,7 +76,7 @@ export default function Dashboard() {
         localStorage.removeItem("role");
         localStorage.removeItem("token");
         localStorage.removeItem("college_id");
-        loacalStorage.removeItem("user_permissions");
+        localStorage.removeItem("user_permissions");
         navigate("/");
       } else {
         console.error("Logout failed");
@@ -112,6 +115,7 @@ export default function Dashboard() {
                 BACKEND_API_URL={BACKEND_API_URL}
                 email={user.email}
                 role={role}
+                user_permissions={user_permissions}
               />
             ) : (
               <>
@@ -123,6 +127,7 @@ export default function Dashboard() {
                     BACKEND_API_URL={BACKEND_API_URL}
                     setReloadKeywords={setReloadKeywords}
                     email={user.email}
+                    user_permissions={user_permissions}
                   />
                 )}
                 <DisplayKeywords
@@ -133,6 +138,8 @@ export default function Dashboard() {
                   reloadKeywords={reloadKeywords}
                   email={user.email}
                   role={role}
+                  user_permissions={user_permissions}
+                  no_permission_callback={setActiveTab}
                 />
               </>
             )}
@@ -145,6 +152,8 @@ export default function Dashboard() {
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
             role={role}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
           />
         );
       case "viewedJobs":
@@ -154,6 +163,8 @@ export default function Dashboard() {
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
             role={role}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
           />
         );
       case "bookmarks":
@@ -163,6 +174,8 @@ export default function Dashboard() {
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
             role={role}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
           />
         );
       case "administration":
@@ -191,6 +204,8 @@ export default function Dashboard() {
             email={user.email}
             role={role}
             college_id={college_id}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
           />
         );
       default:

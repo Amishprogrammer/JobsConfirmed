@@ -4,6 +4,7 @@ const Student = require("../models/Student");
 const User = require("../models/User");
 const LoginHistory = require("../models/LoginHistory");
 const CollegeHomeContent = require("../models/CollegeHomeContent");
+const Permission = require("../models/Permission");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { sendCollegeVerificationEmail } = require("../service/emailService");
@@ -73,12 +74,17 @@ exports.registerCollege = async (req, res) => {
     const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
     const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
+    // Create Permission entries for the college
+    const basicPermissions = await Permission.find({ role: { $in: ["college", "all"] }, type: "basic" });
+    const permissionKeys = basicPermissions.map(perm => perm.key);
+
     // Create User entry
     const user = new User({
       email,
       password: hashedPassword,
       role: "college",
       college: college._id,
+      permissions: permissionKeys,
     });
     await user.save();
 
