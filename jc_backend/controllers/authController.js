@@ -12,7 +12,7 @@ exports.validateAuth = (req, res) => {
       id: req.user.id,
       role: req.user.role,
       email: req.user.email,
-      name: req.user.name,
+      permissions: req.user.permissions,
     },
   });
 };
@@ -40,7 +40,7 @@ exports.userLogin = async (req, res) => {
       }
   
       const token = jwt.sign(
-        { id: user._id, role: user.role, email: user.email },
+        { id: user._id, role: user.role, email: user.email, permissions: user.permissions || [] },
         process.env.JWT_SECRET,
         { expiresIn: "12h" }
       );
@@ -82,6 +82,7 @@ exports.userLogin = async (req, res) => {
           role: user.role,
           token: token,
           college: user.college,
+          permissions: user.permissions || [],
         },
       });
     } catch (error) {
