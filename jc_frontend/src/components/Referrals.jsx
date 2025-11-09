@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy } from "react";
 import { Form, Spinner } from "react-bootstrap";
 
-export default function Referrals({ token, BACKEND_API_URL, email, role }) {
+const NoPermission = lazy(() => import("./NoPermission"));
+
+export default function Referrals({ token, BACKEND_API_URL, email, role, user_permissions, no_permission_callback }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
@@ -115,6 +117,10 @@ export default function Referrals({ token, BACKEND_API_URL, email, role }) {
   const onlyKeepSelectedCompany = (company) => {
     setCompanies([company]);
   };
+
+  if (!user_permissions.includes("view_referrals")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
 
   return (
     <div>

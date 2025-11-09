@@ -98,14 +98,16 @@ exports.getDailyLoginMetrics = async (req, res) => {
     }
 
     const { collegeId } = req.params;
+    let { duration } = req.query;
+    duration = parseInt(duration);
 
     const college = await College.findOne({ _id: collegeId });
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const xDaysAgo = new Date(Date.now() - duration * 24 * 60 * 60 * 1000);
     const objectIdFromDate = new mongoose.Types.ObjectId(
-      Math.floor(thirtyDaysAgo.getTime() / 1000).toString(16) +
+      Math.floor(xDaysAgo.getTime() / 1000).toString(16) +
         "0000000000000000"
     );
 
@@ -139,7 +141,7 @@ exports.getDailyLoginMetrics = async (req, res) => {
     const dateMap = new Map(dailyLogins.map((d) => [d.date, d.Logins]));
 
     for (
-      let d = new Date(thirtyDaysAgo);
+      let d = new Date(xDaysAgo);
       d <= endDate;
       d.setDate(d.getDate() + 1)
     ) {

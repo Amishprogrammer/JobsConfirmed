@@ -336,6 +336,7 @@ export default function AuthTabs() {
       localStorage.setItem("role", data.user.role);
       localStorage.setItem("token", data.user.token);
       localStorage.setItem("college_id", data.user.college);
+      localStorage.setItem("user_permissions", JSON.stringify(data.user.permissions || []));
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
