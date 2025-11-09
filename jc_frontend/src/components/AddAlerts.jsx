@@ -70,7 +70,6 @@ export default function AddAlerts(props) {
     skipNextEffect.current = true
     setKeyword(selectedKeyword);
     setShowDropdown(false);
-    onKeywordSelect?.(selectedKeyword);
   };
 
   const handleAddKeyword = async () => {
@@ -117,6 +116,10 @@ export default function AddAlerts(props) {
       setError("Something went wrong. Please try again.");
     }
   };
+
+  if (!props.user_permissions.includes("add_keywords")) {
+    return null;
+  }
 
   return (
     <div>

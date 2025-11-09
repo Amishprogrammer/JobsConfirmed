@@ -1,20 +1,24 @@
 import { useState } from "react";
 import { lazy } from "react";
 const StudentManagement = lazy(() => import("./StudentManagement"));
+const ManageTeam = lazy(() => import("./ManageTeam"));
 const AnalyticsDashboard = lazy(() => import("./AnalyticsDashboard"));
+
 
 export default function CollegeAdministration({
   token,
   BACKEND_API_URL,
   email,
   role,
+  college_id,
 }) {
   const [activeSection, setActiveSection] = useState(null);
 
   // Map section names to components
   const sections = {
     StudentManagement,
-    AnalyticsDashboard
+    AnalyticsDashboard,
+    ManageTeam,
   };
 
   if (activeSection) {
@@ -26,6 +30,7 @@ export default function CollegeAdministration({
         BACKEND_API_URL={BACKEND_API_URL}
         email={email}
         role={role}
+        college_id={college_id}
       />
     );
   }

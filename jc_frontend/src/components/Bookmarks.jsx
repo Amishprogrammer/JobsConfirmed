@@ -3,8 +3,11 @@ import { Badge, Collapse, Spinner } from "react-bootstrap";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 import { FaBookmark, FaRegBookmark } from "react-icons/fa";
+import { lazy } from "react";
 
-export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
+const NoPermission = lazy(() => import("./NoPermission"));
+
+export default function Bookmarks({ token, BACKEND_API_URL, email, role, user_permissions, no_permission_callback }) {
   const [bookmarks, setBookmarks] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -35,6 +38,9 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
 
   useEffect(() => {
     const fetchBookmarks = async () => {
+      if (!user_permissions.includes("view_bookmarks")) {
+        return;
+      }
       setLoading(true);
       try {
         const res = await fetch(
@@ -91,6 +97,10 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role }) {
       console.error(err);
     }
   };
+
+  if (!user_permissions.includes("view_bookmarks")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
 
   return (
     <div>

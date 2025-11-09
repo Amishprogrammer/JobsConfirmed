@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { Spinner } from "react-bootstrap";
+import { FaTrash } from "react-icons/fa";
+import { lazy } from "react";
+
+const NoPermission = lazy(() => import("./NoPermission"));
 
 export default function DisplayKeywords({
   token,
@@ -11,13 +15,17 @@ export default function DisplayKeywords({
   reloadKeywords,
   email,
   role,
+  user_permissions,
+  no_permission_callback,
 }) {
   const [keywords, setKeywords] = useState([]);
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     const fetchKeywords = async () => {
       try {
+        if (!user_permissions.includes("view_keywords")) {
+          return;
+        }
         const response = await fetch(
           `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed`,
           {
@@ -60,11 +68,41 @@ export default function DisplayKeywords({
       </div>
     );
 
-  // Utility function (can be defined outside your component)
 
+  const handleDeleteKeyword = async (keywordId) => {
+    try {
+      const response = await fetch(
+        `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed/${keywordId}`,
+        {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+        }
+      );
+      if (response.ok) {
+        setKeywords((prevKeywords) =>
+          prevKeywords.filter((k) => k._id !== keywordId)
+        );
+      } else {
+        console.error("Error deleting keyword:", response.statusText);
+      }
+    } catch (err) {
+      console.error("Error deleting keyword:", err);
+    }
+  };
+
+  if (!user_permissions.includes("view_keywords")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
   return (
     <div className="d-flex flex-wrap gap-3 pt-3">
-      <div className="w-100 border rounded shadow-sm p-2" style={{ backgroundColor: "#282E3F", color: "white" }}>
+      <div
+        className="w-100 border rounded shadow-sm p-2"
+        style={{ backgroundColor: "#282E3F", color: "white" }}
+      >
         <h4 className="mb-0" style={{ textAlign: "center" }}>
           {role === "student" ? "Subscribed" : "Active"} Keywords
         </h4>
@@ -94,6 +132,30 @@ export default function DisplayKeywords({
                   color: "#6c757d",
                 }}
               >
+                {role === "college" && (
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (
+                        window.confirm(
+                          "Are you sure you want to delete this keyword?"
+                      )
+                    ) {
+                      handleDeleteKeyword(k._id);
+                    }
+                  }}
+                  title="Delete keyword"
+                  style={{
+                    background: "none",
+                    color: "#E03326",
+                    fontSize: "1.2em",
+                    border: "none",
+                  }}
+                >
+                  <FaTrash />
+                </button>
+              )}
                 <p className="mb-1">
                   <strong>Created:</strong> {formatDateTime(k.createdAt)}
                 </p>
@@ -105,7 +167,9 @@ export default function DisplayKeywords({
           </div>
         ))
       ) : (
-        <div className="d-flex flex-wrap w-100 justify-content-center">No keywords found</div>
+        <div className="d-flex flex-wrap w-100 justify-content-center">
+          No keywords found
+        </div>
       )}
     </div>
   );
