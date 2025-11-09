@@ -668,7 +668,7 @@ export default function AuthTabs() {
                   >
                     <option value="">Number of Students</option>
                     {studentRanges.map((range) => (
-                      <option key={range._id} value={range._id}>
+                      <option key={range._id} value={range.upperBound}>
                         {range.label}
                       </option>
                     ))}

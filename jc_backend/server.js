@@ -85,6 +85,9 @@ app.use("/api/keys", keyRoutes);
 const permissionRoutes = require("./routes/permissionRoutes");
 app.use("/api/permissions", permissionRoutes);
 
+const userRoutes = require("./routes/userRoutes");
+app.use("/api/users", userRoutes);
+
 const PORT = process.env.APPLICATION_PORT || 5000;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
 

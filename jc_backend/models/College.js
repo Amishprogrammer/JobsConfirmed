@@ -30,13 +30,6 @@ const collegeSchema = new mongoose.Schema(
     poc_name: { type: String, required: true },
     poc_number: { type: String, required: true },
 
-    // Student Range (linked to student_ranges collection)
-    range_of_number_of_students: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "StudentRange",
-      required: true,
-    },
-    token: { type: String, required: true },
     student_limit: { type: Number, required: true },
     keyword_limit: { type: Number, required: true },
   },

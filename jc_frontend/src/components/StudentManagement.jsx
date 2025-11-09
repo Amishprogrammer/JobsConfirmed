@@ -1,6 +1,13 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Form, Spinner, Modal, Alert } from "react-bootstrap";
-import { FaArrowLeft, FaTimes, FaDownload, FaUpload } from "react-icons/fa";
+import {
+  FaArrowLeft,
+  FaTimes,
+  FaDownload,
+  FaUserCheck,
+  FaUserLock,
+  FaEdit,
+} from "react-icons/fa";
 import { getExperienceLabelById } from "../utils/Helpers";
 
 export default function StudentManagement({
@@ -10,6 +17,7 @@ export default function StudentManagement({
   email,
   role,
   college_id,
+  user_permissions,
 }) {
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -25,6 +33,7 @@ export default function StudentManagement({
   const [comments, setComments] = useState("");
   const [modifiedPermissions, setModifiedPermissions] = useState([]);
   const [allPermissions, setAllPermissions] = useState([]);
+  const [showToggleBlockConfirm, setShowToggleBlockConfirm] = useState(false);
 
   useEffect(() => {
     const fetchAllPermissions = async () => {
@@ -109,12 +118,12 @@ export default function StudentManagement({
     }
   };
 
-  const handleBlockUnblock = async (studentId, action) => {
+  const handleBlockUnblock = async (student, action) => {
     try {
       const res = await fetch(
-        `${BACKEND_API_URL}/api/students/${action}/${studentId}`,
+        `${BACKEND_API_URL}/api/users/${college_id}/${student.user}/toggle-block`,
         {
-          method: "PATCH",
+          method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
@@ -123,13 +132,19 @@ export default function StudentManagement({
         }
       );
       const data = await res.json();
-      setSelectedStudentDetails({
-        ...selectedStudentDetails,
-        isBlocked: !selectedStudentDetails.isBlocked,
-      });
+      // Update the selected student details to reflect the new block status
+      fetchSelectedStudentDetails(student._id);
     } catch (err) {
       console.error("Error fetching student details:", err);
     }
+  };
+
+  const toggleBlockUser = async () => {
+    setShowToggleBlockConfirm(false);
+    handleBlockUnblock(
+      selectedStudentDetails,
+      selectedStudentDetails.isBlocked ? "unblock" : "block"
+    );
   };
 
   const handleUpdateDetails = async () => {
@@ -481,24 +496,48 @@ export default function StudentManagement({
           {selectedStudentDetails.isBlocked ? (
             <Button
               variant="success"
-              onClick={() =>
-                handleBlockUnblock(selectedStudentDetails._id, "unblock")
-              }
+              onClick={() => setShowToggleBlockConfirm(true)}
               className="m-2"
             >
-              Unblock Student
+              <FaUserCheck className="me-1" /> Unblock Student
             </Button>
           ) : (
             <Button
               variant="danger"
-              onClick={() =>
-                handleBlockUnblock(selectedStudentDetails._id, "block")
-              }
+              onClick={() => setShowToggleBlockConfirm(true)}
               className="m-2"
             >
-              Block Student
+              <FaUserLock className="me-1" /> Block Student
             </Button>
           )}
+          <Modal
+            show={showToggleBlockConfirm}
+            onHide={() => setShowToggleBlockConfirm(false)}
+            centered
+            backdrop="static"
+          >
+            <Modal.Body>
+              <div>
+                Are you sure you want to{" "}
+                {selectedStudentDetails.isBlocked ? "unblock" : "block"}{" "}
+                {selectedStudentDetails.name}?
+              </div>
+              <div className="d-flex justify-content-end gap-2">
+                <Button
+                  onClick={toggleBlockUser}
+                  style={{ backgroundColor: "#282E3F", border: "none" }}
+                >
+                  Yes
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowToggleBlockConfirm(false)}
+                >
+                  No
+                </Button>
+              </div>
+            </Modal.Body>
+          </Modal>
           <Button
             variant="success"
             onClick={() => {
@@ -511,7 +550,7 @@ export default function StudentManagement({
             }}
             className="m-2"
           >
-            Edit Student Details
+            <FaEdit className="me-1" /> Edit Student Details
           </Button>
           {showDetailsModal && (
             <Modal
@@ -560,7 +599,7 @@ export default function StudentManagement({
                 <Form.Group>
                   <Form.Label className="mt-1">Email</Form.Label>
                   <Form.Control
-                    type="text"
+                    type="email"
                     value={updatedDetails.email}
                     placeholder="Enter Email"
                     onChange={(e) =>

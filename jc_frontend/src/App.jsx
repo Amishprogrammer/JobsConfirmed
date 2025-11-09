@@ -11,8 +11,8 @@ const InternalFooter = lazy(() => import("./components/InternalFooter"));
 
 const AuthTabs = lazy(() => import("./components/AuthTabs"));
 const Dashboard = lazy(() => import("./components/Dashboard"));
-const CollegeVerification = lazy(() =>
-  import("./components/CollegeVerification")
+const AccountVerification = lazy(() =>
+  import("./components/AccountVerification")
 );
 const NotFound = lazy(() => import("./components/NotFound"));
 const Contact = lazy(() => import("./components/Contact"));
@@ -101,10 +101,10 @@ export default function App() {
               }
             />
             <Route
-              path="/verify-college"
+              path="/verify-account"
               element={
                 <>
-                  <InternalHeader /> <CollegeVerification /> <InternalFooter />
+                  <InternalHeader /> <AccountVerification /> <InternalFooter />
                 </>
               }
             />
