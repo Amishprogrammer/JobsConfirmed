@@ -9,8 +9,6 @@ const {
   saveSubscribedKeywords,
   getSearchedStudents,
   getSearchedStudentsForCollege,
-  blockStudent,
-  unblockStudent,
   updateStudentDetails,
   saveLinkedInCredentials,
   getLinkedInCredentials,
@@ -23,8 +21,6 @@ router.post("/:studentId/verify", validateAuth, verifyStudent);
 router.post("/save-subscribed-keywords", validateAuth, saveSubscribedKeywords);
 router.get("/search", validateAuth, getSearchedStudents);
 router.get("/college-search/:studentId", validateAuth, getSearchedStudentsForCollege);
-router.patch("/block/:studentId", validateAuth, blockStudent);
-router.patch("/unblock/:studentId", validateAuth, unblockStudent);
 router.patch("/:studentId", validateAuth, updateStudentDetails);
 router.get("/linkedin/credentials", validateAuth, getLinkedInCredentials);
 router.post("/linkedin/credentials", validateAuth, saveLinkedInCredentials);
