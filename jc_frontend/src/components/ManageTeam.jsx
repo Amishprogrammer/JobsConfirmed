@@ -22,6 +22,7 @@ export default function ManageTeam({
   const [loading, setLoading] = useState(true);
   const [showToggleBlockConfirm, setShowToggleBlockConfirm] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [inviteSending, setInviteSending] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -70,21 +71,24 @@ export default function ManageTeam({
     handleBlockUnblock();
   };
 
-  const handleSendInvite = async (id) => {
-    // Backend API: /api/users/:id/invite
-    alert(`Sending invite email to user ${id}`);
+  const handleSendInvite = async () => {
+    setInviteSending(true);
+    alert(`Sending invite email to user ${selectedUser.name}`);
+    setTimeout(() => {
+      setInviteSending(false);
+    }, 2000); // Simulate delay
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (user) => {
     if (window.confirm("Are you sure you want to delete this user?")) {
       // Backend API: /api/users/:id/delete
-      alert(`Deleting user ${id}`);
+      alert(`Deleting user ${user.name}`);
     }
   };
 
-  const handleChangePermissions = async (id) => {
+  const handleChangePermissions = async (user) => {
     // Open modal or navigate to permissions page
-    alert(`Change permissions for user ${id}`);
+    alert(`Change permissions for user ${user.name}`);
   };
 
   if (loading) {
@@ -191,15 +195,19 @@ export default function ManageTeam({
                   <Button
                     variant="info"
                     className="me-2 mb-2"
-                    onClick={() => handleSendInvite(user._id)}
+                    onClick={() => {
+                      setSelectedUser(user);
+                      handleSendInvite()}
+                    }
+                    disabled={inviteSending}
                   >
-                    <FaEnvelope className="me-1" /> Invite
+                    <FaEnvelope className="me-1" /> {inviteSending ? "Sending..." : "Re-Send Invite"}
                   </Button>
 
                   <Button
                     variant="secondary"
                     className="me-2 mb-2"
-                    onClick={() => handleChangePermissions(user._id)}
+                    onClick={() => handleChangePermissions(user)}
                   >
                     <FaUserShield className="me-1" /> Permissions
                   </Button>
@@ -207,7 +215,7 @@ export default function ManageTeam({
                   <Button
                     variant="danger"
                     className="mb-2"
-                    onClick={() => handleDelete(user._id)}
+                    onClick={() => handleDelete(user)}
                   >
                     <FaTrash className="me-1" /> Delete
                   </Button>
