@@ -11,6 +11,7 @@ export default function CollegeAdministration({
   email,
   role,
   college_id,
+  user_permissions,
 }) {
   const [activeSection, setActiveSection] = useState(null);
 
@@ -31,6 +32,7 @@ export default function CollegeAdministration({
         email={email}
         role={role}
         college_id={college_id}
+        user_permissions={user_permissions}
       />
     );
   }

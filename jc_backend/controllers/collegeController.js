@@ -7,7 +7,7 @@ const CollegeHomeContent = require("../models/CollegeHomeContent");
 const Permission = require("../models/Permission");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { sendCollegeVerificationEmail } = require("../service/emailService");
+const { sendAccountVerificationEmail } = require("../service/emailService");
 
 exports.getCollegeNames = async (req, res) => {
   try {
@@ -64,8 +64,8 @@ exports.registerCollege = async (req, res) => {
       contact,
       poc_name,
       poc_number,
-      range_of_number_of_students,
-      token: jwt.sign({ email }, process.env.JWT_SECRET, { expiresIn: "7d" }),
+      student_limit: parseInt(range_of_number_of_students),
+      keyword_limit: 25,
     });
 
     await college.save();
@@ -75,9 +75,9 @@ exports.registerCollege = async (req, res) => {
     const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
     // Create Permission entries for the college
-    const basicPermissions = await Permission.find({ role: { $in: ["college", "all"] }, type: "basic" });
+    const basicPermissions = await Permission.find({ role: { $in: ["college", "all"] }, type: { $in: ["basic", "addon"] } });
     const permissionKeys = basicPermissions.map(perm => perm.key);
-
+    const token = jwt.sign({ email: email, college_id: college._id }, process.env.JWT_SECRET, { expiresIn: "7d" })
     // Create User entry
     const user = new User({
       name,
@@ -86,6 +86,7 @@ exports.registerCollege = async (req, res) => {
       role: "college",
       college: college._id,
       permissions: permissionKeys,
+      token: token,
     });
     await user.save();
 
@@ -99,7 +100,8 @@ exports.registerCollege = async (req, res) => {
     const safeCollege = college.toObject();
     delete safeCollege.password;
 
-    await sendCollegeVerificationEmail(email, safeCollege.token, name);
+    const url = `${process.env.FRONTEND_URI}/verify-account?token=${token}`;
+    await sendAccountVerificationEmail(email, name, url);
 
     res.status(201).json({
       message: "College registered successfully, please verify your email",
@@ -109,89 +111,6 @@ exports.registerCollege = async (req, res) => {
     res
       .status(500)
       .json({ message: "Error registering college", error: error.message });
-  }
-};
-
-exports.getCollegeDetails = async (req, res) => {
-  try {
-    const { token } = req.params;
-    if (!token) {
-      return res.status(400).json({ message: "Token is required" });
-    }
-
-    const college = await College.findOne({ token });
-    if (!college) {
-      return res.status(404).json({ message: "College not found" });
-    }
-    let userEmail = "";
-    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-      if (err) {
-        console.error("Token verification failed:", err.message);
-        return res.status(400).json({ message: "Invalid or expired token" });
-      }
-      userEmail = decoded.email;
-    });
-
-    const user = await User.findOne({ email: userEmail, college: college._id, role: "college" });
-    if (!user) {
-      console.error("User not found for college:", college.name);
-      return res.status(404).json({ message: "Associated user not found" });
-    }
-
-    if (user.isVerified) {
-      return res.status(400).json({ message: "College already verified" });
-    }
-
-    res.json({ college });
-  } catch (error) {
-    console.error("Error fetching college details:", error.message);
-    res
-      .status(500)
-      .json({
-        message: "Error fetching college details",
-        error: error.message,
-      });
-  }
-};
-
-exports.verifyCollege = async (req, res) => {
-  try {
-    const { token } = req.body;
-    if (!token) {
-      return res.status(400).json({ message: "Token is required" });
-    }
-
-    const college = await College.findOne({ token });
-    if (!college) {
-      console.error("College not found for token:", token);
-      return res.status(404).json({ message: "College not found" });
-    }
-
-    let userEmail = "";
-    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-      if (err) {
-        console.error("Token verification failed:", err.message);
-        return res.status(400).json({ message: "Invalid or expired token" });
-      }
-      userEmail = decoded.email;
-    });
-
-
-    const user = await User.findOne({ email: userEmail, college: college._id, role: "college" });
-    if (!user) {
-      console.error("User not found for college:", college.name);
-      return res.status(404).json({ message: "Associated user not found" });
-    }
-
-    user.isVerified = true;
-    await user.save();
-
-    res.json({ message: "College verified successfully" });
-  } catch (error) {
-    console.error("Error verifying college:", error.message);
-    res
-      .status(500)
-      .json({ message: "Error verifying college", error: error.message });
   }
 };
 

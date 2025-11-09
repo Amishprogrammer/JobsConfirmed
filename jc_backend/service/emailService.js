@@ -10,20 +10,36 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-exports.sendCollegeVerificationEmail = async (to, token, collegeName) => {
-  const verificationUrl = `${process.env.FRONTEND_URI}/verify-college?token=${token}`;
-  const templatePath = path.join(__dirname, "..", "template", "verifyCollege.ejs");
+exports.sendAccountVerificationEmail = async (to, name, url) => {
+  const verificationUrl = url;
+  const templatePath = path.join(__dirname, "..", "template", "verifyAccount.ejs");
   const htmlContent = await ejs.renderFile(templatePath, {
-    collegeName,
+    name,
     verificationUrl,
   });
 
   const info = await transporter.sendMail({
     from: `"Jobs Confirmed" <${process.env.UPDATES_EMAIL_USER}>`,
     to,
-    subject: "Verify Your College Account",
+    subject: "Verify Your Account",
     html: htmlContent,
   });
 
+  return info.messageId;
+};
+
+exports.sendWelcomeEmail = async (to, name, password) => {
+  const templatePath = path.join(__dirname, "..", "template", "welcomeEmail.ejs");
+  const htmlContent = await ejs.renderFile(templatePath, {
+    name,
+    password,
+    loginUrl: process.env.FRONTEND_URI + "/login",
+  });
+  const info = await transporter.sendMail({
+    from: `"Jobs Confirmed" <${process.env.UPDATES_EMAIL_USER}>`,
+    to,
+    subject: "Welcome to Jobs Confirmed",
+    html: htmlContent,
+  });
   return info.messageId;
 };
