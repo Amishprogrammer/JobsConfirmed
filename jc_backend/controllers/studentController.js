@@ -347,63 +347,6 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
   }
 };
 
-exports.blockStudent = async (req, res) => {
-  try {
-    const { studentId } = req.params;
-    const { email, role } = req.user;
-    if (role !== "college") {
-      return res
-        .status(403)
-        .json({ message: "Only colleges can block students" });
-    }
-
-    const student = await Student.findById(studentId);
-    if (!student) {
-      return res.status(404).json({ message: "Student not found" });
-    }
-
-    const user = await User.findOne({ _id: student.user });
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    user.isBlocked = true;
-    await user.save();
-    res.json({ message: "Student blocked successfully" });
-  } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Error blocking student", error: error.message });
-  }
-};
-
-exports.unblockStudent = async (req, res) => {
-  try {
-    const { studentId } = req.params;
-    const { email, role } = req.user;
-    if (role !== "college") {
-      return res
-        .status(403)
-        .json({ message: "Only colleges can unblock students" });
-    }
-    const student = await Student.findById(studentId);
-    if (!student) {
-      return res.status(404).json({ message: "Student not found" });
-    }
-    const user = await User.findOne({ _id: student.user });
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    user.isBlocked = false;
-    await user.save();
-    res.json({ message: "Student unblocked successfully" });
-  } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Error unblocking student", error: error.message });
-  }
-};
-
 exports.updateStudentDetails = async (req, res) => {
   try {
     const { studentId } = req.params;
