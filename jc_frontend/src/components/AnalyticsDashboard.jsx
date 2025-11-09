@@ -16,6 +16,7 @@ export default function AnalyticsDashboard({
   email,
   role,
   college_id,
+  user_permissions,
 }) {
   return (
     <div>
