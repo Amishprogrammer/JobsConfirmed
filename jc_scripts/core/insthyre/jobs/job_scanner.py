@@ -60,7 +60,7 @@ def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-456
 def collect_job_links_to_db(keywords):
     # session = get_session_with_retries()
     replaced = False
-    for years in range(0, 20):
+    for years in range(0, 40):
         if years>0:
             random_time = random.randint(600,1200)
             time_now = datetime.now(pytz.timezone('Asia/Kolkata')) + timedelta(seconds=random_time)

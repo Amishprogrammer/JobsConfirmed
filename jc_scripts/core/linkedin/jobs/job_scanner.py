@@ -5,7 +5,7 @@ import argparse
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import pickle
-from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate
+from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -19,6 +19,7 @@ from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jo
 jobs = get_jc_collection('jobsconfirmed','jobs')
 jobs_alerts = get_jc_collection('jobsconfirmed','jobalerts')
 keywords_collection = get_jc_collection('jobsconfirmed','keywords')
+jc_admin_profiles = get_jc_collection('jobsconfirmed','admin_profiles')
 
 # Test insert for keyword (kept for context, but usually happens elsewhere)
 # safe_insert(keywords_collection, {"keyword": "frontend developer"}, {"keyword": "frontend developer"})
@@ -205,6 +206,14 @@ def callback(ch, method, properties, body):
     global driver
     try:
         # Decode body and load JSON message
+        profile = get_available_admin_profile(jc_admin_profiles,'JOB_SCANNER')
+        if not profile:
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+            return
+        session_id = profile.get('profile')
+        driver, options = create_driver(session_id=session_id, headless=True)
+        use_cookies_or_login(driver, session_id, options)
+        upsert(jc_admin_profiles, {'profile': session_id}, {'last_used': datetime.utcnow(), 'updatedAt': datetime.utcnow(), 'usage_type': 'JOB_SCANNER', 'status':'ACTIVE'})
         message = json.loads(body.decode("utf-8"))
         keywords = message.get("keyword", "")
         latest = message.get("latest", False)
@@ -218,6 +227,8 @@ def callback(ch, method, properties, body):
         # ✅ Acknowledge successful processing
         log.info(" [✔] Done processing message.")
         ch.basic_ack(delivery_tag=method.delivery_tag)
+        driver.quit()
+
         return True
 
     except Exception as e:
@@ -235,15 +246,48 @@ def callback(ch, method, properties, body):
 # use_cookies_or_login(driver, LINKEDIN_MAIL, LINKEDIN_PASSWORD, profile, options)
 # callback(body=b'{"keyword": "frontend developer", "latest": true, "under10": false}', ch=None, method=None, properties=None)
 
+def get_available_admin_profile(collection, acc_type):
+    """
+    Finds one admin profile that hasn't been used in the last 8 hours.
+    Returns the profile document or None.
+    """
+    eight_hours_ago = datetime.utcnow() - timedelta(hours=8)
+
+    query = {
+        "status": "ACTIVE",
+        "profile": {"$exists": True, "$ne": ""},
+        "$and": [
+            {
+                "$or": [
+                    {"last_used": {"$lt": eight_hours_ago}},
+                    {"last_used": {"$exists": False}},
+                ]
+            },
+            {
+                "$or": [
+                    {"usage_type": {"$ne": acc_type}},
+                    {"usage_type": {"$exists": False}},
+                ]
+            },
+            {
+                "$or": [
+                    {"status": {"$ne": "INACTIVE"}},
+                    {"status": {"$exists": False}},
+                ]
+            }
+        ]
+    }
+
+    profile = collection.find_one(query, sort=[('last_used', 1)])
+
+    if not profile:
+        # print("⚠️ No admin account available (all used within 8h or inactive).")
+        return None
+
+    print(f"✅ Selected admin account: {profile.get('profile', 'Unknown')}")
+    upsert(collection, {'profile':profile.get('profile')},{'status':'INACTIVE'})
+    return profile
+
+profile = None
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run RabbitMQ LinkedIn scraper consumer")
-    parser.add_argument("--session-id", type=str, default="1", help="LinkedIn profile/session ID")
-    args = parser.parse_args()
-    driver, options = create_driver(session_id=args.session_id, headless=True)
-    use_cookies_or_login(driver, args.session_id, options)
-    log.info("Driver ready and logged in, waiting for jobs...")
-    args = parser.parse_args()
-    try:
-        consume_from_queue("scraper_queue", callback=callback)
-    finally:
-        driver.quit()
+    consume_from_queue("scraper_queue", callback=callback)

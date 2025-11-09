@@ -36,7 +36,7 @@ worker_executor = ThreadPoolExecutor(max_workers=1)
 # ------------------------
 # Utility: Connection Helper (Unchanged)
 # ------------------------
-def get_connection(retries=5, delay=5, heartbeat=30, blocked_connection_timeout=120):
+def get_connection(retries=5, delay=5, heartbeat=30, blocked_connection_timeout=60000):
     """
     Create a RabbitMQ connection with retry logic and heartbeats.
     """
@@ -150,19 +150,13 @@ def execute_blocking_task(ch, method, properties, body):
 
 
 def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_interval=300):
-    """
-    Start consuming messages from a RabbitMQ queue indefinitely.
-    Uses ThreadPoolExecutor to offload blocking work and keep the Pika thread alive.
-    """
-    
-    # Internal callback to manage thread submission
     def _thread_managing_callback(ch, method, properties, body):
         worker_executor.submit(callback or execute_blocking_task, ch, method, properties, body)
-        
+
     while True:
         connection = None
         try:
-            connection = get_connection(heartbeat=30, blocked_connection_timeout=120)
+            connection = get_connection(heartbeat=30, blocked_connection_timeout=60000)
             channel = connection.channel()
             channel.queue_declare(queue=queue_name, durable=True)
             channel.basic_qos(prefetch_count=1)
@@ -173,31 +167,33 @@ def consume_from_queue(queue_name="scraper_queue", callback=None, heartbeat_inte
             )
 
             log.info(f"[*] Waiting for messages in '{queue_name}'. Pika I/O loop is now active.")
-            
-            # THE HEARTBEAT FIX: Keep the main Pika thread responsive
+
             while channel.is_open:
-                connection.process_data_events() 
+                connection.process_data_events()
                 time.sleep(1)
 
         except (pika.exceptions.StreamLostError, pika.exceptions.AMQPConnectionError, ConnectionAbortedError) as e:
             log.warning(f"[!] Connection lost or failed: {e}. Reconnecting in 5 seconds...")
             time.sleep(5)
+
         except KeyboardInterrupt:
             log.info("[*] Consumer stopped by user. Shutting down worker executor...")
             worker_executor.shutdown(wait=False)
             break
+
         except Exception as e:
             log.error(f"[!] Unexpected error: {e}. Reconnecting in 5 seconds...")
             time.sleep(5)
+
         finally:
+            # Close gracefully without exiting the process
             if connection and connection.is_open:
                 try:
                     connection.close()
-                    log.info("Consumer connection closed cleanly.")
-                    sys.exit(0)
+                    log.info("Consumer connection closed cleanly. Will retry connection shortly...")
                 except Exception as e:
                     log.error(f"Error closing consumer connection: {e}")
-                    sys.exit(1)
+            # Allow loop to continue — DO NOT sys.exit()
 
 # ------------------------
 # Queue Monitoring (Unchanged)

@@ -35,7 +35,7 @@ worker_executor = ThreadPoolExecutor(max_workers=1)
 # ------------------------
 # Utility: Connection Helper (Unchanged)
 # ------------------------
-def get_connection(retries=5, delay=5, heartbeat=300, blocked_connection_timeout=600):
+def get_connection(retries=5, delay=5, heartbeat=300, blocked_connection_timeout=60000):
     """
     Create a RabbitMQ connection with retry logic and heartbeats.
     """
@@ -176,7 +176,7 @@ def consume_from_queue(queue_name="indeed_scraper_queue", callback=None, heartbe
             # THE HEARTBEAT FIX: Keep the main Pika thread responsive
             while channel.is_open:
                 connection.process_data_events() 
-                time.sleep(0.01)
+                time.sleep(1)
 
         except (pika.exceptions.StreamLostError, pika.exceptions.AMQPConnectionError, ConnectionAbortedError) as e:
             log.warning(f"[!] Connection lost or failed: {e}. Reconnecting in 5 seconds...")
