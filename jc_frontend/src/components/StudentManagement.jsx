@@ -349,7 +349,10 @@ export default function StudentManagement({
         );
       })}
       {selectedStudent && selectedStudentDetails && (
-        <div className="w-100 border rounded shadow-sm p-3">
+        <div
+          className="w-100 border rounded shadow-sm p-3"
+          style={{ backgroundColor: "#EBECF2" }}
+        >
           <div
             className="w-100 border rounded shadow-sm p-2 text-white mb-3"
             style={{ backgroundColor: "#282E3F" }}
@@ -721,6 +724,7 @@ export default function StudentManagement({
               backdrop="static"
               keyboard={false}
               centered
+              fullscreen
             >
               <Modal.Header>
                 <Modal.Title>Manage Student Permissions</Modal.Title>
@@ -733,26 +737,30 @@ export default function StudentManagement({
                 />
               </Modal.Header>
               <Modal.Body>
-                <div className="list-group">
-                  {allPermissions.map((perm) => (
-                    <label
-                      key={perm._id}
-                      className="list-group-item d-flex align-items-center"
-                    >
-                      <input
-                        type="checkbox"
-                        className="form-check-input me-2"
-                        checked={modifiedPermissions.includes(perm.key)}
-                        onChange={() => handleToggle(perm.key)}
-                      />
-                      <div>
-                        <strong>{perm.name}</strong>
-                        <div className="text-muted small">
-                          {perm.description}
-                        </div>
+                <div className="container">
+                  <div className="row">
+                    {allPermissions.map((perm) => (
+                      <div
+                        key={perm._id}
+                        className="col-12 col-md-6 col-lg-4 mb-3"
+                      >
+                        <label className="border rounded p-3 d-flex align-items-start h-100">
+                          <input
+                            type="checkbox"
+                            className="form-check-input me-2 mt-1"
+                            checked={modifiedPermissions.includes(perm.key)}
+                            onChange={() => handleToggle(perm.key)}
+                          />
+                          <div>
+                            <strong>{perm.name}</strong>
+                            <div className="text-muted small">
+                              {perm.description}
+                            </div>
+                          </div>
+                        </label>
                       </div>
-                    </label>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </Modal.Body>
               <Modal.Footer>
