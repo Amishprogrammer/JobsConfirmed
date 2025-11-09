@@ -17,6 +17,7 @@ export default function StudentManagement({
   email,
   role,
   college_id,
+  user_permissions,
 }) {
   const [students, setStudents] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -598,7 +599,7 @@ export default function StudentManagement({
                 <Form.Group>
                   <Form.Label className="mt-1">Email</Form.Label>
                   <Form.Control
-                    type="text"
+                    type="email"
                     value={updatedDetails.email}
                     placeholder="Enter Email"
                     onChange={(e) =>

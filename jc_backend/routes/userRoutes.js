@@ -1,10 +1,27 @@
 const express = require("express");
-const { getUsers, toggleBlockUser } = require("../controllers/userController");
+const {
+  getUsers,
+  toggleBlockUser,
+  getUserAccountDetails,
+  verifyAccount,
+  registerUser,
+  resendInvitationEmail,
+  deleteUser,
+} = require("../controllers/userController");
 const validateAuth = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
 router.get("/:college_id/users-with-role", validateAuth, getUsers);
-router.post("/:college_id/:user_id/toggle-block", validateAuth, toggleBlockUser);
+router.post(
+  "/:college_id/:user_id/toggle-block",
+  validateAuth,
+  toggleBlockUser
+);
+router.get("/account-with-token/:token", getUserAccountDetails);
+router.post("/account/verify", verifyAccount);
+router.post("/:college_id/register", validateAuth, registerUser);
+router.post("/invite-resend/:user_id", validateAuth, resendInvitationEmail);
+router.delete("/:college_id/:user_id/delete", validateAuth, deleteUser);
 
 module.exports = router;

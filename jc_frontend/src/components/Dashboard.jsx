@@ -194,6 +194,7 @@ export default function Dashboard() {
             email={user.email}
             role={role}
             college_id={college_id}
+            user_permissions={user_permissions}
           />
         );
       case "pendingVerification":
