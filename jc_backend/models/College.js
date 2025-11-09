@@ -37,6 +37,8 @@ const collegeSchema = new mongoose.Schema(
       required: true,
     },
     token: { type: String, required: true },
+    student_limit: { type: Number, required: true },
+    keyword_limit: { type: Number, required: true },
   },
   { timestamps: true }
 );

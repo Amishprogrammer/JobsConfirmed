@@ -1,13 +1,17 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, lazy } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaTimes, FaCheck } from "react-icons/fa";
-import { getExperienceLabel } from "../utils/Helpers";
+import { getExperienceLabelById } from "../utils/Helpers";
+
+const NoPermission = lazy(() => import("./NoPermission"));
 
 export default function VerifyStudentRegistration({
   token,
   BACKEND_API_URL,
   email,
   role,
+  user_permissions,
+  no_permission_callback
 }) {
   const [pendingStudents, setPendingStudents] = useState([]);
   const [page, setPage] = useState(1);
@@ -39,6 +43,9 @@ export default function VerifyStudentRegistration({
 
   useEffect(() => {
     const fetchPendingStudents = async () => {
+      if(!user_permissions.includes("verify_student_registrations")){
+        return;
+      }
       setLoading(true);
       try {
         const res = await fetch(
@@ -98,6 +105,10 @@ export default function VerifyStudentRegistration({
     }
   };
 
+  if (!user_permissions.includes("verify_student_registrations")) {
+    return <NoPermission action={no_permission_callback} params={""} />;
+  }
+
   return (
     <div>
       <div className="w-100 border rounded shadow-sm p-2 text-white mb-3" style={{ backgroundColor: '#282E3F' }}>
@@ -125,7 +136,7 @@ export default function VerifyStudentRegistration({
               >
                 <h5 className="mb-0">{student.name}</h5>
                 <Badge bg="secondary" className="ms-2">
-                  {getExperienceLabel(student.experience_level)}
+                  {getExperienceLabelById(student.experience_level)}
                 </Badge>
               </div>
 

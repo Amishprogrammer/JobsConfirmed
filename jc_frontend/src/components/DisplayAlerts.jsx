@@ -7,6 +7,7 @@ import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 const AlertsFilter = lazy(() => import("./AlertsFilter"));
 const AlertMetricCard = lazy(() => import("./AlertsMetricCard"));
+const NoPermission = lazy(() => import("./NoPermission"));
 
 export default function DisplayAlerts({
   token,
@@ -16,6 +17,7 @@ export default function DisplayAlerts({
   BACKEND_API_URL,
   email,
   role,
+  user_permissions,
 }) {
   const [alerts, setAlerts] = useState([]);
   const [page, setPage] = useState(1);
@@ -56,6 +58,9 @@ export default function DisplayAlerts({
 
   useEffect(() => {
     const fetchAlerts = async () => {
+      if(!user_permissions.includes("view_alerts")){
+        return;
+      }
       setLoading(true);
       try {
         const queryParams = new URLSearchParams();
@@ -170,6 +175,10 @@ export default function DisplayAlerts({
       console.error(err);
     }
   };
+
+  if (!user_permissions.includes("view_alerts")) {
+    return <NoPermission action={onBackClick} />;
+  }
 
   return (
     <div>

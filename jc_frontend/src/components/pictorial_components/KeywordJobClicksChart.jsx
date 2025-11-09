@@ -6,11 +6,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
 } from "recharts";
 
 const COLORS = ["#458ED9", "#28a745", "#ffc107", "#dc3545", "#6f42c1"];
@@ -20,14 +15,14 @@ export default function KeywordJobClicksChart({
   token,
   email,
   role,
+  college_id,
 }) {
   const [data, setData] = useState({ top5: [], rest: [] });
-  const collegeId = localStorage.getItem("college_id");
   useEffect(() => {
     const fetchKeywordClicks = async () => {
       try {
         const res = await fetch(
-          `${BACKEND_API_URL}/api/metrics/${collegeId}/jobs/keyword-clicks`,
+          `${BACKEND_API_URL}/api/metrics/${college_id}/jobs/keyword-clicks`,
           {
             headers: {
               Authorization: `Bearer ${token}`,

@@ -4,6 +4,7 @@ const Student = require("../models/Student");
 const User = require("../models/User");
 const LoginHistory = require("../models/LoginHistory");
 const CollegeHomeContent = require("../models/CollegeHomeContent");
+const Permission = require("../models/Permission");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { sendCollegeVerificationEmail } = require("../service/emailService");
@@ -73,12 +74,18 @@ exports.registerCollege = async (req, res) => {
     const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
     const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
+    // Create Permission entries for the college
+    const basicPermissions = await Permission.find({ role: { $in: ["college", "all"] }, type: "basic" });
+    const permissionKeys = basicPermissions.map(perm => perm.key);
+
     // Create User entry
     const user = new User({
+      name,
       email,
       password: hashedPassword,
       role: "college",
       college: college._id,
+      permissions: permissionKeys,
     });
     await user.save();
 
@@ -116,12 +123,28 @@ exports.getCollegeDetails = async (req, res) => {
     if (!college) {
       return res.status(404).json({ message: "College not found" });
     }
-    console.log("Fetched college for verification:", college.name);
-    if (college.isVerified) {
+    let userEmail = "";
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+      if (err) {
+        console.error("Token verification failed:", err.message);
+        return res.status(400).json({ message: "Invalid or expired token" });
+      }
+      userEmail = decoded.email;
+    });
+
+    const user = await User.findOne({ email: userEmail, college: college._id, role: "college" });
+    if (!user) {
+      console.error("User not found for college:", college.name);
+      return res.status(404).json({ message: "Associated user not found" });
+    }
+
+    if (user.isVerified) {
       return res.status(400).json({ message: "College already verified" });
     }
+
     res.json({ college });
   } catch (error) {
+    console.error("Error fetching college details:", error.message);
     res
       .status(500)
       .json({

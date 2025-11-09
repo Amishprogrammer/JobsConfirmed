@@ -9,6 +9,7 @@ const mongoose = require("mongoose");
 const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
 const LinkedInCreds = require("../models/LinkedInCreds");
+const Permission = require("../models/Permission");
 const crypto = require("crypto");
 
 // AES Decryption function
@@ -52,12 +53,18 @@ exports.registerStudent = async (req, res) => {
     const decodedPassword = Buffer.from(password, 'base64').toString('utf-8');
     const hashedPassword = await bcrypt.hash(decodedPassword, 10);
 
+    // Create Permission entries for the student
+    const basicPermissions = await Permission.find({ role: { $in: ["student", "all"] }, type: "basic" });
+    const permissionKeys = basicPermissions.map(perm => perm.key);
+
     // Create User entry
     const user = new User({
+      name,
       email,
       password: hashedPassword,
       role: "student",
       college,
+      permissions: permissionKeys,
     });
     await user.save();
 
@@ -327,6 +334,7 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
     student.email = user.email;
     student.isVerified = user.isVerified;
     student.isBlocked = user.isBlocked;
+    student.permissions = user.permissions;
 
     res.json({
       ...student,
@@ -403,12 +411,20 @@ exports.updateStudentDetails = async (req, res) => {
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
-    const { email, ...remainingBody } = req.body;
+    const { email, permissions, ...remainingBody } = req.body;
     Object.assign(student, remainingBody);
     await student.save();
     const user = await User.findOne({ _id: student.user });
-    if (email && user && user.email !== email) {
-      user.email = email;
+    if (user){
+      if(email && user.email !== email)
+        user.email = email;
+      
+      if(remainingBody.name && user.name !== remainingBody.name)
+        user.name = remainingBody.name;
+
+      if(permissions && user.permissions !== permissions)
+        user.permissions = permissions;
+
       await user.save();
     }
     res.json({ message: "Student details updated successfully", student });
