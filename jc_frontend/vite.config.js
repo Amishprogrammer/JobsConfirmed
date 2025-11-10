@@ -25,5 +25,11 @@ export default defineConfig({
       "127.0.0.1",
       "potlike-dwain-triaxial.ngrok-free.dev",
     ],
+    proxy: {
+      "/api": {
+        target: `http://${localIP}:5000`,
+        changeOrigin: true,
+      },
+    },
   },
 })
