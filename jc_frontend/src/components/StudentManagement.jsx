@@ -34,6 +34,7 @@ export default function StudentManagement({
   const [modifiedPermissions, setModifiedPermissions] = useState([]);
   const [allPermissions, setAllPermissions] = useState([]);
   const [showToggleBlockConfirm, setShowToggleBlockConfirm] = useState(false);
+  const [updatingPermissions, setUpdatingPermissions] = useState(false);
 
   useEffect(() => {
     const fetchAllPermissions = async () => {
@@ -236,6 +237,7 @@ export default function StudentManagement({
   };
 
   const handleUpdatePermissions = async () => {
+    setUpdatingPermissions(true);
     try {
       const res = await fetch(
         `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
@@ -262,6 +264,8 @@ export default function StudentManagement({
       }
     } catch (err) {
       console.error("Error updating permissions:", err);
+    } finally {
+      setUpdatingPermissions(false);
     }
   };
 
@@ -819,7 +823,7 @@ export default function StudentManagement({
                     JSON.stringify(selectedStudentDetails.permissions.sort())
                   }
                 >
-                  Update Permissions
+                  {updatingPermissions ? "Updating..." : "Update Permissions"}
                 </Button>
               </Modal.Footer>
             </Modal>
