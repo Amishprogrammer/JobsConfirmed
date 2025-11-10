@@ -42,6 +42,10 @@ export default function ManageTeam({
   const [addingUser, setAddingUser] = useState(false);
   const [showDeleteUserConfirm, setShowDeleteUserConfirm] = useState(false);
   const [deletingUser, setDeletingUser] = useState(false);
+  const [showPermissionsModal, setShowPermissionsModal] = useState(false);
+  const [allPermissions, setAllPermissions] = useState([]);
+  const [modifiedPermissions, setModifiedPermissions] = useState([]);
+  const [updatingPermissions, setUpdatingPermissions] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -65,6 +69,29 @@ export default function ManageTeam({
     };
     fetchUsers();
   }, [BACKEND_API_URL, token, email, role, college_id, refetchFlag]);
+
+  useEffect(() => {
+    const fetchAllPermissions = async () => {
+      try {
+        const res = await fetch(
+          `${BACKEND_API_URL}/api/permissions/get-permissions?role_type=college&permission_type=all`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+              Key: JSON.stringify({ email: email, role: role }),
+            },
+          }
+        );
+        const data = await res.json();
+        setAllPermissions(data.permissions || []);
+      } catch (err) {
+        console.error("Error fetching all permissions:", err);
+      }
+    };
+
+    fetchAllPermissions();
+  }, [BACKEND_API_URL, token, email, role]);
 
   const handleBlockUnblock = async () => {
     try {
@@ -178,6 +205,49 @@ export default function ManageTeam({
     // Open modal or navigate to permissions page
     alert(`Change permissions for user ${user.name}`);
   };
+
+  const handleToggle = (key) => {
+    if (modifiedPermissions.includes(key)) {
+      setModifiedPermissions(
+        modifiedPermissions.filter((perm) => perm !== key)
+      );
+    } else {
+      setModifiedPermissions([...modifiedPermissions, key]);
+    }
+  };
+
+    const handleUpdatePermissions = async () => {
+      setUpdatingPermissions(true);
+    try {
+      const res = await fetch(
+        `${BACKEND_API_URL}/api/users/${college_id}/${selectedUser._id}/update`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            Key: JSON.stringify({ email: email, role: role }),
+          },
+          body: JSON.stringify({
+            permissions: modifiedPermissions,
+          }),
+        }
+      );
+      if (res.ok) {
+        setRefetchFlag(!refetchFlag);
+        setTimeout(() => {
+          setShowPermissionsModal(false);
+        }, 1500);
+        setSelectedUser(null);
+      }
+    } catch (err) {
+      console.error("Error updating permissions:", err);
+    }
+    finally {
+        setUpdatingPermissions(false);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -336,24 +406,26 @@ export default function ManageTeam({
                 </div>
 
                 <div className="d-flex justify-content-end flex-wrap mt-3">
-                  <Button
-                    variant={user.isBlocked ? "success" : "danger"}
-                    className="me-2 mb-2"
-                    onClick={() => {
-                      setSelectedUser(user);
-                      setShowToggleBlockConfirm(true);
-                    }}
-                  >
-                    {user.isBlocked ? (
-                      <>
-                        <FaUserCheck className="me-1" /> Unblock
-                      </>
-                    ) : (
-                      <>
-                        <FaUserLock className="me-1" /> Block
-                      </>
-                    )}
-                  </Button>
+                  {email != user.email && (
+                    <Button
+                      variant={user.isBlocked ? "success" : "danger"}
+                      className="me-2 mb-2"
+                      onClick={() => {
+                        setSelectedUser(user);
+                        setShowToggleBlockConfirm(true);
+                      }}
+                    >
+                      {user.isBlocked ? (
+                        <>
+                          <FaUserCheck className="me-1" /> Unblock
+                        </>
+                      ) : (
+                        <>
+                          <FaUserLock className="me-1" /> Block
+                        </>
+                      )}
+                    </Button>
+                  )}
                   <Modal
                     show={showToggleBlockConfirm}
                     onHide={() => setShowToggleBlockConfirm(false)}
@@ -383,7 +455,7 @@ export default function ManageTeam({
                     </Modal.Body>
                   </Modal>
 
-                  {!user.isVerified ? (
+                  {email != user.email && !user.isVerified ? (
                     <Button
                       variant="info"
                       className="me-2 mb-2"
@@ -398,24 +470,107 @@ export default function ManageTeam({
                     </Button>
                   ) : null}
 
-                  <Button
-                    variant="secondary"
-                    className="me-2 mb-2"
-                    onClick={() => handleChangePermissions(user)}
-                  >
-                    <FaUserShield className="me-1" /> Permissions
-                  </Button>
+                  {email != user.email && (
+                    <Button
+                      variant="secondary"
+                      className="me-2 mb-2"
+                      onClick={() => {
+                        setSelectedUser(user);
+                        setModifiedPermissions(user.permissions || []);
+                        setShowPermissionsModal(true);
+                      }}
+                    >
+                      <FaUserShield className="me-1" /> Permissions
+                    </Button>
+                  )}
+                  {showPermissionsModal && (
+                    <Modal
+                      show={showPermissionsModal}
+                      onHide={() => {
+                        setShowPermissionsModal(false);
+                      }}
+                      backdrop="static"
+                      keyboard={false}
+                      centered
+                      fullscreen
+                    >
+                      <Modal.Header>
+                        <Modal.Title>Manage User Permissions</Modal.Title>
+                        <FaTimes
+                          className="ms-auto"
+                          style={{ cursor: "pointer" }}
+                          onClick={() => {
+                            setShowPermissionsModal(false);
+                          }}
+                        />
+                      </Modal.Header>
+                      <Modal.Body>
+                        <div className="container">
+                          <div className="row">
+                            {allPermissions.map((perm) => (
+                              <div
+                                key={perm._id}
+                                className="col-12 col-md-6 col-lg-4 mb-3"
+                              >
+                                <label className="border rounded p-3 d-flex align-items-start h-100">
+                                  <input
+                                    type="checkbox"
+                                    className="form-check-input me-2 mt-1"
+                                    checked={modifiedPermissions.includes(
+                                      perm.key
+                                    )}
+                                    onChange={() => handleToggle(perm.key)}
+                                  />
+                                  <div>
+                                    <strong>{perm.name}</strong>
+                                    <div className="text-muted small">
+                                      {perm.description}
+                                    </div>
+                                  </div>
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </Modal.Body>
+                      <Modal.Footer>
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setShowPermissionsModal(false);
+                          }}
+                        >
+                          Close
+                        </Button>
+                        <Button
+                          variant="dark"
+                          onClick={handleUpdatePermissions}
+                          disabled={
+                            JSON.stringify(modifiedPermissions.sort()) ===
+                            JSON.stringify(
+                              selectedUser?.permissions.sort()
+                            )
+                          }
+                        >
+                          {updatingPermissions ? "Updating..." : "Update Permissions"}
+                        </Button>
+                      </Modal.Footer>
+                    </Modal>
+                  )}
 
-                  <Button
-                    variant="danger"
-                    className="mb-2"
-                    onClick={() => {
-                      setSelectedUser(user);
-                      setShowDeleteUserConfirm(true);
-                    }}
-                  >
-                    <FaTrash className="me-1" /> Delete
-                  </Button>
+                  {email != user.email &&
+                    user_permissions.includes("delete_users") && (
+                      <Button
+                        variant="danger"
+                        className="mb-2"
+                        onClick={() => {
+                          setSelectedUser(user);
+                          setShowDeleteUserConfirm(true);
+                        }}
+                      >
+                        <FaTrash className="me-1" /> Delete
+                      </Button>
+                    )}
                   <Modal
                     show={showDeleteUserConfirm}
                     onHide={() => setShowDeleteUserConfirm(false)}

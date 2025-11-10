@@ -7,6 +7,7 @@ const {
   registerUser,
   resendInvitationEmail,
   deleteUser,
+  updateUser,
 } = require("../controllers/userController");
 const validateAuth = require("../middleware/authMiddleware");
 
@@ -23,5 +24,6 @@ router.post("/account/verify", verifyAccount);
 router.post("/:college_id/register", validateAuth, registerUser);
 router.post("/invite-resend/:user_id", validateAuth, resendInvitationEmail);
 router.delete("/:college_id/:user_id/delete", validateAuth, deleteUser);
+router.patch("/:college_id/:user_id/update", validateAuth, updateUser);
 
 module.exports = router;

@@ -225,3 +225,23 @@ exports.deleteUser = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+exports.updateUser = async (req, res) => {
+  try {
+    const { user_id, college_id } = req.params;
+    const { permissions } = req.body;
+    const user = await User.findOne({
+      _id: new mongoose.Types.ObjectId(user_id),
+      college: new mongoose.Types.ObjectId(college_id),
+    });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    if (permissions) user.permissions = permissions;
+    await user.save();
+    res.status(200).json({ message: "User updated successfully" });
+  } catch (error) {
+    console.error("Error updating user:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};

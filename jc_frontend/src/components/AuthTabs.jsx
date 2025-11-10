@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { Tabs, Tab, Form, Button, Alert } from "react-bootstrap";
+import { Tabs, Tab, Form, Button, Alert, InputGroup } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
 import opaqueLogo from "../assets/logo/opaqueLogo.png";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -26,10 +27,24 @@ export default function AuthTabs() {
   const [location, setLocation] = useState(null);
   const [locationError, setLocationError] = useState("");
   const [deviceInfo, setDeviceInfo] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const captchaRefCollege = useRef();
   const captchaRefStudent = useRef();
   const captchaRefAuth = useRef();
+
+  let hideTimeout = null;
+
+  const handleShowPassword = () => {
+    // Show password temporarily
+    setShowPassword(true);
+
+    // Hide again after 1 second
+    clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(() => {
+      setShowPassword(false);
+    }, 500);
+  };
 
   const getLocation = () => {
     if (!navigator.geolocation) {
@@ -336,7 +351,10 @@ export default function AuthTabs() {
       localStorage.setItem("role", data.user.role);
       localStorage.setItem("token", data.user.token);
       localStorage.setItem("college_id", data.user.college);
-      localStorage.setItem("user_permissions", JSON.stringify(data.user.permissions || []));
+      localStorage.setItem(
+        "user_permissions",
+        JSON.stringify(data.user.permissions || [])
+      );
       navigate("/dashboard");
     } catch (err) {
       console.error(err.message);
@@ -461,16 +479,24 @@ export default function AuthTabs() {
                   />
                 </Form.Group>
                 <Form.Group className="mb-3">
-                  <Form.Control
-                    type="password"
-                    name="password"
-                    placeholder="Password"
-                    value={studentData.password}
-                    onChange={handleStudentChange}
-                    pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
-                    title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
-                    required
-                  />
+                  <InputGroup>
+                    <Form.Control
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Password"
+                      value={studentData.password}
+                      onChange={handleStudentChange}
+                      pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
+                      title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                      required
+                    />
+                    <InputGroup.Text
+                      onClick={() => handleShowPassword()}
+                      style={{ cursor: "pointer" }}
+                    >
+                      {showPassword ? <FaEyeSlash /> : <FaEye />}
+                    </InputGroup.Text>
+                  </InputGroup>
                 </Form.Group>
                 <Form.Group className="mb-2 d-flex justify-content-center">
                   <CaptchaCanvas
@@ -685,18 +711,27 @@ export default function AuthTabs() {
                   />
                 </Form.Group>
                 <Form.Group className="mb-3">
-                  <Form.Control
-                    type="password"
-                    name="password"
-                    placeholder="Password"
-                    value={collegeData.password}
-                    onChange={handleCollegeChange}
-                    minLength={8}
-                    maxLength={24}
-                    pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
-                    title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
-                    required
-                  />
+                  <InputGroup>
+                    <Form.Control
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Password"
+                      value={collegeData.password}
+                      onChange={handleCollegeChange}
+                      minLength={8}
+                      maxLength={24}
+                      pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
+                      title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                      required
+                    />
+                    <InputGroup.Text
+                      onClick={handleShowPassword}
+                      style={{ cursor: "pointer" }}
+                      title="Click to peek password"
+                    >
+                      <FaEye />
+                    </InputGroup.Text>
+                  </InputGroup>
                 </Form.Group>
                 <Form.Group className="mb-2 d-flex justify-content-center">
                   <CaptchaCanvas
@@ -743,18 +778,27 @@ export default function AuthTabs() {
                 />
               </Form.Group>
               <Form.Group className="mb-3">
-                <Form.Control
-                  type="password"
-                  name="password"
-                  placeholder="Password"
-                  value={authData.password}
-                  onChange={handleAuthChange}
-                  minLength={8}
-                  maxLength={24}
-                  pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
-                  title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
-                  required
-                />
+                <InputGroup>
+                  <Form.Control
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    placeholder="Password"
+                    value={authData.password}
+                    onChange={handleAuthChange}
+                    minLength={8}
+                    maxLength={24}
+                    pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
+                    title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
+                    required
+                  />
+                  <InputGroup.Text
+                    onClick={handleShowPassword}
+                    style={{ cursor: "pointer" }}
+                    title="Click to peek password"
+                  >
+                    <FaEye />
+                  </InputGroup.Text>
+                </InputGroup>
               </Form.Group>
               <Form.Group className="mb-2 d-flex justify-content-center">
                 <CaptchaCanvas
