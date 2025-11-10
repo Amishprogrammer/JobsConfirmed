@@ -720,7 +720,7 @@ export default function AuthTabs() {
                       onChange={handleCollegeChange}
                       minLength={8}
                       maxLength={24}
-                      pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@#$%^&*])[A-Za-z\\d@#$%^&*]{8,24}$"
+                      pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
                       title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
                       required
                     />
@@ -787,7 +787,7 @@ export default function AuthTabs() {
                     onChange={handleAuthChange}
                     minLength={8}
                     maxLength={24}
-                    pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@#$%^&*])[A-Za-z\\d@#$%^&*]{8,24}$"
+                    pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*])[A-Za-z\d@#$%^&*]{8,24}$"
                     title="Password must be 8-24 characters, include uppercase, lowercase, a number, and one special character (@,#,$,%,^,&,*)."
                     required
                   />
