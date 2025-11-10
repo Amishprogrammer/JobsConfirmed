@@ -119,7 +119,7 @@ export default function Dashboard() {
               />
             ) : (
               <>
-                {role === "college" && (
+                {user_permissions.includes("add_keywords") && (
                   <AddAlerts
                     role={role}
                     token={token}

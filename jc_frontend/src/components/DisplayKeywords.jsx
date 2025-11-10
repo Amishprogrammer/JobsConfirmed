@@ -132,7 +132,7 @@ export default function DisplayKeywords({
                   color: "#6c757d",
                 }}
               >
-                {role === "college" && (
+                {user_permissions.includes("delete_keywords") && (
                   <button
                     className="btn btn-danger btn-sm"
                     onClick={(e) => {
