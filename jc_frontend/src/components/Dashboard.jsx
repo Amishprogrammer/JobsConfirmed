@@ -13,6 +13,8 @@ import {
   FaHourglassHalf,
   FaUsers,
   FaTimes,
+  FaUserCircle,
+  FaKey,
 } from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
@@ -37,6 +39,7 @@ export default function Dashboard() {
   const [keywordId, setKeywordId] = useState("");
   const [keyword, setKeyword] = useState(null);
   const [reloadKeywords, setReloadKeywords] = useState(0);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
 
   const navigate = useNavigate();
   const role = localStorage.getItem("role");
@@ -64,13 +67,10 @@ export default function Dashboard() {
 
   const handleLogout = async () => {
     try {
-      const response = await fetch(
-        `${BACKEND_API_URL}/api/auth/logout`,
-        {
-          method: "POST",
-          credentials: "include",
-        }
-      );
+      const response = await fetch(`${BACKEND_API_URL}/api/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
       if (response.ok) {
         localStorage.removeItem("user");
         localStorage.removeItem("role");
@@ -99,6 +99,10 @@ export default function Dashboard() {
   const onBackClick = () => {
     setKeyword(null);
     setKeywordId("");
+  };
+
+  const handleChangePassword = () => {
+    alert("Password change functionality to be implemented.");
   };
 
   const renderContent = () => {
@@ -309,6 +313,56 @@ export default function Dashboard() {
           >
             <FaUser className="me-2" /> {!collapsed && "Administration"}
           </Nav.Link>
+
+          <Nav.Link
+            className="text-white mt-auto d-flex align-items-center"
+            onClick={() => setShowAccountSettings(true)} // open confirm modal
+          >
+            <FaUserCircle className="me-2" /> {!collapsed && "Account Settings"}
+          </Nav.Link>
+
+          <Modal
+            show={showAccountSettings}
+            onHide={() => setShowAccountSettings(false)}
+            centered
+            backdrop="static"
+          >
+            <Modal.Header>
+              <Modal.Title>Manage Your Account</Modal.Title>
+              <FaTimes
+                className="ms-auto"
+                style={{ cursor: "pointer" }}
+                onClick={() => {
+                  setShowAccountSettings(false);
+                }}
+              />
+            </Modal.Header>
+            <Modal.Body>
+              <div className="d-flex align-items-center mb-3">
+              <button
+                className="text-white p-2 rounded me-3"
+                style={{
+                  textAlign: "center",
+                  cursor: "pointer",
+                  backgroundColor: "#282E3F",
+                }}
+                onClick={() => {handleChangePassword();}}
+              >
+                <FaKey className="me-2" /> Change Password
+              </button>
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowAccountSettings(false);
+                }}
+              >
+                Close
+              </Button>
+            </Modal.Footer>
+          </Modal>
 
           <Nav.Link
             className="text-danger mt-auto d-flex align-items-center"
