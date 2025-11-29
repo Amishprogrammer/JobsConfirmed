@@ -6,34 +6,37 @@ from jc_scripts.core.linkedin.helpers.queue_helpers import get_queue_message_cou
 from jc_scripts.core.db import get_jc_collection, upsert
 from jc_scripts.core.logger import log
 
-# companies_coll = get_jc_collection('jobsconfirmed', 'companies')
+companies_coll = get_jc_collection('jobsconfirmed', 'companies')
 
-# companies = companies_coll.find(
-#     {
-#         "_id": {"$gt": ObjectId("68dc0fa3527fae49e2f01317")},
-#         "company_link": {"$exists": True}
-#     },
-#     {"_id": 1, "company_name": 1, "company_link": 1}
-# )
-# for company in companies:
-#     message = {
-#         "_id": str(company["_id"]),
-#         "url": company["company_link"]
-#     }
-#     publish_to_queue("companies_queue", message)
+companies = companies_coll.find(
+    {
+        "employees": {"$exists": False},
+        "company_link": {"$exists": True}
+    },
+    {"_id": 1, "company_name": 1, "company_link": 1}
+)
+count = 0
+for company in companies:
+    count += 1
+    message = {
+        "_id": str(company["_id"]),
+        "url": company["company_link"]
+    }
+    publish_to_queue("companies_queue", message)
+    print("Companies queued: ",count)
 #     log.info(f"Queued: {message}")
     # time.sleep(86400)
 
-jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
-jc_keyword_college = get_jc_collection('jobsconfirmed', 'keywordcollegerelations')
+# jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
+# jc_keyword_college = get_jc_collection('jobsconfirmed', 'keywordcollegerelations')
 
-queue_name = 'scraper_queue'
+# queue_name = 'scraper_queue'
 
-count = get_queue_message_count(queue_name)
-for key in jc_keyword_college.find():
-    keyword = jc_keywords.find_one({'_id': key.get('keyword')})
-    if keyword:
-        upsert(jc_keywords, {'keyword': keyword.get('keyword')}, {'keyword': keyword.get('keyword'), 'linkedin_page':0})
-        count += 1
-        publish_to_queue(queue_name,  {'keyword': keyword.get('keyword')})
-        log.info(f"Queued ({count}): {keyword.get('keyword')}")
+# count = get_queue_message_count(queue_name)
+# for key in jc_keyword_college.find():
+#     keyword = jc_keywords.find_one({'_id': key.get('keyword')})
+#     if keyword:
+#         upsert(jc_keywords, {'keyword': keyword.get('keyword')}, {'keyword': keyword.get('keyword'), 'linkedin_page':0})
+#         count += 1
+#         publish_to_queue(queue_name,  {'keyword': keyword.get('keyword')})
+#         log.info(f"Queued ({count}): {keyword.get('keyword')}")
