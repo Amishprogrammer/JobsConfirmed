@@ -11,7 +11,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import NoSuchElementException
-from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue
+from jc_scripts.core.rabbitmq import Consumer
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
 
@@ -28,7 +28,7 @@ profile = 2
 driver = None
 options = None
 
-def collect_job_links_to_db(driver, key, key_id, latest, under10):
+def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id):
     """
     Scrapes job links for a given keyword, iterates over experience filters,
     and inserts a unique job alert into the database for every unique
@@ -58,7 +58,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
                 button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
                 button.click()
                 log.info("[✔] Logged in successfully after session redirect.")
-                pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{profile}.pkl", "wb"))
+                pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{session_id}.pkl", "wb"))
                 human_sleep(3, 5)
                 # Re-navigate after login
                 driver.get(search_url)
@@ -185,7 +185,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10):
     return True
 
 
-def scrapper(driver, keyword,  latest, under10):
+def scrapper(driver, keyword,  latest, under10, session_id):
     try:
         key_doc = keywords_collection.find_one({"keyword": keyword})
         if not key_doc:
@@ -193,13 +193,13 @@ def scrapper(driver, keyword,  latest, under10):
         key_id = key_doc.get("_id")
         log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id})")
         search_key = keyword.strip().split() 
-        collect_job_links_to_db(driver, search_key, key_id, latest, under10)
+        collect_job_links_to_db(driver, search_key, key_id, latest, under10, session_id)
         return True
     except Exception as e:
         log.error(f"Error in scrapper: {e}")
 
 
-def callback(ch, method, properties, body):
+def callback(body):
     """
     Consumer callback function to process messages from RabbitMQ queue.
     """
@@ -207,9 +207,10 @@ def callback(ch, method, properties, body):
     try:
         # Decode body and load JSON message
         profile = get_available_admin_profile(jc_admin_profiles,'JOB_SCANNER')
-        if not profile:
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-            return
+        while not profile:
+            log.error("No available admin profile to process the message.")
+            human_sleep(300, 600)
+            profile = get_available_admin_profile(jc_admin_profiles,'JOB_SCANNER')
         session_id = profile.get('profile')
         driver, options = create_driver(session_id=session_id, headless=True)
         use_cookies_or_login(driver, session_id, options)
@@ -222,11 +223,11 @@ def callback(ch, method, properties, body):
         log.info(f" [x] Received: {message}")
 
         # Call your scraper or processing function
-        scrapper(driver, keywords, latest, under10)
+        scrapper(driver, keywords, latest, under10, session_id)
 
         # ✅ Acknowledge successful processing
         log.info(" [✔] Done processing message.")
-        ch.basic_ack(delivery_tag=method.delivery_tag)
+        return True
         driver.quit()
 
         return True
@@ -236,9 +237,6 @@ def callback(ch, method, properties, body):
 
         # ❌ Negative acknowledge → message will go back to queue
         # (set requeue=False if you don’t want to retry)
-        if ch and method:
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-        return False
 
 # --- Initialization and Execution (for testing) ---
 # The original script had this outside the __main__ block for immediate execution:
@@ -252,7 +250,7 @@ def get_available_admin_profile(collection, acc_type):
     Returns the profile document or None.
     """
     eight_hours_ago = datetime.utcnow() - timedelta(hours=8)
-
+    global profile
     query = {
         "status": "ACTIVE",
         "profile": {"$exists": True, "$ne": ""},
@@ -290,4 +288,13 @@ def get_available_admin_profile(collection, acc_type):
 
 profile = None
 if __name__ == "__main__":
-    consume_from_queue("scraper_queue", callback=callback)
+    consumer = Consumer(
+            queue_name="scraper_queue",
+            callable=callback,
+            prefetch=1,
+            durable=True,
+            heartbeat=90,
+            local_args={}
+        )
+    consumer.run()
+

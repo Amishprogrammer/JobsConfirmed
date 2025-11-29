@@ -384,6 +384,7 @@ def get_scrollable_div(driver, company=False, timeout=10):
 
             # Try to identify the true scrollable container
             parent_ul = first_li.find_element(By.XPATH, "./parent::ul")
+            print(parent_ul)
             # Check if parent <ul> is scrollable
             is_scrollable = driver.execute_script(
                 "return arguments[0].scrollHeight > arguments[0].clientHeight;", parent_ul
@@ -417,16 +418,16 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
         
         # Perform scrolling to load all/many job cards
         step = 1.0 / max(iterations, 1)
-        if not jobs:
-            for i in range(iterations):
-                # Scroll down by a fraction of the total scroll height
-                driver.execute_script(
-                    "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
-                    scrollable_div, step
-                )
-                # input("Enter to scroll:")
-                log.info(f"[+] Scroll iteration {i+1}/{iterations}")
-                time.sleep(random.uniform(*delay))
+    
+        for i in range(iterations):
+            # Scroll down by a fraction of the total scroll height
+            driver.execute_script(
+                "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
+                scrollable_div, step
+            )
+            # input("Enter to scroll:")
+            log.info(f"[+] Scroll iteration {i+1}/{iterations}")
+            time.sleep(random.uniform(*delay))
         
         # Locate all job cards (the divs containing data-job-id)
         job_cards = driver.find_elements(
