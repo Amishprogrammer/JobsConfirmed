@@ -7,6 +7,7 @@ from jc_scripts.core.db import get_jc_collection
 from pywebpush import webpush, WebPushException
 import json
 
+notification_keys = get_jc_collection('jobsconfirmed', 'notification_keys')
 # --- VAPID Configuration (from your client-side code) ---
 # NOTE: The public key is needed to sign the claim.
 VAPID_PUBLIC_KEY = "REMOVED_VAPID_PUBLIC_KEY"
@@ -15,17 +16,6 @@ VAPID_CLAIMS = {
     # The 'sub' (subscriber) should be a mailto: link for the admin contact
     "sub": "mailto:updates.jobsconfirmed@gmail.com" ,
     "aud": "https://fcm.googleapis.com"
-}
-# --------------------------------------------------------
-
-# --- User Subscription Information (from your MongoDB document) ---
-# This is the format required by pywebpush
-SUBSCRIPTION_INFO = {
-    "endpoint": "https://fcm.googleapis.com/fcm/send/dwqsxCYxG7k:APA91bE6NgI7LzIpaE6E2xlgv5ylxlBTCH_h8YF3uHWyLU2w4ZAmxJ4CmVcI5GRo2NhM3FKvE51YsKrTxswXoQnDzAdpTMGEjBSnOeVlhOS87bmWprLrR1K8GuujKUjA9sh7hTPM_cJa",
-    "keys": {
-      "p256dh": 'BJad-hPnZgcpXLjstVlm-Um6BzX72yAtVW9r-Ye_IK6zg0CQIIxQQf1rCgBwtHngWm8o6dDeTSiuvZz3r4UMR9I',
-      "auth": 'zrW7CYDnqKhVqtmwZtzGvA'
-    }
 }
 # ------------------------------------------------------------------
 
@@ -39,29 +29,41 @@ NOTIFICATION_PAYLOAD = json.dumps({
 })
 # ----------------------------
 
-
-def send_web_push_notification(subscription = SUBSCRIPTION_INFO, payload = ''):
+def get_subscriptions():
+    # Only extract fields used by pywebpush, not the whole MongoDB doc
+    return [
+        {
+            "endpoint": doc['endpoint'],
+            "keys": {
+                "p256dh": doc['keys']['p256dh'],
+                "auth": doc['keys']['auth']
+            }
+        }
+        for doc in notification_keys.find()
+    ]
+def send_web_push_notification(subscriptions = get_subscriptions(), payload = ''):
     """Sends the Web Push Notification using pywebpush."""
-    try:
-        response = webpush(
-            subscription_info=subscription,
-            data=payload,
-            vapid_private_key=VAPID_PRIVATE_KEY,
-            vapid_claims=VAPID_CLAIMS,
-            # Time-To-Live in seconds (e.g., 24 hours)
-            ttl=86400 
-        )
-        print("✅ Web Push Notification sent successfully!")
+    for subscription in subscriptions:
+        try:
+            response = webpush(
+                subscription_info=subscription,
+                data=payload,
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=VAPID_CLAIMS,
+                # Time-To-Live in seconds (e.g., 24 hours)
+                ttl=86400 
+            )
+            print("✅ Web Push Notification sent successfully!")
         # pywebpush doesn't return the message ID, but the status of the push service response
-        print(f"Status: {response.status_code} - {response.reason}")
+            print(f"Status: {response.status_code} - {response.reason}")
+        except WebPushException as ex:
 
-    except WebPushException as ex:
         # Handle specific errors from the push service
-        print("❌ WebPushException encountered:")
-        if ex.response and ex.response.status_code == 410:
-            print("   Subscription is **expired or invalid (410)**. You should remove this subscription from your database.")
-        else:
-            print(f"   Error: {ex}")
+            print("❌ WebPushException encountered:")
+            if ex.response and ex.response.status_code == 410:
+                print("   Subscription is **expired or invalid (410)**. You should remove this subscription from your database.")
+            else:
+                print(f"   Error: {ex}")
 
 # --- Email Configuration ---
 EMAIL = "updates.jobsconfirmed@gmail.com"

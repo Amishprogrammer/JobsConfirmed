@@ -1,43 +1,227 @@
+"""
+LinkedIn People Profile Scanner - With Database State Management + Safe Driver Cleanup
+======================================================================================
+
+Stores state in MongoDB (not globals) so it survives:
+- Consumer restarts
+- Process crashes
+- Multiple consumer instances
+
+Includes safe driver cleanup to prevent WinError 6 crash.
+"""
+
 import os
 import json
 import random
 import pytz
 import re
+import gc
 from bson import ObjectId
-import argparse
 from datetime import datetime, timedelta
 import time
-import undetected_chromedriver as uc
+from typing import Optional
+
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
+
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, upsert
-from jc_scripts.core.linkedin.helpers.queue_helpers import consume_from_queue, publish_to_queue
-from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, take_long_break, random_browsing_action, human_scroll
-from jc_scripts.core.linkedin.helpers.browser_helpers import save_screenshot_on_error, create_driver, use_cookies_or_login, collect_profiles_exhaustive
+from jc_scripts.core.linkedin.helpers.humanize_helpers import (
+    human_sleep,
+    random_browsing_action,
+    human_scroll
+)
+from jc_scripts.core.linkedin.helpers.browser_helpers import (
+    save_screenshot_on_error,
+    create_driver,
+    use_cookies_or_login
+)
 from jc_scripts.core.linkedin.helpers.account_aging import click_like_button_contains
-from jc_scripts.core.global_helpers.mailers import send_email, send_web_push_notification
-# --- Database Connection ---
+from jc_scripts.core.global_helpers.mailers import send_email
+
+from jc_scripts.core.rabbitmq import Consumer
+
+# ========================
+# Database Collections
+# ========================
 jc_profiles = get_jc_collection("jobsconfirmed", "profiles")
 jc_admin_profiles = get_jc_collection("jobsconfirmed", "admin_profiles")
-# --- Configuration ---
-DAILY_PROCESS_LIMIT = random.randint(180, 250)
+jc_consumer_logs = get_jc_collection("jobsconfirmed", "consumer_logs")
+jc_consumer_state = get_jc_collection("jobsconfirmed", "consumer_state")
+
+# ========================
+# Configuration
+# ========================
+ADMIN_EMAIL = "amishsingh1210@gmail.com"
+ACCOUNT_COOLDOWN_HOURS = 8
+CONSUMER_NAME = "profile_scanner"
+
 KEYWORDS = [
     "referral", "recommendation", "recommend someone", "refer", "refer a candidate",
     "ping me", "ask for referral", "reach out", "contact me", "get in touch", "message me", "email me",
-    "resume", " cv ", "portfolio", "projects", "work samples",
-    # Regex patterns
-    r"[a-zA-Z0-9\._%+-]+@[a-zA-Z0-9\.-]+\.[a-zA-Z]{2,}",  # email
-    r"\+?\d[\d\s\.\-]{7,}\d"  # phone
+    "resume", " cv ", "portfolio", "work samples",
+    r"[a-zA-Z0-9\._%+-]+@[a-zA-Z0-9\.-]+\.[a-zA-Z]{2,}",
+    r"\+?\d[\d\s\.\-]{7,}\d"
 ]
 
+# ========================
+# Global State (for current session)
+# ========================
+driver = None
+
+# ========================
+# Driver Management (SAFE!)
+# ========================
+
+def safe_quit_driver(driver_obj):
+    """
+    Safely quit driver without exceptions.
+    
+    Handles:
+    - Already closed drivers
+    - Invalid handles (WinError 6)
+    - Zombie processes
+    """
+    if not driver_obj:
+        return
+    
+    try:
+        driver_obj.quit()
+        log.info("✅ Driver closed gracefully")
+    except OSError as e:
+        # Handle "invalid handle" error (Windows specific - WinError 6)
+        if "invalid handle" in str(e).lower() or "WinError 6" in str(e):
+            log.warning(f"Driver already closed (invalid handle) - OK")
+        else:
+            log.error(f"OSError closing driver: {e}")
+    except Exception as e:
+        log.warning(f"Error closing driver: {type(e).__name__}: {e}")
+    
+    finally:
+        # Force cleanup
+        try:
+            gc.collect()
+            log.debug("Garbage collected")
+        except:
+            pass
+
+
+# ========================
+# State Management Functions
+# ========================
+
+def init_consumer_state():
+    """Initialize consumer state in database."""
+    try:
+        state = jc_consumer_state.find_one({"consumer": CONSUMER_NAME})
+        if not state:
+            jc_consumer_state.insert_one({
+                "consumer": CONSUMER_NAME,
+                "processed_today": 0,
+                "current_profile": None,
+                "daily_limit": random.randint(100, 150),
+                "updatedAt": datetime.utcnow()
+            })
+            log.info(f"✅ Initialized consumer state")
+        else:
+            log.info(f"✅ Loaded existing consumer state: processed={state.get('processed_today')}, limit={state.get('daily_limit')}")
+    except Exception as e:
+        log.error(f"Failed to init state: {e}")
+
+
+def get_consumer_state():
+    """Get current state from database."""
+    try:
+        state = jc_consumer_state.find_one({"consumer": CONSUMER_NAME})
+        if not state:
+            init_consumer_state()
+            state = jc_consumer_state.find_one({"consumer": CONSUMER_NAME})
+        return state
+    except Exception as e:
+        log.error(f"Failed to get state: {e}")
+        return {}
+
+
+def update_consumer_state(updates):
+    """Update state in database."""
+    try:
+        jc_consumer_state.update_one(
+            {"consumer": CONSUMER_NAME},
+            {"$set": {
+                **updates,
+                "updatedAt": datetime.utcnow()
+            }}
+        )
+    except Exception as e:
+        log.error(f"Failed to update state: {e}")
+
+
+def increment_processed_count():
+    """Increment processed count."""
+    try:
+        jc_consumer_state.update_one(
+            {"consumer": CONSUMER_NAME},
+            {"$inc": {"processed_today": 1}}
+        )
+    except Exception as e:
+        log.error(f"Failed to increment count: {e}")
+
+
+def reset_daily_state():
+    """Reset daily counts and profile."""
+    try:
+        new_limit = random.randint(100, 150)
+        update_consumer_state({
+            "processed_today": 0,
+            "current_profile": None,
+            "daily_limit": new_limit
+        })
+        log.warning(f"✅ Daily state reset. New limit: {new_limit}")
+    except Exception as e:
+        log.error(f"Failed to reset daily state: {e}")
+
+
+# ========================
+# Utility Functions
+# ========================
+
+def log_activity(profile_name: str, status: str, error_msg: Optional[str] = None):
+    """Log consumer activity to database."""
+    try:
+        log_entry = {
+            "timestamp": datetime.utcnow(),
+            "consumer": CONSUMER_NAME,
+            "profile_name": profile_name,
+            "status": status,
+            "error": error_msg,
+            "createdAt": datetime.utcnow()
+        }
+        jc_consumer_logs.insert_one(log_entry)
+        log.info(f"✅ Activity logged: {profile_name} - {status}")
+    except Exception as e:
+        log.error(f"Failed to log activity: {e}")
+
+
+def send_alert_email(profile_name: str, error_occurred: bool = False, error_msg: Optional[str] = None):
+    """Send email alert."""
+    try:
+        if error_occurred:
+            subject = f"❌ FAILED - Profile Scanner: {profile_name}"
+            message = f"Profile: {profile_name}\nError: {error_msg or 'Unknown'}\nTime: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
+        else:
+            subject = f"✅ SUCCESS - Profile Scanner: {profile_name}"
+            message = f"Profile: {profile_name}\nTime: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
+
+        send_email(to_emails=[ADMIN_EMAIL], subject=subject, message=message)
+        log.info(f"✅ Alert email sent for {profile_name}")
+    except Exception as e:
+        log.error(f"Failed to send email: {e}")
+
+
 def get_available_admin_profile(collection, acc_type):
-    """
-    Finds one admin profile that hasn't been used in the last 8 hours.
-    Returns the profile document or None.
-    """
-    eight_hours_ago = datetime.utcnow() - timedelta(hours=8)
+    """Get available admin profile."""
+    eight_hours_ago = datetime.utcnow() - timedelta(hours=ACCOUNT_COOLDOWN_HOURS)
 
     query = {
         "status": "ACTIVE",
@@ -49,16 +233,16 @@ def get_available_admin_profile(collection, acc_type):
                     {"last_used": {"$exists": False}},
                 ]
             },
-            # {
-            #     "$or": [
-            #         {"usage_type": {"$ne": acc_type}},
-            #         {"usage_type": {"$exists": False}},
-            #     ]
-            # }
             {
                 "$or": [
-                    {"status": {"$ne": 'INACTIVE'}},
+                    {"status": {"$ne": "INACTIVE"}},
                     {"status": {"$exists": False}},
+                ]
+            },
+            {
+                "$or": [
+                    {"usage_type": {"$ne": acc_type}},
+                    {"usage_type": {"$exists": False}},
                 ]
             }
         ]
@@ -67,17 +251,36 @@ def get_available_admin_profile(collection, acc_type):
     profile = collection.find_one(query, sort=[('last_used', 1)])
 
     if not profile:
-        # print("⚠️ No admin account available (all used within 8h or inactive).")
         return None
 
-    print(f"✅ Selected admin account: {profile.get('profile', 'Unknown')}")
-    upsert(collection, {'profile':profile.get('profile')},{'status':'INACTIVE'})
+    profile_name = profile.get('profile', 'Unknown')
+    log.info(f"✅ Selected admin account: {profile_name}")
+    upsert(collection, {'profile': profile_name}, {'status': 'INACTIVE'})
     return profile
 
+
+def mark_profile_as_used(session_id: str):
+    """Mark profile as used."""
+    try:
+        upsert(
+            jc_admin_profiles,
+            {'profile': session_id},
+            {
+                'last_used': datetime.utcnow(),
+                'updatedAt': datetime.utcnow(),
+                'usage_type': 'profile',
+                'status': 'ACTIVE'
+            }
+        )
+        log.info(f"✅ Profile {session_id} marked as used")
+    except Exception as e:
+        log.error(f"Failed to mark profile: {e}")
+
+
 def contains_keyword(text, keywords=KEYWORDS):
+    """Check if text contains any keywords."""
     text = text.lower()
     for kw in keywords:
-        # Detect if it's a regex pattern
         if any(ch in kw for ch in ".+*?[]()\\|@"):
             if re.search(kw, text, flags=re.IGNORECASE):
                 return True
@@ -86,140 +289,236 @@ def contains_keyword(text, keywords=KEYWORDS):
                 return True
     return False
 
-def _get_processed_today_count(self):
-    """Counts profiles processed today from the database."""
-    # Note: Using 'datetime.datetime' here is redundant, assuming the import 'from datetime import datetime' is correct
-    today_utc = datetime.utcnow().date()
-    start_of_day = datetime(today_utc.year, today_utc.month, today_utc.day, tzinfo=pytz.UTC)
-    # Convert to IST for query, assuming 'updatedAt' is stored in IST
-    ist = pytz.timezone('Asia/Kolkata')
-    start_of_day_ist = start_of_day.astimezone(ist)
-    # NOTE: Your original code had a bug here (using datetime.datetime.utcnow().date())
-    # and then returned 0. I'm keeping the original return of 0 to avoid DB side effects.
-    # query = {"updatedAt": {"$gte": start_of_day_ist}}
-    # return self.jc_profiles.count_documents(query)
-    return 0
+
 def find_resume_on_profile(driver, profile_url):
-    # ... (Contents of this method are unchanged)
-    """Checks a profile's recent activity for resume-related keywords."""
+    """Check if profile has resume/contact info."""
     try:
         driver.get(f"{profile_url}/recent-activity/all/")
         human_sleep()
+        
         try:
-            # Scroll a few times to load initial posts
             for _ in range(3):
                 human_scroll(driver, steps=2)
                 human_sleep(1, 2)
+                
                 if random.randint(0, 1):
                     click_like_button_contains(driver)
-                # Try to click 'Show more results' if available, but don't fail
+                
                 try:
                     show_more_button = WebDriverWait(driver, 3).until(
                         EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
                     )
-                    driver.execute_script("arguments[0].click();", show_more_button)
+                    driver.execute_script("arguments[0].click();", show_more_button)  # ✅ Fixed: arguments[0] instead of arguments
                     log.info("Clicked 'Show more results'...")
-                    human_sleep(3, 5) # Wait for XHR
+                    human_sleep(3, 5)
                 except:
-                    pass # Button not found, just continue
+                    pass
         except Exception as scroll_e:
-            log.warning(f"Error during scrolling/clicking 'show more': {scroll_e}")
-            pass # Continue to text extraction even if scrolling fails
-        # Final scroll to be sure
+            log.warning(f"Error during scrolling: {scroll_e}")
+        
         human_scroll(driver, steps=3)
-        page_text = driver.find_element(By.TAG_NAME, "main").text
-        if not page_text.strip():
+        
+        try:
+            page_text = driver.find_element(By.TAG_NAME, "main").text
+        except:
             page_text = driver.find_element(By.TAG_NAME, "body").text
+        
+        if not page_text.strip():
+            return False
+        
         return contains_keyword(page_text.lower())
+    
     except Exception as e:
         log.error(f"Error checking profile {profile_url}: {e}")
         save_screenshot_on_error(driver, "find_resume_error")
         return False
 
-driver = None
-processed_today = 0
-profile = None
-def handle_profile(ch, method, properties, body):
-    global driver, processed_today, profile, DAILY_PROCESS_LIMIT
+
+# ========================
+# CONSUMER MESSAGE HANDLER
+# ========================
+
+def process_profile_message(body, **kwargs):
+    """
+    Process profile message.
+    Returns True to ACK, False to NACK.
+    """
+    global driver
+    
+    profile_url = None
+
     try:
+        log.info("===== START PROFILE PROCESSING =====")
+
+        # Get current state from database
+        state = get_consumer_state()
+        processed_today = state.get("processed_today", 0)
+        current_profile_id = state.get("current_profile", None)
+        daily_limit = state.get("daily_limit", random.randint(100, 150))
+
+        # ==========================================
+        # Step 1: Decode message
+        # ==========================================
+        try:
+            if isinstance(body, bytes):
+                message = body.decode("utf-8")
+            else:
+                message = str(body)
+
+            try:
+                data = json.loads(message)
+                profile_url = data.get("profile_url", message)
+                company_id = data.get("company", None)
+            except:
+                profile_url = message
+                company_id = None
+        except Exception as e:
+            log.error(f"Failed to decode message: {e}")
+            return True
+
+        profile_url = profile_url.strip().replace('"', '').replace("'", '')
+        log.info(f"Processing: {profile_url} ({processed_today + 1}/{daily_limit})")
+
+        # ==========================================
+        # Step 2: Check daily limit
+        # ==========================================
+        if processed_today >= daily_limit:
+            log.warning(f"Daily limit ({daily_limit}) reached!")
+            reset_daily_state()  # ✅ Reset in database
+            if driver:
+                safe_quit_driver(driver)  # ✅ Safe cleanup!
+                driver = None
+            return False  # Requeue for next profile
+
+        # ==========================================
+        # Step 3: Get admin profile
+        # ==========================================
+        profile = None
+        
+        # First, check if we have a current profile from state
+        if current_profile_id:
+            try:
+                profile = jc_admin_profiles.find_one({"_id": ObjectId(current_profile_id)})
+            except:
+                profile = None
+        
+        # If not, get a new one
         if not profile:
-            profile =  get_available_admin_profile(jc_admin_profiles,'profile')
-            log.info("No accounts available to use now (must wait 8 hours). Pausing.")
-            time.sleep(120)
-            if profile:
-                send_email(to_emails=["amishsingh1210@gmail.com"], subject="Currect account in use", message=f"The account currently in use is {profile} for profile scanning")
-                send_web_push_notification(payload= json.dumps({
-                    "title": "People Scanner",
-                    "body": f"Currect account in use: {profile}"
-                }))
+            profile = get_available_admin_profile(jc_admin_profiles, 'profile')
+
+        # Wait if necessary
+        attempts = 0
+        while not profile and attempts < 500:  # ~8 hours
+            attempts += 1
+            if attempts == 1:
+                log.info("No accounts available. Waiting...")
+            elif attempts % 60 == 0:
+                hours = attempts / 60
+                log.info(f"Still waiting... ({hours:.1f}h elapsed)")
+            
+            time.sleep(60)
+            profile = get_available_admin_profile(jc_admin_profiles, 'profile')
+
         if not profile:
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-            return
+            log.error("No accounts after 8 hours")
+            return False
+
         session_id = profile.get('profile', '')
-        if not session_id:
-            log.error("Found profile with no session_id. Skipping.")
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-            return
+        profile_id = str(profile.get('_id', ''))
+        
+        # Save profile to state
+        update_consumer_state({"current_profile": profile_id})
+        log.info(f"✅ Got account: {session_id}")
+
+        # ==========================================
+        # Step 4: Initialize browser
+        # ==========================================
         if not driver:
+            log.info("Initializing browser...")
             driver, options = create_driver(session_id=session_id, headless=True)
             use_cookies_or_login(driver, session_id, options)
-        upsert(jc_admin_profiles, {'profile': session_id}, {'last_used': datetime.utcnow(), 'updatedAt': datetime.utcnow(), 'usage_type': 'profile', 'status':'ACTIVE'})
-        """Callback to process one profile message."""
-        try:
-            if processed_today >= DAILY_PROCESS_LIMIT:
-                log.warning(f"PROFILE Daily limit ({DAILY_PROCESS_LIMIT}) reached. Stopping consumer.")
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-                DAILY_PROCESS_LIMIT = random.randint(170, 230)
-                processed_today = 0
-                driver.quit()
-                driver = None
-                profile = None
-                return
-            try:
-                msg = json.loads(body.decode("utf-8"))
-            except json.JSONDecodeError:
-                msg = {"profile_url": body.decode("utf-8")}
-            profile_url = msg.get("profile_url")
-            company = msg.get("company", None)
-            if not profile_url:
-                log.warning(f"Skipping message with no profile_url: {msg}")
-                ch.basic_ack(delivery_tag=method.delivery_tag)
-                return True
-            log.info(f"Processing profile: {profile_url} ({processed_today + 1}/{DAILY_PROCESS_LIMIT})")
-            random_browsing_action(driver)
-            name = profile_url.strip("/").split("/")[-1]
-            resume_found = find_resume_on_profile(driver, profile_url)
-            data = {
-                "name": name,
-                "link": profile_url,
-                "resume_found": resume_found,
-                "company": ObjectId(company) if company else None,
-                "updatedAt": datetime.now(pytz.timezone('Asia/Kolkata')), # FIX: Use correct datetime
-            }
-            upsert(jc_profiles, {"link": profile_url}, data)
-            log.info(f"Upserted data for {name}: Resume found: {resume_found}")
-            processed_today += 1
-            human_sleep(10, 20)
-            # --- 4. Acknowledge ---
-            ch.basic_ack(delivery_tag=method.delivery_tag)
-            # --- 5. Check Limit Again (after increment) ---
-            if processed_today >= DAILY_PROCESS_LIMIT:
-                log.warning(f"PROFILE Daily limit ({DAILY_PROCESS_LIMIT}) hit after processing. Stopping.")
-                DAILY_PROCESS_LIMIT = random.randint(170, 250)
-                processed_today = 0
-                driver.quit()
-                driver = None
-                profile = None
-        except Exception as e:
-            log.error(f"Error in profile consumer: {e}")
-            driver.quit()
-            driver = None
-            profile = None
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-            return
+            mark_profile_as_used(session_id)
+            log.info("✅ Browser ready")
+
+        # ==========================================
+        # Step 5: Process profile
+        # ==========================================
+        random_browsing_action(driver)
+        name = profile_url.strip("/").split("/")[-1]
+        resume_found = find_resume_on_profile(driver, profile_url)
+
+        # ==========================================
+        # Step 6: Save to database
+        # ==========================================
+        data = {
+            "name": name,
+            "link": profile_url,
+            "resume_found": resume_found,
+            "company": ObjectId(company_id) if company_id else None,
+            "updatedAt": datetime.now(pytz.timezone('Asia/Kolkata')),
+        }
+        upsert(jc_profiles, {"link": profile_url}, data)
+        log.info(f"✅ Upserted {name}: Resume={resume_found}")
+
+        # ==========================================
+        # Step 7: Increment counter (in database!)
+        # ==========================================
+        increment_processed_count()  # ✅ Database increment
+        human_sleep(10, 20)
+
+        log_activity(name, 'SUCCESS')
+        # send_alert_email(name, error_occurred=False)
+
+        log.info(f"===== COMPLETED SUCCESSFULLY =====")
+        return True  # ACK
+
     except Exception as e:
-        ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
-        return
+        error_msg = str(e)
+        log.error(f"❌ ERROR: {error_msg}")
+
+        log_activity(profile_url or "unknown", 'FAILED', error_msg)
+        send_alert_email(profile_url or "unknown", error_occurred=True, error_msg=error_msg)
+
+        log.error(f"===== FAILED =====")
+        return False  # NACK
+
+
+# ========================
+# Main Entry Point
+# ========================
 
 if __name__ == "__main__":
-    consume_from_queue("profiles_queue", callback=handle_profile)
+    log.info("=" * 80)
+    log.info("Starting LinkedIn People Profile Scanner - With Database State + Safe Cleanup")
+    log.info("=" * 80)
+    
+    # Initialize state in database
+    init_consumer_state()
+    state = get_consumer_state()
+    log.info(f"State: Processed={state.get('processed_today')}, Limit={state.get('daily_limit')}, Profile={state.get('current_profile')}")
+    log.info("=" * 80)
+
+    try:
+        consumer = Consumer(
+            queue_name="profiles_queue",
+            callable=process_profile_message,
+            prefetch=1,
+            durable=True,
+            heartbeat=90,
+            local_args={}
+        )
+
+        consumer.run()
+
+    except KeyboardInterrupt:
+        log.info("Consumer interrupted by user")
+        if driver:
+            safe_quit_driver(driver)  # ✅ Safe cleanup!
+    except Exception as e:
+        log.error(f"Fatal error: {e}")
+        if driver:
+            safe_quit_driver(driver)  # ✅ Safe cleanup!
+        raise
+    finally:
+        if driver:
+            safe_quit_driver(driver)
