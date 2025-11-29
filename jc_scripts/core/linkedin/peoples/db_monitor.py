@@ -28,10 +28,10 @@ def monitor_db():
                         f"Increase detected of +{count - previous_count} potential referrals."
                     )
                 )
-                send_web_push_notification(payload= json.dumps({
-                    "title": "Referral DB",
-                    "body": f"Potential Referrals Found: {count}/{total_count}"
-                }))
+                # send_web_push_notification(payload= json.dumps({
+                #     "title": "Referral DB",
+                #     "body": f"Potential Referrals Found: {count}/{total_count}"
+                # }))
                 previous_count = count  # Update threshold
 
             # Wait 1 hour before next check

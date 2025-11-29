@@ -1,3 +1,17 @@
+"""
+Indeed Job Scraper - Integrated with rabbitmq.Consumer
+======================================================
+
+Replaces old queue_helpers.consume_from_queue pattern with new rabbitmq.Consumer.
+
+Usage:
+    consumer = rabbitmq.Consumer("indeed_scraper_queue", process_indeed_message)
+    consumer.run()
+
+Or directly:
+    python indeed_scraper.py
+"""
+
 import argparse
 import re
 import time
@@ -9,23 +23,28 @@ import cloudscraper  # Replaces selenium/undetected_chromedriver
 from parsel import Selector  # Replaces selenium's find_elements
 from requests.exceptions import RequestException
 
-# --- Assuming these custom modules exist and work as intended ---
-# (If jc_scripts.core.indeed.request_helpers.create_driver was only for selenium,
-# it's no longer needed for the scraper itself, but the callback uses it.)
-# We will replace create_driver with cloudscraper.create_session
-from jc_scripts.core.indeed.queue_helpers import consume_from_queue
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
-# from jc_scripts.core.indeed.jobs.screen_toggler import set_window_topmost_by_title # Cannot be used
-# --- End of custom modules ---
+from rabbitmq import Consumer
 
 # Base URL for resolving relative links
 BASE_INDEED_URL = "https://in.indeed.com"
 
+# ========================
+# Database Collections
+# ========================
+jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
+jc_jobs_data = get_jc_collection('jobsconfirmed', 'jobs')
+jc_job_alert = get_jc_collection('jobsconfirmed', 'jobalerts')
+
+
+# ========================
+# Helper Functions
+# ========================
+
 def analyze_page_cloud(html: str, url: str, save_prefix="indeed_block"):
     """
     Analyzes static HTML from a failed request to diagnose blocking.
-    Replaces the selenium 'analyze_page'.
     """
     ts = int(time.time())
     filename = f"{save_prefix}_{ts}.html"
@@ -46,7 +65,7 @@ def analyze_page_cloud(html: str, url: str, save_prefix="indeed_block"):
     elif "service temporarily unavailable" in lowered or "503" in lowered:
         status_hint = "service_challenge"
     elif "please enable javascript" in lowered:
-        status_hint = "js_required" # cloudscraper cannot solve this
+        status_hint = "js_required"
     else:
         status_hint = "unknown_or_dynamic"
 
@@ -54,6 +73,7 @@ def analyze_page_cloud(html: str, url: str, save_prefix="indeed_block"):
     log.warning(f"Likely block type: {status_hint}")
     log.warning(f"Saved block page to: {filename}")
     return status_hint
+
 
 def handle_cloudflare_verification(session, html: str, current_url: str, keyword: str):
     """
@@ -99,14 +119,6 @@ def handle_cloudflare_verification(session, html: str, current_url: str, keyword
     return None  # no verification detected
 
 
-# --- Database Collections ---
-jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
-jc_jobs_data = get_jc_collection('jobsconfirmed', 'jobs')
-jc_job_alert = get_jc_collection('jobsconfirmed', 'jobalerts')
-
-# --- Helper Functions (Unchanged) ---
-# These functions are pure Python and remain the same.
-
 def safe_b64decode(data: str) -> dict:
     """Decode base64 (URL-safe) JSON payload safely from Indeed."""
     if not data:
@@ -123,12 +135,14 @@ def safe_b64decode(data: str) -> dict:
         log.error(f"Decoding error: {e}")
         return {"raw": data}
 
+
 def parse_job_payload(body: dict) -> dict:
     """Parse the Indeed job payload from autoOpenTwoPaneViewjobResponse."""
     if not body:
         return {}
     base64_str = body.get("base64EncodedJson")
     return safe_b64decode(base64_str)
+
 
 def build_indeed_url(keyword, location="India", start=0):
     """Builds the Indeed search URL."""
@@ -145,6 +159,7 @@ def build_indeed_url(keyword, location="India", start=0):
     )
     return base_url
 
+
 def extract_job_url(redirect_url):
     """
     Extracts the 'jk' parameter from a redirect URL and builds
@@ -157,12 +172,17 @@ def extract_job_url(redirect_url):
     else:
         return None
 
-# --- Core Scraping Logic (Refactored) ---
+
+# ========================
+# Core Scraping Logic
+# ========================
 
 def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
     """
     Fetches job links from a single Indeed page using cloudscraper and parsel,
     then recursively follows pagination.
+    
+    Returns True on success, "blocked" if blocked by Cloudflare, False on error.
     """
     if not session:
         log.error("Cloudscraper session not initialized.")
@@ -178,7 +198,6 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
     if not page:
         page_number = keyword_doc.get('indeed_page', 0)
         page = build_indeed_url(keyword, "India", page_number)
-        # We start from page 0, or the last saved page
         upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': 0})
 
     log.info(f"Attempting to scrape page: {page}")
@@ -193,12 +212,12 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
                 return "blocked"
             elif isinstance(cf_check, str):  # We got fresh HTML after retry
                 html = cf_check
-            response.raise_for_status()  # Raise HTTPError for bad responses (4xx, 5xx)
+            response.raise_for_status()
         except RequestException as e:
             log.error(f"Failed to fetch {page}: {e}")
             analyze_page_cloud(e.response.text if e.response else '', page)
             return False
-        html = response.text
+        
         # 2. Parse the HTML content
         selector = Selector(text=html)
 
@@ -208,14 +227,13 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
         if not job_cards:
             log.warning("No job cards found on page.")
             analyze_page_cloud(html, response.url)
-            # Check for redirection to homepage, which can mean the end
+            # Check for redirection to homepage
             if response.url == 'https://in.indeed.com/':
                 log.warning("Redirected to homepage. Ending scrape for this keyword.")
-                return "success"
-            # Handle auth-wall redirect (which cloudscraper shouldn't hit, but if it does)
+                return True
+            # Handle auth-wall redirect
             if 'secure.indeed.com/auth' in response.url:
                 log.error("Hit an auth wall. Cannot proceed without browser.")
-
                 return "blocked"
 
         count = 0
@@ -241,9 +259,9 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
                 metadata = " | ".join(metadata_texts) if metadata_texts else ''
 
                 if not job_url:
-                    continue # Skip if we couldn't parse a valid job link
+                    continue  # Skip if we couldn't parse a valid job link
 
-                # 4. Save to database (same logic as before)
+                # 4. Save to database
                 job_id = safe_insert(jc_jobs_data, {'job_link': job_url, "source": "Indeed"}, {
                     "job_title": title.strip() if title else '',
                     "company": company.strip() if company else '',
@@ -267,17 +285,16 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
         log.info(f"Inserted {count} new jobs for keyword '{keyword}'.")
 
         # 5. Handle Pagination
-        # Instead of clicking, we find the 'next' link's href
         next_page_link = selector.css("a[data-testid='pagination-page-next']::attr(href)").get()
 
         if not next_page_link:
             log.info(f"No 'next page' link found. Finished scraping for keyword '{keyword}'.")
-            return True # Base case for recursion: no more pages
+            return True
 
         # Construct the next page URL
         next_page_url = urljoin(BASE_INDEED_URL, next_page_link)
         
-        # Extract the 'start' param from the new URL to save it
+        # Extract the 'start' param from the new URL
         try:
             parsed_next_url = urlparse(next_page_url)
             query_params = parse_qs(parsed_next_url.query)
@@ -285,12 +302,12 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
             page_number = new_start_val
         except Exception as e:
             log.error(f"Could not parse 'start' from next page URL {next_page_url}: {e}")
-            return True# Stop if pagination breaks
+            return True
 
-        # Stop if we're finding too few jobs (as per original logic)
+        # Stop if we're finding too few jobs
         if count < 10:
             log.info(f'Count was less than 10 ({count}). Stopping pagination.')
-            return "success"
+            return True
 
         # 6. Recurse for the next page
         upsert(jc_keywords, {'_id': keyword_id}, {'indeed_page': int(page_number)})
@@ -299,7 +316,7 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
         # Add a delay to be respectful to the server
         time.sleep(3) 
         
-        collect_job_links_to_db(
+        return collect_job_links_to_db(
             session=session,
             keyword_id=keyword_id,
             page_number=page_number,
@@ -308,14 +325,15 @@ def collect_job_links_to_db(session, keyword_id='', page_number=0, page=''):
 
     except Exception as e:
         log.error(f"Critical error in scraping loop: {e}", exc_info=True)
-        # The 'finally' block from the original is removed.
-        # The session is managed by the 'callback' function.
+        return False
 
 
 def scrapper(session, keyword):
     """
     Main scraper orchestration function.
-    Takes a cloudscraper session instead of a selenium driver.
+    Takes a cloudscraper session.
+    
+    Returns: True on success, "blocked" if blocked, False on error.
     """
     try:
         key_doc = jc_keywords.find_one({"keyword": keyword})
@@ -323,30 +341,52 @@ def scrapper(session, keyword):
             raise ValueError(f"Keyword '{keyword}' not found in keywords collection. Please insert it first.")
         
         key_id = key_doc.get("_id")
-        last_page_num = key_doc.get("indeed_page", 0) # This is the 'start' parameter
+        last_page_num = key_doc.get("indeed_page", 0)
         
         log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id}) from start={last_page_num}")
         
         # Start the recursive scraping process
-        collect_job_links_to_db(session, key_id, last_page_num)
+        result = collect_job_links_to_db(session, key_id, last_page_num)
+        
+        return result
         
     except Exception as e:
         log.error(f"Error in scrapper: {e}", exc_info=True)
+        return False
 
 
-def callback(ch, method, properties, body):
+# ========================
+# MESSAGE HANDLER (For rabbitmq.Consumer)
+# ========================
+
+def process_indeed_message(body, **kwargs):
     """
-    Consumer callback function to process messages from RabbitMQ queue.
-    Creates and destroys a cloudscraper session for each message.
+    Message handler for rabbitmq.Consumer.
+    
+    Returns: True to ACK, False to NACK.
     """
     session = None
     try:
-        # Create a new session
-        session = cloudscraper.CloudScraper()
-        
-        message = json.loads(body.decode("utf-8"))
+        # Parse message
+        try:
+            if isinstance(body, bytes):
+                message = json.loads(body.decode("utf-8"))
+            else:
+                message = json.loads(body)
+        except json.JSONDecodeError as e:
+            log.error(f"Invalid JSON in message: {e}")
+            return True  # ACK invalid messages to prevent requeue
+
         keyword = message.get("keyword", "")
+        
+        if not keyword:
+            log.error("No keyword provided in message")
+            return True  # ACK
+        
         log.info(f"[x] Received message for keyword: {keyword}")
+        
+        # Create a fresh session
+        session = cloudscraper.CloudScraper()
         
         # Run the scraper
         result = scrapper(session, keyword)
@@ -357,50 +397,54 @@ def callback(ch, method, properties, body):
             if session:
                 session.close()
             time.sleep(5)
+            
             # Retry once with a fresh session
             new_session = cloudscraper.CloudScraper()
-            retry_result = scrapper(new_session, keyword)
-            new_session.close()
-            if retry_result == "success":
-                log.info("Retry successful after session restart.")
-                if ch:
-                    ch.basic_ack(delivery_tag=method.delivery_tag)
-            else:
-                log.error("Retry failed. Skipping this message to prevent infinite loop.")
-                if ch:
-                    ch.basic_nack(delivery_tag=method.delivery_tag, requeue= True)  # Skip instead of requeue
-            return
+            try:
+                retry_result = scrapper(new_session, keyword)
+                new_session.close()
+                
+                if retry_result == True or retry_result == "success":
+                    log.info("Retry successful after session restart.")
+                    return True  # ACK
+                else:
+                    log.error("Retry failed. Requeuing for later.")
+                    return False  # NACK to requeue
+            except Exception as e:
+                log.error(f"Retry attempt failed: {e}")
+                new_session.close()
+                return False  # NACK
 
-        elif result == "success":
+        elif result == True or result == "success":
             log.info(f"[✔] Successfully processed keyword: {keyword}")
-            if ch:
-                ch.basic_ack(delivery_tag=method.delivery_tag)
+            return True  # ACK
+
         else:
-            log.error(f"Scraper returned error status for keyword: {keyword}. Skipping.")
-            if ch:
-                ch.basic_nack(delivery_tag=method.delivery_tag, requeue= True)  # Skip instead of requeue
+            log.error(f"Scraper returned error status for keyword: {keyword}.")
+            return False  # NACK to requeue
 
     except Exception as e:
         log.error(f"Error processing message: {e}", exc_info=True)
-        # This will retry message later, but won't kill the consumer
-        if ch and method:
-            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+        return False  # NACK to requeue
 
     finally:
         if session:
             try:
                 session.close()
-            except Exception:
-                pass
+            except Exception as e:
+                log.debug(f"Error closing session: {e}")
 
 
-# --- Test Runner (Modified) ---
+# ========================
+# Test Mode
+# ========================
+
 def run_test():
     """Run the scraper for a single keyword for testing."""
     print("--- Running in Test Mode ---")
     keyword = input("Enter the keyword: ")
     if not keyword:
-        keyword = "python developer" # Default for testing
+        keyword = "python developer"
         log.info(f"No keyword entered, using default: '{keyword}'")
 
     # Ensure keyword is in the DB
@@ -417,22 +461,49 @@ def run_test():
     json_string = json.dumps(data)
     body = json_string.encode('utf-8')
     
-    # Call the callback directly for testing (no RabbitMQ)
-    callback(body=body, ch=None, method=None, properties=None)
+    # Call the handler directly for testing
+    result = process_indeed_message(body=body)
+    
+    if result:
+        print("✅ Test completed successfully")
+    else:
+        print("❌ Test failed")
 
+
+# ========================
+# Main Entry Point
+# ========================
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run RabbitMQ Indeed scraper consumer")
-    parser.add_argument("--session-id", type=str, default="1", help="Session ID (no longer used by cloudscraper)")
     parser.add_argument("--test", action="store_true", help="Run in local test mode without RabbitMQ")
     args = parser.parse_args()
+
+    log.info("=" * 80)
+    log.info("Starting Indeed Job Scraper - With rabbitmq.Consumer")
+    log.info("=" * 80)
 
     if args.test:
         run_test()
     else:
         try:
             log.info("Starting RabbitMQ consumer...")
-            consume_from_queue("indeed_scraper_queue", callback=callback)
+            
+            # Create and run consumer
+            consumer = Consumer(
+                queue_name="indeed_scraper_queue",
+                callable=process_indeed_message,
+                manual_ack_nack=True,
+                prefetch=1,
+                durable=True,
+                heartbeat=90,
+                local_args={}
+            )
+            
+            consumer.run()
+            
+        except KeyboardInterrupt:
+            log.info("Consumer interrupted by user")
         except Exception as e:
             log.critical(f"Consumer failed to start: {e}")
         finally:
