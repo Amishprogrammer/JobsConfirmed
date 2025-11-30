@@ -7,6 +7,7 @@ export default function AccountSettings({
   no_permission_callback,
 }) {
   return (
+    <>
     <div
       className="w-100 border rounded shadow-sm p-2 text-white"
       style={{ backgroundColor: "#282E3F" }}
@@ -15,5 +16,7 @@ export default function AccountSettings({
         Account Settings
       </h4>
     </div>
+    <div style={{ textAlign: "center" }} className="mt-3">Feature to be rolled out soon</div>
+    </>
   );
 }
