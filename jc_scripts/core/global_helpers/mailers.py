@@ -30,6 +30,7 @@ NOTIFICATION_PAYLOAD = json.dumps({
 # ----------------------------
 
 def get_subscriptions():
+    return []
     # Only extract fields used by pywebpush, not the whole MongoDB doc
     return [
         {
@@ -42,6 +43,7 @@ def get_subscriptions():
         for doc in notification_keys.find()
     ]
 def send_web_push_notification(subscriptions = get_subscriptions(), payload = ''):
+    return
     """Sends the Web Push Notification using pywebpush."""
     for subscription in subscriptions:
         try:

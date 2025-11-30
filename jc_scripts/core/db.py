@@ -10,6 +10,8 @@ import time
 import shutil
 import platform
 
+os.environ['MONGODB_USER'] = 'jc_mongo_user'
+os.environ['MONGODB_PW'] = 'jc_mongo_pass_1234'
 
 _main_client = None
 
