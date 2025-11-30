@@ -35,7 +35,16 @@ export default function StudentAdministration({
 
   // Default menu view
   return (
-    <div className="d-flex flex-wrap gap-3 p-3">
+        <>
+     <div
+      className="w-100 border rounded shadow-sm p-2 text-white mb-3"
+      style={{ backgroundColor: "#282E3F" }}
+    >
+      <h4 className="mb-0" style={{ textAlign: "center" }}>
+        Administration Menu
+      </h4>
+    </div>
+    <div className="d-flex flex-wrap gap-3">
       {Object.keys(sections).map((key) => (
         <div
           key={key}
@@ -52,5 +61,6 @@ export default function StudentAdministration({
         </div>
       ))}
     </div>
+    </>
   );
 }
