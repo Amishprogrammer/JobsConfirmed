@@ -15,7 +15,8 @@ Usage:
 
 from jc_scripts.core.db import get_jc_collection, upsert
 from jc_scripts.core.logger import log
-from rabbitmq import RabbitPublisher
+from rabbitmq import Consumer
+from jc_scripts.core.linkedin.helpers.queue_helpers import RabbitPublisher
 
 # ========================
 # Database Collections
