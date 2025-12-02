@@ -155,11 +155,11 @@ export default function ManageTeam({
     }
   };
 
-  const handleSendInvite = async () => {
+  const handleSendInvite = async (user) => {
     setInviteSending(true);
     try {
       const res = await fetch(
-        `${BACKEND_API_URL}/api/users/invite-resend/${selectedUser._id}`,
+        `${BACKEND_API_URL}/api/users/invite-resend/${user._id}`,
         {
           method: "POST",
           headers: {
@@ -461,7 +461,7 @@ export default function ManageTeam({
                       className="me-2 mb-2"
                       onClick={() => {
                         setSelectedUser(user);
-                        handleSendInvite();
+                        handleSendInvite(user);
                       }}
                       disabled={inviteSending}
                     >

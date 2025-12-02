@@ -288,6 +288,12 @@ export default function StudentManagement({
       >
         <FaArrowLeft className="me-2" /> Back
       </Button>
+      <div
+        className="w-100 border rounded shadow-sm p-2 text-white mb-2"
+        style={{ backgroundColor: "#282E3F" }}
+      >
+        <h4 className="mb-0 text-center">Manage Students</h4>
+      </div>
       <Form.Control
         type="text"
         placeholder="Search for students... Type at least 3 characters..."
