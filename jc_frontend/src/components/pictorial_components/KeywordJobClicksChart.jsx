@@ -7,7 +7,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import { apiFetch } from "../utils/APIFetcher";
+import { apiFetch } from "../../utils/APIFetcher";
 
 const COLORS = ["#458ED9", "#28a745", "#ffc107", "#dc3545", "#6f42c1"];
 

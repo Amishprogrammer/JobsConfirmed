@@ -9,7 +9,7 @@ import {
   LabelList,
 } from "recharts";
 import { Dropdown } from "react-bootstrap";
-import { apiFetch } from "../utils/APIFetcher";
+import { apiFetch } from "../../utils/APIFetcher";
 
 export default function DailyLoginBarChart({
   BACKEND_API_URL,
