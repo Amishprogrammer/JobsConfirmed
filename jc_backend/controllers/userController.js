@@ -3,7 +3,10 @@ const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 const { name } = require("ejs");
 const bcrypt = require("bcryptjs");
-const { sendAccountVerificationEmail, sendWelcomeEmail } = require("../service/emailService");
+const {
+  sendAccountVerificationEmail,
+  sendWelcomeEmail,
+} = require("../service/emailService");
 const Permission = require("../models/Permission");
 
 function generateTempPassword(length = 12) {
@@ -164,24 +167,33 @@ exports.registerUser = async (req, res) => {
     const { name, email } = req.body;
     const existingUser = await User.findOne({ email: email });
     if (existingUser) {
-      return res.status(400).json({ message: "User with this email already exists" });
+      return res
+        .status(400)
+        .json({ message: "User with this email already exists" });
     }
     const tempPassword = generateTempPassword();
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
-    const basicPermissions = await Permission.find({ role: { $in: ["college", "all"] }, type: { $in: ["basic"] } });
-    const permissionKeys = basicPermissions.map(perm => perm.key);
-    const token = jwt.sign({ email: email, college_id: college_id, password: tempPassword }, process.env.JWT_SECRET, { expiresIn: "7d" })
-    
+    const basicPermissions = await Permission.find({
+      role: { $in: ["college", "all"] },
+      type: { $in: ["basic"] },
+    });
+    const permissionKeys = basicPermissions.map((perm) => perm.key);
+    const token = jwt.sign(
+      { email: email, college_id: college_id, password: tempPassword },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
     const newUser = new User({
       name,
-        email,
-        password: hashedPassword,
-        role: "college",
-        college: new mongoose.Types.ObjectId(college_id),
-        isVerified: false,
-        isBlocked: false,
-        permissions: permissionKeys,
-        token: token,
+      email,
+      password: hashedPassword,
+      role: "college",
+      college: new mongoose.Types.ObjectId(college_id),
+      isVerified: false,
+      isBlocked: false,
+      permissions: permissionKeys,
+      token: token,
     });
     await newUser.save();
     const url = `${process.env.FRONTEND_URI}/verify-account?token=${token}`;
@@ -242,6 +254,30 @@ exports.updateUser = async (req, res) => {
     res.status(200).json({ message: "User updated successfully" });
   } catch (error) {
     console.error("Error updating user:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.changePassword = async (req, res) => {
+  try {
+    const { email, role, college_id } = req.body;
+    let { password } = req.body;
+    password = Buffer.from(password, 'base64').toString('utf-8');
+    const user = await User.findOne({
+      email: email,
+      college: new mongoose.Types.ObjectId(college_id),
+      role: role,
+    });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    user.password = hashedPassword;
+    await user.save();
+    res.status(200).json({ message: "Password changed successfully" });
+  } catch (error) {
+    console.error("Error changing password:", error);
     res.status(500).json({ message: "Server error" });
   }
 };
