@@ -4,6 +4,7 @@ import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 import { FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { lazy } from "react";
+import { apiFetch } from "../utils/APIFetcher";
 
 const NoPermission = lazy(() => import("./NoPermission"));
 
@@ -43,7 +44,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role, user_p
       }
       setLoading(true);
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/viewed-jobs?page=${page}&limit=10`,
           {
             headers: {
@@ -77,7 +78,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role, user_p
   const handleBookmark = async (viewedJob) => {
     try {
       if (viewedJob.isBookmarked) {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/job-alerts/${viewedJob.jobAlert._id}/unbookmark`,
           {
             method: "POST",
@@ -99,7 +100,7 @@ export default function ViewedJobs({ token, BACKEND_API_URL, email, role, user_p
           console.error("Failed to unbookmark");
         }
       } else {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/job-alerts/${viewedJob.jobAlert._id}/bookmark`,
           {
             method: "POST",

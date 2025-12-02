@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import { Button } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function LinkedInCredentials({
   onBack,
@@ -65,7 +66,7 @@ async function encryptAES(plaintext, base64Key) {
   useEffect(() => {
     const fetchCredentials = async () => {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `${BACKEND_API_URL}/api/students/linkedin/credentials`,
           {
             method: "GET",
@@ -123,7 +124,7 @@ async function encryptAES(plaintext, base64Key) {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
+      const res = await apiFetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -135,7 +136,7 @@ async function encryptAES(plaintext, base64Key) {
 
       const encryptedUsername = await encryptAES(username, publicKey);
       const encryptedPassword = await encryptAES(password, publicKey);
-      const response = await fetch(
+      const response = await apiFetch(
         `${BACKEND_API_URL}/api/students/linkedin/credentials`,
         {
           method: "POST",

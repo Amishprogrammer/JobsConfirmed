@@ -249,7 +249,10 @@ exports.updateUser = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    if (permissions) user.permissions = permissions;
+    if (permissions) {
+      user.permissions = permissions;
+      user.forceLogout = true;
+    }
     await user.save();
     res.status(200).json({ message: "User updated successfully" });
   } catch (error) {
@@ -274,6 +277,7 @@ exports.changePassword = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
     user.password = hashedPassword;
+    user.forceLogout = true;
     await user.save();
     res.status(200).json({ message: "Password changed successfully" });
   } catch (error) {

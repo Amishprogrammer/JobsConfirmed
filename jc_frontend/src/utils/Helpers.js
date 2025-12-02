@@ -1,8 +1,9 @@
+import { apiFetch } from "./APIFetcher";
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
 const fetchProfessionalLevels = async () => {
   try {
-    const res = await fetch(`${BACKEND_API_URL}/api/professional-levels`);
+    const res = await apiFetch(`${BACKEND_API_URL}/api/professional-levels`);
     const data = await res.json();
     return data;
   } catch (err) {

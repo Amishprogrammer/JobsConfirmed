@@ -9,6 +9,7 @@ import {
   LabelList,
 } from "recharts";
 import { Dropdown } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function DailyLoginBarChart({
   BACKEND_API_URL,
@@ -23,7 +24,7 @@ export default function DailyLoginBarChart({
   useEffect(() => {
     const fetchLoginMetrics = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/metrics/${college_id}/students/daily-logins?duration=${selectedDuration}`,
           {
             headers: {

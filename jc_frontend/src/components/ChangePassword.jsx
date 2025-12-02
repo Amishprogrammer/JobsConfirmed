@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button, Form, InputGroup, Alert } from "react-bootstrap";
 import { FaArrowLeft, FaEye } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
+import { logoutUser } from "../utils/LogoutHandler";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function ChangePassword({
   onBack,
@@ -39,27 +41,6 @@ export default function ChangePassword({
     });
   };
 
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(`${BACKEND_API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (response.ok) {
-        localStorage.removeItem("user");
-        localStorage.removeItem("role");
-        localStorage.removeItem("token");
-        localStorage.removeItem("college_id");
-        localStorage.removeItem("user_permissions");
-        navigate("/");
-      } else {
-        console.error("Logout failed");
-      }
-    } catch (err) {
-      console.error("Error logging out:", err);
-    }
-  };
-
   const handlePasswordChange = async (e) => {
     e.preventDefault();
 
@@ -80,7 +61,7 @@ export default function ChangePassword({
 
     try {
       // 2️⃣ API call to update password
-      const response = await fetch(`${BACKEND_API_URL}/api/users/account/change-password`, {
+      const response = await apiFetch(`${BACKEND_API_URL}/api/users/account/change-password`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -101,7 +82,7 @@ export default function ChangePassword({
       if (response.ok) {
         setMessage({ type: "success", text: "Password updated successfully!" });
         setAuthData({ password: "", confirmPassword: "" });
-        handleLogout();
+        logoutUser(BACKEND_API_URL);
       } else {
         setMessage({ type: "danger", text: data.message || "Update failed" });
       }

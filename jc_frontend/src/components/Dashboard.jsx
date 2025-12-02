@@ -3,6 +3,8 @@ import { lazy } from "react";
 import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { usePushNotifications } from "../utils/usePushNotifications";
+import { logoutUser } from "../utils/LogoutHandler";
+import { apiFetch } from "../utils/APIFetcher";
 import {
   FaUser,
   FaBell,
@@ -65,30 +67,9 @@ export default function Dashboard() {
     rolePlural = "students";
   }
 
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(`${BACKEND_API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (response.ok) {
-        localStorage.removeItem("user");
-        localStorage.removeItem("role");
-        localStorage.removeItem("token");
-        localStorage.removeItem("college_id");
-        localStorage.removeItem("user_permissions");
-        navigate("/");
-      } else {
-        console.error("Logout failed");
-      }
-    } catch (err) {
-      console.error("Error logging out:", err);
-    }
-  };
-
   const confirmLogout = () => {
     setShowConfirm(false);
-    handleLogout();
+    logoutUser(BACKEND_API_URL);
   };
 
   const onKeywordClick = (keyword_id, keyword) => {

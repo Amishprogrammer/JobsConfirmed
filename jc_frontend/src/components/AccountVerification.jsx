@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Container, Button } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -38,7 +39,7 @@ export default function AccountVerification() {
   const handleVerify = async () => {
     if (!token) return;
     setVerifying(true);
-    const res = await fetch(`${BACKEND_API_URL}/api/users/account/verify`, {
+    const res = await apiFetch(`${BACKEND_API_URL}/api/users/account/verify`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

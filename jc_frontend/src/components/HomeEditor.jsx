@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import TextEditor from "./TextEditor";
 import "../assets/css/editor-style.css";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function HomeEditor({ token, BACKEND_API_URL, email, role, college_id }) {
   const [content, setContent] = useState("");
@@ -12,7 +13,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role, colleg
   useEffect(() => {
     const fetchContent = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/colleges/${college_id}/get-home-content`,
           {
             headers: {
@@ -37,7 +38,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role, colleg
   // Save updated content
   const handleSave = async () => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/colleges/${college_id}/save-home-content`,
         {
           method: "POST",
