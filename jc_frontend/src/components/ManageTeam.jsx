@@ -19,6 +19,7 @@ import {
   FaPlus,
   FaTimes,
 } from "react-icons/fa";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function ManageTeam({
   onBack,
@@ -50,7 +51,7 @@ export default function ManageTeam({
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/users/${college_id}/users-with-role?role=college`,
           {
             headers: {
@@ -73,7 +74,7 @@ export default function ManageTeam({
   useEffect(() => {
     const fetchAllPermissions = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/permissions/get-permissions?role_type=college&permission_type=all`,
           {
             headers: {
@@ -95,7 +96,7 @@ export default function ManageTeam({
 
   const handleBlockUnblock = async () => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/users/${college_id}/${selectedUser._id}/toggle-block`,
         {
           method: "POST",
@@ -120,7 +121,7 @@ export default function ManageTeam({
   const handleAddUser = async () => {
     setAddingUser(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/users/${college_id}/register`,
         {
           method: "POST",
@@ -155,11 +156,11 @@ export default function ManageTeam({
     }
   };
 
-  const handleSendInvite = async () => {
+  const handleSendInvite = async (user) => {
     setInviteSending(true);
     try {
-      const res = await fetch(
-        `${BACKEND_API_URL}/api/users/invite-resend/${selectedUser._id}`,
+      const res = await apiFetch(
+        `${BACKEND_API_URL}/api/users/invite-resend/${user._id}`,
         {
           method: "POST",
           headers: {
@@ -181,7 +182,7 @@ export default function ManageTeam({
   const handleDelete = async () => {
     setDeletingUser(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/users/${college_id}/${selectedUser._id}/delete`,
         {
           method: "DELETE",
@@ -219,7 +220,7 @@ export default function ManageTeam({
     const handleUpdatePermissions = async () => {
       setUpdatingPermissions(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/users/${college_id}/${selectedUser._id}/update`,
         {
           method: "PATCH",
@@ -461,7 +462,7 @@ export default function ManageTeam({
                       className="me-2 mb-2"
                       onClick={() => {
                         setSelectedUser(user);
-                        handleSendInvite();
+                        handleSendInvite(user);
                       }}
                       disabled={inviteSending}
                     >

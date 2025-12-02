@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Container, Row, Col, Alert } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function Contact() {
     const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
@@ -20,7 +21,7 @@ export default function Contact() {
     setStatus({ type: "", message: "" });
 
     try {
-      const response = await fetch(`${BACKEND_API_URL}/api/contact-requests`, {
+      const response = await apiFetch(`${BACKEND_API_URL}/api/contact-requests`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),

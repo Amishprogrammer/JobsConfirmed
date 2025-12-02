@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Badge, Button, Spinner } from "react-bootstrap";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { FaPlus, FaTimes, FaArrowLeft } from "react-icons/fa";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function KeywordSubscription({
   onBack,
@@ -21,7 +22,7 @@ export default function KeywordSubscription({
   useEffect(() => {
     async function fetchCollegeKeywords() {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `${BACKEND_API_URL}/api/keywords/${college_id}/unsubscribed`,
           {
             headers: {
@@ -59,7 +60,7 @@ export default function KeywordSubscription({
   useEffect(() => {
     async function fetchStudentKeywords() {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed`,
           {
             headers: {
@@ -110,7 +111,7 @@ export default function KeywordSubscription({
   const handleSubmit = async () => {
     setSaving(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/save-subscribed-keywords`,
         {
           method: "POST",

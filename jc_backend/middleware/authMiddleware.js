@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-function authMiddleware(req, res, next) {
+async function authMiddleware(req, res, next) {
   let token = req.headers.authorization?.split(" ")[1];
 
   if (!token)
@@ -14,6 +15,18 @@ function authMiddleware(req, res, next) {
     const tokenEmail = decoded.email;
     if (tokenEmail !== email) {
       throw new Error("Invalid token");
+    }
+    // ✅ Check if user has forceLogout flag
+    const user = await User.findOne({ email: decoded.email });
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (user.forceLogout) {
+      return res
+        .status(403)
+        .json({
+          message:
+            "You have been logged out due to account changes. Please login again.",
+        });
     }
     next();
   } catch (err) {

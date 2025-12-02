@@ -8,6 +8,7 @@ const {
   resendInvitationEmail,
   deleteUser,
   updateUser,
+  changePassword,
 } = require("../controllers/userController");
 const validateAuth = require("../middleware/authMiddleware");
 
@@ -21,6 +22,7 @@ router.post(
 );
 router.get("/account-with-token/:token", getUserAccountDetails);
 router.post("/account/verify", verifyAccount);
+router.post("/account/change-password", validateAuth, changePassword);
 router.post("/:college_id/register", validateAuth, registerUser);
 router.post("/invite-resend/:user_id", validateAuth, resendInvitationEmail);
 router.delete("/:college_id/:user_id/delete", validateAuth, deleteUser);

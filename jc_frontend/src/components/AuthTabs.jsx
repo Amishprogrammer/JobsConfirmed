@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import CaptchaCanvas from "./CaptchaCanvas";
 import opaqueLogo from "../assets/logo/opaqueLogo.png";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { apiFetch } from "../utils/APIFetcher";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -163,7 +164,7 @@ export default function AuthTabs() {
       }
       // Encode password before sending
       const encodedPassword = encodePassword(studentData.password);
-      const res = await fetch(`${BACKEND_API_URL}/api/students/register`, {
+      const res = await apiFetch(`${BACKEND_API_URL}/api/students/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...studentData, password: encodedPassword }),
@@ -226,7 +227,7 @@ export default function AuthTabs() {
       }
       // Encode password before sending
       const encodedPassword = encodePassword(collegeData.password);
-      const res = await fetch(`${BACKEND_API_URL}/api/colleges/register`, {
+      const res = await apiFetch(`${BACKEND_API_URL}/api/colleges/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...collegeData, password: encodedPassword }),
@@ -276,7 +277,7 @@ export default function AuthTabs() {
 
     if (countryId) {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/locations/states/${countryId}`
         );
         const data = await res.json();
@@ -295,7 +296,7 @@ export default function AuthTabs() {
 
     if (stateId) {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/locations/cities/${stateId}`
         );
         const data = await res.json();
@@ -331,7 +332,7 @@ export default function AuthTabs() {
         );
       }
 
-      const res = await fetch(`${BACKEND_API_URL}/api/auth/login`, {
+      const res = await apiFetch(`${BACKEND_API_URL}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
