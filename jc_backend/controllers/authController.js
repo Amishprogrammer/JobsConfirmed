@@ -73,7 +73,8 @@ exports.userLogin = async (req, res) => {
           return res.status(404).json({ message: "College profile not found" });
         }
       }
-
+      user.forceLogout = false;
+      await user.save();
       res.json({
         message: "Login successful",
         user: {

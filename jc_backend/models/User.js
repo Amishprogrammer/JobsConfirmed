@@ -13,6 +13,7 @@ const userSchema = new mongoose.Schema(
     isBlocked: { type: Boolean, default: false },
     permissions: [{ type: String }, { default: [] }],
     token: { type: String },
+    forceLogout: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

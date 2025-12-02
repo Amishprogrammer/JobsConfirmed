@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { apiFetch } from "./APIFetcher";
 
 export function usePushNotifications({ vapidPublicKey, backendUrl, token, email, role }) {
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -49,7 +50,7 @@ export function usePushNotifications({ vapidPublicKey, backendUrl, token, email,
         });
 
         // 5️⃣ Send subscription to backend
-        await fetch(`${backendUrl}/api/subscribe-for-notifications`, {
+        await apiFetch(`${backendUrl}/api/subscribe-for-notifications`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

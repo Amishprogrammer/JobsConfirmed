@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FaDownload, FaUpload, FaArrowLeft } from "react-icons/fa";
 import { Button, Modal } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function StudentResume({
   onBack,
@@ -20,7 +21,7 @@ export default function StudentResume({
   useEffect(() => {
     async function fetchStudentProfile() {
       try {
-        const response = await fetch(`${BACKEND_API_URL}/api/students`, {
+        const response = await apiFetch(`${BACKEND_API_URL}/api/students`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -69,7 +70,7 @@ export default function StudentResume({
     setUploading(true);
     const formData = new FormData();
     formData.append("file", selectedFile);
-    let res = await fetch(`${BACKEND_API_URL}/api/files/upload-file`, {
+    let res = await apiFetch(`${BACKEND_API_URL}/api/files/upload-file`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Key: JSON.stringify({ email: email, role: role }),
@@ -85,7 +86,7 @@ export default function StudentResume({
     const updatedDetails = {
       resume_url: data.url,
     };
-    res = await fetch(`${BACKEND_API_URL}/api/students/${studentData._id}`, {
+    res = await apiFetch(`${BACKEND_API_URL}/api/students/${studentData._id}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",

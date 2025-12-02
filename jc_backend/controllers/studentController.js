@@ -365,8 +365,10 @@ exports.updateStudentDetails = async (req, res) => {
       if(remainingBody.name && user.name !== remainingBody.name)
         user.name = remainingBody.name;
 
-      if(permissions && user.permissions !== permissions)
+      if(permissions && user.permissions !== permissions){
         user.permissions = permissions;
+        user.forceLogout = true;
+      }
 
       await user.save();
     }

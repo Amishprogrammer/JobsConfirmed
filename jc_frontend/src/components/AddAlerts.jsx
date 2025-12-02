@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Modal, Button, Form, Alert, Spinner } from "react-bootstrap";
 import { FaTimes } from "react-icons/fa";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function AddAlerts(props) {
   const [showModal, setShowModal] = useState(false);
@@ -29,7 +30,7 @@ export default function AddAlerts(props) {
       if (term.length < 3) return;
       try {
         setLoading(true);
-        const res = await fetch(
+        const res = await apiFetch(
           `${props.BACKEND_API_URL}/api/keywords/search/keywordByTerm?term=${term}`,
           {
             headers: {
@@ -83,7 +84,7 @@ export default function AddAlerts(props) {
 
     try {
       // Call API to add keyword
-      const response = await fetch(
+      const response = await apiFetch(
         `${props.BACKEND_API_URL}/api/keywords/add`,
         {
           method: "POST",

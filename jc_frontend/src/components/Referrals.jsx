@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy } from "react";
 import { Form, Spinner } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 const NoPermission = lazy(() => import("./NoPermission"));
 
@@ -31,7 +32,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role, user_pe
   const fetchCompanies = async (term) => {
     try {
       setLoadingCompanies(true);
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/companies/search?term=${term}`,
         {
           headers: {
@@ -53,7 +54,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role, user_pe
   const fetchProfiles = async (companyId, pageNum) => {
     try {
       setLoadingProfiles(true);
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/companies/${companyId}/referrals?page=${pageNum}&limit=10`,
         {
           headers: {
@@ -90,7 +91,7 @@ export default function Referrals({ token, BACKEND_API_URL, email, role, user_pe
 
   const handleProfileClick = async (profile) => {
     try {
-      await fetch(`${BACKEND_API_URL}/api/companies/${profile._id}/click`, {
+      await apiFetch(`${BACKEND_API_URL}/api/companies/${profile._id}/click`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

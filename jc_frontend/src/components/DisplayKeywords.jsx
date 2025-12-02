@@ -4,6 +4,7 @@ import { formatKeyword } from "../utils/KeywordFormatter";
 import { Spinner } from "react-bootstrap";
 import { FaTrash } from "react-icons/fa";
 import { lazy } from "react";
+import { apiFetch } from "../utils/APIFetcher";
 
 const NoPermission = lazy(() => import("./NoPermission"));
 
@@ -26,7 +27,7 @@ export default function DisplayKeywords({
         if (!user_permissions.includes("view_keywords")) {
           return;
         }
-        const response = await fetch(
+        const response = await apiFetch(
           `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed`,
           {
             headers: {
@@ -71,7 +72,7 @@ export default function DisplayKeywords({
 
   const handleDeleteKeyword = async (keywordId) => {
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `${BACKEND_API_URL}/api/keywords/${college_id}/subscribed/${keywordId}`,
         {
           method: "DELETE",
