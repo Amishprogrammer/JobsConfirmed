@@ -7,6 +7,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import { apiFetch } from "../utils/APIFetcher";
 
 const COLORS = ["#458ED9", "#28a745", "#ffc107", "#dc3545", "#6f42c1"];
 
@@ -21,7 +22,7 @@ export default function KeywordJobClicksChart({
   useEffect(() => {
     const fetchKeywordClicks = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/metrics/${college_id}/jobs/keyword-clicks`,
           {
             headers: {

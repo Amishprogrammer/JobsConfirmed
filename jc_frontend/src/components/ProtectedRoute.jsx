@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { Spinner } from "react-bootstrap";
+import { apiFetch } from "../utils/APIFetcher";
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 
@@ -17,7 +18,7 @@ function ProtectedRoute({ children }) {
           setIsAuthenticated(false);
           return;
         }
-        const res = await fetch(`${BACKEND_API_URL}/api/auth/validate`, {
+        const res = await apiFetch(`${BACKEND_API_URL}/api/auth/validate`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,

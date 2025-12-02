@@ -3,6 +3,8 @@ import { lazy } from "react";
 import { Modal, Button, Nav } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { usePushNotifications } from "../utils/usePushNotifications";
+import { logoutUser } from "../utils/LogoutHandler";
+import { apiFetch } from "../utils/APIFetcher";
 import {
   FaUser,
   FaBell,
@@ -28,6 +30,7 @@ const Referrals = lazy(() => import("./Referrals"));
 const StudentAdministration = lazy(() => import("./StudentAdministration"));
 const CollegeAdministration = lazy(() => import("./CollegeAdministration"));
 const HomeEditor = lazy(() => import("./HomeEditor"));
+const AccountSettings = lazy(() => import("./AccountSettings"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
@@ -39,7 +42,6 @@ export default function Dashboard() {
   const [keywordId, setKeywordId] = useState("");
   const [keyword, setKeyword] = useState(null);
   const [reloadKeywords, setReloadKeywords] = useState(0);
-  const [showAccountSettings, setShowAccountSettings] = useState(false);
 
   const navigate = useNavigate();
   const role = localStorage.getItem("role");
@@ -65,30 +67,9 @@ export default function Dashboard() {
     rolePlural = "students";
   }
 
-  const handleLogout = async () => {
-    try {
-      const response = await fetch(`${BACKEND_API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (response.ok) {
-        localStorage.removeItem("user");
-        localStorage.removeItem("role");
-        localStorage.removeItem("token");
-        localStorage.removeItem("college_id");
-        localStorage.removeItem("user_permissions");
-        navigate("/");
-      } else {
-        console.error("Logout failed");
-      }
-    } catch (err) {
-      console.error("Error logging out:", err);
-    }
-  };
-
   const confirmLogout = () => {
     setShowConfirm(false);
-    handleLogout();
+    logoutUser(BACKEND_API_URL);
   };
 
   const onKeywordClick = (keyword_id, keyword) => {
@@ -99,10 +80,6 @@ export default function Dashboard() {
   const onBackClick = () => {
     setKeyword(null);
     setKeywordId("");
-  };
-
-  const handleChangePassword = () => {
-    alert("Password change functionality to be implemented.");
   };
 
   const renderContent = () => {
@@ -204,6 +181,18 @@ export default function Dashboard() {
       case "pendingVerification":
         return (
           <VerifyStudentRegistration
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+            college_id={college_id}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
+          />
+        );
+      case "accountSettings":
+        return (
+          <AccountSettings
             token={token}
             BACKEND_API_URL={BACKEND_API_URL}
             email={user.email}
@@ -315,54 +304,13 @@ export default function Dashboard() {
           </Nav.Link>
 
           <Nav.Link
-            className="text-white mt-auto d-flex align-items-center"
-            onClick={() => setShowAccountSettings(true)} // open confirm modal
+            className={`text-white d-flex align-items-center ${
+              activeTab === "administration" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("accountSettings")}
           >
             <FaUserCircle className="me-2" /> {!collapsed && "Account Settings"}
           </Nav.Link>
-
-          <Modal
-            show={showAccountSettings}
-            onHide={() => setShowAccountSettings(false)}
-            centered
-            backdrop="static"
-          >
-            <Modal.Header>
-              <Modal.Title>Manage Your Account</Modal.Title>
-              <FaTimes
-                className="ms-auto"
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  setShowAccountSettings(false);
-                }}
-              />
-            </Modal.Header>
-            <Modal.Body>
-              <div className="d-flex align-items-center mb-3">
-              <button
-                className="text-white p-2 rounded me-3"
-                style={{
-                  textAlign: "center",
-                  cursor: "pointer",
-                  backgroundColor: "#282E3F",
-                }}
-                onClick={() => {handleChangePassword();}}
-              >
-                <FaKey className="me-2" /> Change Password
-              </button>
-              </div>
-            </Modal.Body>
-            <Modal.Footer>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setShowAccountSettings(false);
-                }}
-              >
-                Close
-              </Button>
-            </Modal.Footer>
-          </Modal>
 
           <Nav.Link
             className="text-danger mt-auto d-flex align-items-center"

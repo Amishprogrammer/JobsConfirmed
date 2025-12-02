@@ -9,6 +9,7 @@ import {
   FaEdit,
 } from "react-icons/fa";
 import { getExperienceLabelById } from "../utils/Helpers";
+import { apiFetch } from "../utils/APIFetcher";
 
 export default function StudentManagement({
   onBack,
@@ -39,7 +40,7 @@ export default function StudentManagement({
   useEffect(() => {
     const fetchAllPermissions = async () => {
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/permissions/get-permissions?role_type=student&permission_type=all`,
           {
             headers: {
@@ -80,7 +81,7 @@ export default function StudentManagement({
       setLoadingStudents(true);
       setSelectedStudent(null);
       setSelectedStudentDetails(null);
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/search?searchTerm=${term}`,
         {
           headers: {
@@ -101,7 +102,7 @@ export default function StudentManagement({
 
   const fetchSelectedStudentDetails = async (studentId) => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/college-search/${studentId}`,
         {
           headers: {
@@ -121,7 +122,7 @@ export default function StudentManagement({
 
   const handleBlockUnblock = async (student, action) => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/users/${college_id}/${student.user}/toggle-block`,
         {
           method: "POST",
@@ -168,7 +169,7 @@ export default function StudentManagement({
         setError("No changes made to update");
         return;
       }
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
         {
           method: "PATCH",
@@ -204,7 +205,7 @@ export default function StudentManagement({
 
   const handleUpdateComments = async () => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
         {
           method: "PATCH",
@@ -239,7 +240,7 @@ export default function StudentManagement({
   const handleUpdatePermissions = async () => {
     setUpdatingPermissions(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/students/${selectedStudent._id}`,
         {
           method: "PATCH",
@@ -288,6 +289,12 @@ export default function StudentManagement({
       >
         <FaArrowLeft className="me-2" /> Back
       </Button>
+      <div
+        className="w-100 border rounded shadow-sm p-2 text-white mb-2"
+        style={{ backgroundColor: "#282E3F" }}
+      >
+        <h4 className="mb-0 text-center">Manage Students</h4>
+      </div>
       <Form.Control
         type="text"
         placeholder="Search for students... Type at least 3 characters..."

@@ -4,6 +4,7 @@ import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
 import { FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { lazy } from "react";
+import { apiFetch } from "../utils/APIFetcher";
 
 const NoPermission = lazy(() => import("./NoPermission"));
 
@@ -43,7 +44,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role, user_pe
       }
       setLoading(true);
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/bookmarks?page=${page}&limit=10`,
           {
             headers: {
@@ -76,7 +77,7 @@ export default function Bookmarks({ token, BACKEND_API_URL, email, role, user_pe
 
   const handleBookmark = async (bookmark) => {
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `${BACKEND_API_URL}/api/job-alerts/${bookmark.jobAlert._id}/unbookmark`,
         {
           method: "POST",

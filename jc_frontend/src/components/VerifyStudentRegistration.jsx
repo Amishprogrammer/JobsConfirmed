@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback, lazy } from "react";
 import { Button, Badge, Collapse, Spinner } from "react-bootstrap";
 import { FaTimes, FaCheck } from "react-icons/fa";
 import { getExperienceLabelById } from "../utils/Helpers";
+import { apiFetch } from "../utils/APIFetcher";
 
 const NoPermission = lazy(() => import("./NoPermission"));
 
@@ -48,7 +49,7 @@ export default function VerifyStudentRegistration({
       }
       setLoading(true);
       try {
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/students/pending-verification?page=${page}&limit=10`,
           {
             headers: {
@@ -83,7 +84,7 @@ export default function VerifyStudentRegistration({
 
   const updateRegistration = async (student, isAccepted) => {
     try {
-      const res = await fetch(`${BACKEND_API_URL}/api/students/${student._id}/verify`, {
+      const res = await apiFetch(`${BACKEND_API_URL}/api/students/${student._id}/verify`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

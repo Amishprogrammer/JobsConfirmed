@@ -5,6 +5,7 @@ import { FaArrowLeft, FaBookmark, FaRegBookmark } from "react-icons/fa";
 import { formatKeyword } from "../utils/KeywordFormatter";
 import { formatDateTime } from "../utils/DateTimeFormatter";
 import { getExperienceLabel } from "../utils/Helpers";
+import { apiFetch } from "../utils/APIFetcher";
 const AlertsFilter = lazy(() => import("./AlertsFilter"));
 const AlertMetricCard = lazy(() => import("./AlertsMetricCard"));
 const NoPermission = lazy(() => import("./NoPermission"));
@@ -75,7 +76,7 @@ export default function DisplayAlerts({
 
         queryParams.append("page", page);
         queryParams.append("limit", 10);
-        const res = await fetch(
+        const res = await apiFetch(
           `${BACKEND_API_URL}/api/job-alerts/${keywordId}?${queryParams.toString()}`,
           {
             headers: {
@@ -108,7 +109,7 @@ export default function DisplayAlerts({
 
   const handleJobClick = async (alert) => {
     try {
-      await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/click`, {
+      await apiFetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/click`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -130,7 +131,7 @@ export default function DisplayAlerts({
   const handleBookmark = async (alert) => {
     try {
       if (alert.isBookmarked) {
-        const res = await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/unbookmark`, {
+        const res = await apiFetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/unbookmark`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -149,7 +150,7 @@ export default function DisplayAlerts({
           console.error("Failed to unbookmark");
         }
       } else {
-        const res = await fetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/bookmark`, {
+        const res = await apiFetch(`${BACKEND_API_URL}/api/job-alerts/${alert._id}/bookmark`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
