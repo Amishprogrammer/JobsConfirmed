@@ -90,31 +90,20 @@ def log_activity(company_name: str, profiles_count: int, status: str,
 
 def send_alert_email(company_name: str, profiles_count: int,
                     error_occurred: bool = False, error_msg: Optional[str] = None):
-    """Send email alert on completion or failure."""
+    """Send email alert on FAILURE only (success path is silent to cut noise)."""
     try:
-        if error_occurred:
-            subject = f"❌ FAILED - Company Scanning: {company_name}"
-            html_message = f"""
-            ❌ Company Scanning Failed\n
-                Company: {company_name}\n
-                Error: {error_msg or 'Unknown error'}\n
-                Profiles Queued Before Failure: {profiles_count}\n
-                Timestamp: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}\n
-            """
-            icon = "❌"
-        else:
-            subject = f"✅ SUCCESS - Company Scanning: {company_name}"
-            html_message = f"""
-            ✅ Company Scanning Completed Successfully\n
-                    Company: {company_name}\n
-                    Profiles Queued: {profiles_count}\n
-                    Status: Ready for profile scanning\n
-                    Timestamp: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}\n
-                    LinkedIn Company Scanner - Auto-generated alert\n
-            """
-            icon = "✅"
+        if not error_occurred:
+            return  # Silent on success to avoid mailbox spam
+        subject = f"❌ FAILED - Company Scanning: {company_name}"
+        html_message = f"""
+        ❌ Company Scanning Failed\n
+            Company: {company_name}\n
+            Error: {error_msg or 'Unknown error'}\n
+            Profiles Queued Before Failure: {profiles_count}\n
+            Timestamp: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}\n
+        """
+        icon = "❌"
 
-        # Send email
         send_email(
             to_emails=[ADMIN_EMAIL],
             subject=subject,
@@ -140,6 +129,21 @@ def get_available_admin_profile(collection, acc_type):
     Finds one admin profile that hasn't been used in the last 8 hours.
     Returns the profile document or None.
     """
+    import os as _os
+    pinned = _os.environ.get("JC_ADMIN_PROFILE")
+    if pinned:
+        profile = collection.find_one_and_update(
+            {"profile": pinned, "status": {"$ne": "INACTIVE"}},
+            {"$set": {"status": "INACTIVE", "updatedAt": datetime.utcnow()}},
+        )
+        if profile:
+            log.info(f"✅ Pinned admin account (JC_ADMIN_PROFILE): {pinned} [claimed atomically]")
+            return profile
+        if collection.find_one({"profile": pinned}):
+            log.warning(f"Pinned account {pinned} held by another consumer; waiting")
+            return None
+        log.error(f"JC_ADMIN_PROFILE={pinned} not found in admin_profiles")
+        return None
     eight_hours_ago = datetime.utcnow() - timedelta(hours=ACCOUNT_COOLDOWN_HOURS)
 
     query = {
@@ -182,7 +186,7 @@ def get_available_admin_profile(collection, acc_type):
 
 
 def mark_profile_as_used(session_id: str, acc_type: str = 'company'):
-    """Mark profile as used."""
+    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work."""
     try:
         upsert(
             jc_admin_profiles,
@@ -191,12 +195,24 @@ def mark_profile_as_used(session_id: str, acc_type: str = 'company'):
                 'last_used': datetime.utcnow(),
                 'updatedAt': datetime.utcnow(),
                 'usage_type': acc_type,
-                'status': 'ACTIVE'
             }
         )
-        log.info(f"✅ Profile {session_id} marked as used")
+        log.info(f"✅ Profile {session_id} marked as used (lock held)")
     except Exception as e:
         log.error(f"Failed to mark profile as used: {e}")
+
+
+def release_profile(session_id: str):
+    """Release lock — set status back to ACTIVE so other consumers can grab."""
+    try:
+        upsert(
+            jc_admin_profiles,
+            {'profile': session_id},
+            {'status': 'ACTIVE', 'updatedAt': datetime.utcnow()},
+        )
+        log.info(f"🔓 Profile {session_id} released")
+    except Exception as e:
+        log.error(f"Failed to release profile: {e}")
 
 
 # ========================
@@ -256,21 +272,8 @@ def process_company_message(body, **kwargs):
         # ==========================================
         # Step 3: Send account usage email
         # ==========================================
-        try:
-            send_email(
-                to_emails=[ADMIN_EMAIL],
-                subject="🔄 Account In Use - Company Scanner",
-                message=f"""
-                Account Selected for Scanning\n
-                Company: {company_name}\n
-                Account: {session_id}\n
-                Started: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}\n
-                This is an automated notification from Company Scanner\n
-                """
-            )
-            log.info(f"✅ Account usage email sent")
-        except Exception as e:
-            log.warning(f"Failed to send account email: {e}")
+        # Per-message "Account In Use" email removed — caused mailbox spam.
+        log.info(f"Account {session_id} selected for {company_name}")
 
         # ==========================================
         # Step 4: Initialize browser
@@ -358,6 +361,12 @@ def process_company_message(body, **kwargs):
             except Exception as e:
                 log.error(f"Error closing browser: {e}")
             gc.collect()
+        try:
+            sid = (locals().get('session_id') or '').strip()
+            if sid:
+                release_profile(sid)
+        except Exception as _e:
+            log.warning(f"release on finish failed: {_e}")
 
 # ========================
 # Main Entry Point

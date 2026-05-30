@@ -70,23 +70,26 @@ def cleanup_driver(driver):
 def _build_chrome_options(headless: bool, binary_path: str | None, user_data_dir: str | None):
     """Construct a fresh uc.ChromeOptions (uc rejects reuse)."""
     options = uc.ChromeOptions()
-    for flag in [
+    base_flags = [
         "--no-sandbox",
-        "--disable-gpu",
         "--disable-dev-shm-usage",
         "--disable-blink-features=AutomationControlled",
-        "--remote-debugging-port=0",   # fresh CDP port per driver
+        "--remote-debugging-port=0",
         "--start-maximized",
-    ]:
+    ]
+    # --disable-gpu + --headless=new crashes Chrome 148 on macOS (window dies
+    # immediately). Only add it in headful mode where it's harmless.
+    if not headless:
+        base_flags.insert(1, "--disable-gpu")
+    for flag in base_flags:
         options.add_argument(flag)
     if headless:
         options.add_argument("--headless=new")
     if binary_path and os.path.exists(binary_path):
         options.binary_location = binary_path
-    if user_data_dir:
-        # Unique profile dir per session prevents Chrome from reusing an
-        # existing user's window — that re-attach is what was causing
-        # "no such window: target window already closed" after retry.
+    # --user-data-dir is also unsafe with headless+Chrome 148. uc auto-creates
+    # an isolated dir per driver anyway.
+    if user_data_dir and not headless:
         options.add_argument(f"--user-data-dir={user_data_dir}")
     return options
 
@@ -152,8 +155,8 @@ def create_driver(session_id: int = 1, headless: bool = False):
     try:
         driver.set_window_size(width, height)
     except Exception as e:
-        log.warning(f"set_window_size failed (window may have closed): {e}")
-        raise
+        # Headless Chrome 148+ has no window pre-navigation; resize is best-effort.
+        log.warning(f"set_window_size skipped (headless pre-nav): {e}")
     return driver, options
 
 WAIT_TIMEOUT = 10

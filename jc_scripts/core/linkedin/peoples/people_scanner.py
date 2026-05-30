@@ -120,7 +120,7 @@ def init_consumer_state():
                 "consumer": CONSUMER_NAME,
                 "processed_today": 0,
                 "current_profile": None,
-                "daily_limit": random.randint(100, 150),
+                "daily_limit": random.randint(40, 60),
                 "updatedAt": datetime.utcnow()
             })
             log.info(f"✅ Initialized consumer state")
@@ -196,17 +196,29 @@ def try_reserve_daily_slot():
 
 
 def reset_daily_state():
-    """Reset daily counts and profile."""
+    """Reset daily counts ONLY if last reset was on a previous day.
+    Prevents the infinite reset-on-hit loop that pushed usage past LinkedIn's safe band.
+    """
     try:
-        new_limit = random.randint(100, 150)
+        from datetime import date
+        state = get_consumer_state() or {}
+        last_reset = state.get("last_reset_date")
+        today = date.today().isoformat()
+        if last_reset == today:
+            log.warning("Daily limit already hit today; refusing to reset until tomorrow")
+            return False
+        new_limit = random.randint(40, 60)  # Safe band under LinkedIn ~150/day ceiling
         update_consumer_state({
             "processed_today": 0,
             "current_profile": None,
-            "daily_limit": new_limit
+            "daily_limit": new_limit,
+            "last_reset_date": today,
         })
         log.warning(f"✅ Daily state reset. New limit: {new_limit}")
+        return True
     except Exception as e:
         log.error(f"Failed to reset daily state: {e}")
+        return False
 
 
 # ========================
@@ -231,15 +243,12 @@ def log_activity(profile_name: str, status: str, error_msg: Optional[str] = None
 
 
 def send_alert_email(profile_name: str, error_occurred: bool = False, error_msg: Optional[str] = None):
-    """Send email alert."""
+    """Send email on FAILURE only. Success path is silent to avoid mailbox spam."""
     try:
-        if error_occurred:
-            subject = f"❌ FAILED - Profile Scanner: {profile_name}"
-            message = f"Profile: {profile_name}\nError: {error_msg or 'Unknown'}\nTime: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
-        else:
-            subject = f"✅ SUCCESS - Profile Scanner: {profile_name}"
-            message = f"Profile: {profile_name}\nTime: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
-
+        if not error_occurred:
+            return
+        subject = f"❌ FAILED - Profile Scanner: {profile_name}"
+        message = f"Profile: {profile_name}\nError: {error_msg or 'Unknown'}\nTime: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
         send_email(to_emails=[ADMIN_EMAIL], subject=subject, message=message)
         log.info(f"✅ Alert email sent for {profile_name}")
     except Exception as e:
@@ -248,6 +257,21 @@ def send_alert_email(profile_name: str, error_occurred: bool = False, error_msg:
 
 def get_available_admin_profile(collection, acc_type):
     """Get available admin profile."""
+    import os as _os
+    pinned = _os.environ.get("JC_ADMIN_PROFILE")
+    if pinned:
+        profile = collection.find_one_and_update(
+            {"profile": pinned, "status": {"$ne": "INACTIVE"}},
+            {"$set": {"status": "INACTIVE", "updatedAt": datetime.utcnow()}},
+        )
+        if profile:
+            log.info(f"✅ Pinned admin account (JC_ADMIN_PROFILE): {pinned} [claimed atomically]")
+            return profile
+        if collection.find_one({"profile": pinned}):
+            log.warning(f"Pinned account {pinned} held by another consumer; waiting")
+            return None
+        log.error(f"JC_ADMIN_PROFILE={pinned} not found in admin_profiles")
+        return None
     eight_hours_ago = datetime.utcnow() - timedelta(hours=ACCOUNT_COOLDOWN_HOURS)
 
     query = {
@@ -287,7 +311,7 @@ def get_available_admin_profile(collection, acc_type):
 
 
 def mark_profile_as_used(session_id: str):
-    """Mark profile as used."""
+    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work."""
     try:
         upsert(
             jc_admin_profiles,
@@ -296,12 +320,24 @@ def mark_profile_as_used(session_id: str):
                 'last_used': datetime.utcnow(),
                 'updatedAt': datetime.utcnow(),
                 'usage_type': 'profile',
-                'status': 'ACTIVE'
             }
         )
-        log.info(f"✅ Profile {session_id} marked as used")
+        log.info(f"✅ Profile {session_id} marked as used (lock held)")
     except Exception as e:
         log.error(f"Failed to mark profile: {e}")
+
+
+def release_profile(session_id: str):
+    """Release lock — set status back to ACTIVE so other consumers can grab."""
+    try:
+        upsert(
+            jc_admin_profiles,
+            {'profile': session_id},
+            {'status': 'ACTIVE', 'updatedAt': datetime.utcnow()},
+        )
+        log.info(f"🔓 Profile {session_id} released")
+    except Exception as e:
+        log.error(f"Failed to release profile: {e}")
 
 
 def contains_keyword(text, keywords=KEYWORDS):
@@ -381,7 +417,7 @@ def process_profile_message(body, **kwargs):
         state = get_consumer_state()
         processed_today = state.get("processed_today", 0)
         current_profile_id = state.get("current_profile", None)
-        daily_limit = state.get("daily_limit", random.randint(100, 150))
+        daily_limit = state.get("daily_limit", random.randint(40, 60))
 
         # ==========================================
         # Step 1: Decode message
@@ -410,12 +446,18 @@ def process_profile_message(body, **kwargs):
         # Step 2: Check daily limit
         # ==========================================
         if processed_today >= daily_limit:
-            log.warning(f"Daily limit ({daily_limit}) reached!")
-            reset_daily_state()  # ✅ Reset in database
+            log.warning(f"Daily limit ({daily_limit}) reached — stopping consumer for today to stay under LinkedIn safe band")
+            # Try reset only if a calendar day has passed; otherwise stay halted.
+            did_reset = reset_daily_state()
             if driver:
-                safe_quit_driver(driver)  # ✅ Safe cleanup!
+                safe_quit_driver(driver)
                 driver = None
-            return False  # Requeue for next profile
+            if not did_reset:
+                # Sleep so RabbitMQ requeue doesn't busy-loop us. Wakes naturally
+                # next day; cron/systemd will respawn if process exits cleanly.
+                log.warning("Sleeping 1h before next check (limit still in force)")
+                time.sleep(3600)
+            return False  # NACK → requeue
 
         # ==========================================
         # Step 3: Get admin profile
@@ -491,7 +533,8 @@ def process_profile_message(body, **kwargs):
         # Step 7: Increment counter (in database!)
         # ==========================================
         increment_processed_count()  # ✅ Database increment
-        human_sleep(10, 20)
+        # Longer between-profile sleep to look human and respect LinkedIn rate limits.
+        human_sleep(45, 90)
 
         log_activity(name, 'SUCCESS')
         # send_alert_email(name, error_occurred=False)
@@ -508,6 +551,13 @@ def process_profile_message(body, **kwargs):
 
         log.error(f"===== FAILED =====")
         return False  # NACK
+    finally:
+        try:
+            sid = (locals().get('session_id') or '').strip()
+            if sid:
+                release_profile(sid)
+        except Exception as _e:
+            log.warning(f"release on finish failed: {_e}")
 
 
 # ========================
