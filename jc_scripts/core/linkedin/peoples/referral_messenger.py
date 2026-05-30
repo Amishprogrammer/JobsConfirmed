@@ -1,0 +1,1049 @@
+"""
+LinkedIn Referral Messenger
+===========================
+
+Iterates profiles in `jobsconfirmed.profiles` where `resume_found: True` and
+hasn't been messaged yet. Opens each profile, clicks Message, types a
+referral request, attaches the resume PDF, and sends.
+
+Tracking fields written to the profile doc:
+    referral_messaged:        bool
+    referral_messaged_at:     datetime (UTC)
+    referral_message_error:   str   (only on failure)
+
+Run:
+    python -m jc_scripts.core.linkedin.peoples.referral_messenger \
+        --resume "/Users/amishsingh/Downloads/Resume (1).pdf" \
+        --profile 19 \
+        --limit 50
+"""
+
+import argparse
+import json
+import os
+import random
+import re
+import time
+import traceback
+from datetime import datetime, timedelta
+from typing import Optional
+
+import pytz
+
+from jc_scripts.core.logger import log
+
+
+from jc_scripts.core.db import get_jc_collection  # uses centralized auth + no-auth fallback
+
+jc_profiles = get_jc_collection("jobsconfirmed", "profiles")
+jc_admin_profiles = get_jc_collection("jobsconfirmed", "admin_profiles")
+jc_consumer_logs = get_jc_collection("jobsconfirmed", "consumer_logs")
+
+
+def upsert(coll, query, data):
+    data["updatedAt"] = datetime.now(pytz.timezone("Asia/Kolkata"))
+    res = coll.update_one(query, {"$set": data}, upsert=True)
+    return res.upserted_id or res.modified_count
+
+CONSUMER_NAME = "referral_messenger"
+
+DEFAULT_MESSAGE = (
+    "Hi {first_name}, I came across your profile and noticed you mentioned being "
+    "open to referrals. I'm actively exploring new opportunities and would really "
+    "appreciate if you could refer me at your company. I've attached my resume for "
+    "your reference — would love any guidance you can share. Thank you!"
+)
+
+
+# ============================================================
+# Debug Recorder
+# ============================================================
+
+class DebugRecorder:
+    """Dumps state at named checkpoints for later analysis.
+
+    Per-step artifacts under `debug/<run_id>/NN_<step>/`:
+      - url.txt          : current URL + window title
+      - page.html        : full page source
+      - screenshot.png   : viewport screenshot
+      - console.log      : browser console messages (driver.get_log('browser'))
+      - perf.log         : performance / network events (driver.get_log('performance'))
+      - dom_match.txt    : quick summary of key selectors found
+    """
+
+    def __init__(self, enabled: bool, run_id: Optional[str] = None,
+                 root: str = "debug"):
+        self.enabled = enabled
+        self.root_dir = None
+        self.counter = 0
+        if not enabled:
+            return
+        rid = run_id or datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.root_dir = os.path.join(root, f"run_{rid}")
+        os.makedirs(self.root_dir, exist_ok=True)
+        log.info(f"[DEBUG] Recording artifacts under {self.root_dir}")
+
+    @staticmethod
+    def build_options_for_logging(options):
+        """Mutate uc.ChromeOptions so perf + browser logs are captured."""
+        try:
+            options.set_capability("goog:loggingPrefs",
+                                   {"performance": "ALL", "browser": "ALL"})
+        except Exception:
+            try:
+                options.add_experimental_option(
+                    "perfLoggingPrefs",
+                    {"enableNetwork": True, "enablePage": True},
+                )
+            except Exception:
+                pass
+        return options
+
+    def snap(self, driver, step: str):
+        if not self.enabled or not driver or not self.root_dir:
+            return
+        self.counter += 1
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", step)[:60]
+        sub = os.path.join(self.root_dir, f"{self.counter:02d}_{safe}")
+        os.makedirs(sub, exist_ok=True)
+        try:
+            url = driver.current_url
+            title = driver.title
+            with open(os.path.join(sub, "url.txt"), "w") as f:
+                f.write(f"{datetime.now().isoformat()}\nURL: {url}\nTITLE: {title}\n")
+        except Exception as e:
+            log.warning(f"debug url snap failed: {e}")
+        try:
+            driver.save_screenshot(os.path.join(sub, "screenshot.png"))
+        except Exception as e:
+            log.warning(f"debug screenshot failed: {e}")
+        try:
+            with open(os.path.join(sub, "page.html"), "w", encoding="utf-8") as f:
+                f.write(driver.page_source)
+        except Exception as e:
+            log.warning(f"debug page.html failed: {e}")
+        for log_type, fname in (("browser", "console.log"), ("performance", "perf.log")):
+            try:
+                entries = driver.get_log(log_type)
+                with open(os.path.join(sub, fname), "w", encoding="utf-8") as f:
+                    for e in entries:
+                        f.write(json.dumps(e) + "\n")
+            except Exception:
+                pass
+        try:
+            quick = []
+            selectors = [
+                ("message_anchor", "//main//a[contains(@href,'/messaging/compose')]"),
+                ("message_button_aria", "//main//button[starts-with(@aria-label,'Message ')]"),
+                ("connect_anchor", "//main//a[contains(@aria-label,'to connect')]"),
+                ("compose_box", "//div[contains(@class,'msg-form__contenteditable')]"),
+                ("send_button", "//button[contains(@class,'msg-form__send-button')]"),
+                ("file_input_pdf", "//input[@type='file' and contains(@accept,'.pdf')]"),
+                ("file_input_image", "//input[@type='file' and not(contains(@accept,'.pdf'))]"),
+                ("thread_messages", "//li[contains(@class,'msg-s-message-list__event')]"),
+            ]
+            for name, xp in selectors:
+                try:
+                    n = len(driver.find_elements(By.XPATH, xp))
+                except Exception:
+                    n = -1
+                quick.append(f"{name}\t{n}\t{xp}")
+            with open(os.path.join(sub, "dom_match.txt"), "w") as f:
+                f.write("\n".join(quick))
+        except Exception as e:
+            log.warning(f"debug dom_match failed: {e}")
+
+
+def _lazy_selenium():
+    """Import selenium-dependent symbols on demand (skipped during --dry-run)."""
+    global By, EC, WebDriverWait, TimeoutException, ActionChains
+    global create_driver, save_screenshot_on_error, use_cookies_or_login
+    global human_scroll, human_sleep, random_browsing_action
+    from selenium.common.exceptions import TimeoutException as _Timeout
+    from selenium.webdriver.common.by import By as _By
+    from selenium.webdriver.common.action_chains import ActionChains as _AC
+    from selenium.webdriver.support import expected_conditions as _EC
+    from selenium.webdriver.support.ui import WebDriverWait as _Wait
+    ActionChains = _AC
+    from jc_scripts.core.linkedin.helpers.browser_helpers import (
+        save_screenshot_on_error as _screenshot,
+        use_cookies_or_login as _login,
+    )
+    from jc_scripts.core.linkedin.helpers.humanize_helpers import (
+        human_scroll as _scroll,
+        human_sleep as _sleep,
+        random_browsing_action as _rand,
+    )
+    By = _By
+    EC = _EC
+    WebDriverWait = _Wait
+    TimeoutException = _Timeout
+    create_driver = _create_driver_xplatform
+    save_screenshot_on_error = _screenshot
+    use_cookies_or_login = _login
+    human_scroll = _scroll
+    human_sleep = _sleep
+    random_browsing_action = _rand
+
+
+def _detect_chromium_binary():
+    """Delegate to centralized platform_paths.detect_chromium_binary."""
+    from jc_scripts.core.platform_paths import detect_chromium_binary
+    return detect_chromium_binary()
+
+
+def _build_options(headless: bool, debug: bool = False):
+    import undetected_chromedriver as uc
+    options = uc.ChromeOptions()
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-gpu")
+    if headless:
+        options.add_argument("--headless=new")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--remote-debugging-port=0")
+    options.add_argument("--start-maximized")
+    if debug:
+        DebugRecorder.build_options_for_logging(options)
+    binary = _detect_chromium_binary()
+    if binary:
+        options.binary_location = binary
+        log.info(f"Using browser binary: {binary}")
+    return options, binary
+
+
+def _detect_browser_major_version(binary_path: str):
+    """Delegate to centralized platform_paths helper."""
+    from jc_scripts.core.platform_paths import detect_chrome_major_version
+    return detect_chrome_major_version(binary_path)
+
+
+def _create_driver_xplatform(session_id: int = 1, headless: bool = False,
+                             debug: bool = False):
+    """Cross-platform driver factory. Replaces the Windows-only helper."""
+    import undetected_chromedriver as uc
+    options, binary = _build_options(headless, debug=debug)
+    major = _detect_browser_major_version(binary) if binary else None
+    if major:
+        log.info(f"Detected browser major version: {major}")
+    kwargs = {"options": options}
+    if binary:
+        kwargs["browser_executable_path"] = binary
+    if major:
+        kwargs["version_main"] = major
+    try:
+        driver = uc.Chrome(**kwargs)
+        log.info("Launched undetected Chrome")
+    except Exception as e:
+        log.warning(f"uc.Chrome failed ({e}); retrying with fresh options")
+        options, binary = _build_options(headless, debug=debug)
+        kwargs = {"options": options}
+        if binary:
+            kwargs["browser_executable_path"] = binary
+        if major:
+            kwargs["version_main"] = major
+        driver = uc.Chrome(**kwargs)
+    resolutions = [(1920, 1080), (1440, 900), (1536, 864)]
+    width, height = random.choice(resolutions)
+    try:
+        driver.set_window_size(width, height)
+    except Exception:
+        pass
+    return driver, options
+
+
+def log_activity(profile_url: str, status: str, error_msg: Optional[str] = None):
+    try:
+        jc_consumer_logs.insert_one({
+            "timestamp": datetime.utcnow(),
+            "consumer": CONSUMER_NAME,
+            "profile_url": profile_url,
+            "status": status,
+            "error": error_msg,
+            "createdAt": datetime.utcnow(),
+        })
+    except Exception as e:
+        log.error(f"Failed to log activity: {e}")
+
+
+def first_name_from_url(profile_url: str) -> str:
+    slug = profile_url.rstrip("/").split("/")[-1]
+    raw = slug.split("-")[0] if slug else "there"
+    return raw.capitalize() if raw else "there"
+
+
+def _target_name_candidates(profile_url: str):
+    """Derive possible display-name forms from the LinkedIn vanity URL.
+
+    `linkedin.com/in/reeva-singh-1234` → ["Reeva Singh", "Reeva", "reeva singh"].
+    Used to identify the target person's action group (Invite/Follow) so we
+    can scope DOM lookups to the right top-card section.
+    """
+    slug = profile_url.rstrip("/").split("/")[-1]
+    parts = [p for p in slug.split("-") if p and not p.isdigit() and not re.fullmatch(r"[0-9a-f]{6,}", p)]
+    parts = parts[:3]
+    if not parts:
+        return []
+    title = " ".join(p.capitalize() for p in parts)
+    lower = " ".join(parts)
+    cands = [title, lower]
+    if len(parts) >= 2:
+        cands.append(parts[0].capitalize())
+    return list(dict.fromkeys(cands))
+
+
+def _get_profile_top_card(driver, profile_url: str):
+    """Return the ancestor section containing the target profile's actions.
+
+    Anchors via `aria-label` matching the target's expected display name
+    (derived from URL slug): tries `Invite <Name> to connect` first, then
+    `Follow <Name>`. Walks up to nearest section/div ancestor — the top
+    card. Falls back to old <h1> lookup, then first <h2> in <main>.
+    """
+    names = _target_name_candidates(profile_url)
+    selectors = []
+    for n in names:
+        selectors.append(f"//main//*[@aria-label=\"Invite {n} to connect\"]")
+        selectors.append(f"//main//*[contains(@aria-label, \"Invite {n} \") and contains(@aria-label, 'to connect')]")
+        selectors.append(f"//main//*[@aria-label=\"Follow {n}\"]")
+
+    end = time.time() + 10
+    while time.time() < end:
+        for xp in selectors:
+            try:
+                els = driver.find_elements(By.XPATH, xp)
+            except Exception:
+                els = []
+            for el in els:
+                if el.is_displayed():
+                    try:
+                        sec = el.find_element(By.XPATH, "./ancestor::section[1]")
+                        return sec
+                    except Exception:
+                        try:
+                            return el.find_element(By.XPATH, "./ancestor::*[self::div or self::section][3]")
+                        except Exception:
+                            continue
+        try:
+            h1 = driver.find_element(By.XPATH, "//main//h1")
+            if h1.is_displayed():
+                try:
+                    return h1.find_element(By.XPATH, "./ancestor::section[1]")
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        try:
+            h2 = driver.find_element(By.XPATH, "//main//h2")
+            if h2.is_displayed():
+                try:
+                    return h2.find_element(By.XPATH, "./ancestor::section[1]")
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        time.sleep(0.5)
+    log.warning(f"Top card not found for {profile_url} (tried names: {names})")
+    return None
+
+
+def find_message_button(driver, profile_url: str):
+    """Locate the *target profile's* Message anchor/button (1st-degree only).
+
+    Scoped to the top-card section to avoid sidebar suggestion misfires.
+    Modern LinkedIn renders this as `<a href='.../messaging/compose/?profileUrn=...'>`
+    with child `<span>Message</span>`. Class names are hashed; target by
+    href + span text or aria-label.
+    """
+    top = _get_profile_top_card(driver, profile_url)
+    if top is None:
+        return None
+    candidates = [
+        ".//a[contains(@href,'/messaging/compose') and .//span[normalize-space()='Message']]",
+        ".//a[contains(@href,'/messaging/compose')]",
+        ".//button[starts-with(@aria-label,'Message ') and not(@disabled)]",
+        ".//button[.//span[normalize-space()='Message'] and not(@disabled)]",
+    ]
+    for sel in candidates:
+        try:
+            els = top.find_elements(By.XPATH, sel)
+            for el in els:
+                if el.is_displayed():
+                    return el
+        except Exception:
+            continue
+    return None
+
+
+def find_connect_button(driver, profile_url: str):
+    """Locate the *target profile's* Connect/Invite link or button.
+
+    Scoped to the top-card section to avoid sidebar misfires.
+    """
+    top = _get_profile_top_card(driver, profile_url)
+    if top is None:
+        return None
+    candidates = [
+        ".//a[contains(@aria-label,'to connect') and contains(@href,'custom-invite')]",
+        ".//button[contains(@aria-label,'to connect') and not(@disabled)]",
+        ".//button[.//span[normalize-space()='Connect']]",
+    ]
+    for sel in candidates:
+        try:
+            els = top.find_elements(By.XPATH, sel)
+            for el in els:
+                if el.is_displayed():
+                    return el
+        except Exception:
+            continue
+    return None
+
+
+def find_follow_button(driver, profile_url: str):
+    """Locate the target profile's Follow button (skip 'Following')."""
+    top = _get_profile_top_card(driver, profile_url)
+    if top is None:
+        return None
+    candidates = [
+        ".//button[starts-with(@aria-label,'Follow ') and not(@disabled)]",
+        ".//button[.//span[normalize-space()='Follow']]",
+    ]
+    for sel in candidates:
+        try:
+            els = top.find_elements(By.XPATH, sel)
+            for el in els:
+                if not el.is_displayed():
+                    continue
+                aria = (el.get_attribute("aria-label") or "").lower()
+                if "following" in aria or "unfollow" in aria:
+                    continue
+                return el
+        except Exception:
+            continue
+    return None
+
+
+def send_follow(driver, profile_url: str, recorder: "DebugRecorder" = None) -> dict:
+    """Click the Follow button. No modal — single click."""
+    rec = recorder if recorder else DebugRecorder(enabled=False)
+    out = {"sent": False, "error": None}
+    try:
+        follow_el = find_follow_button(driver, profile_url)
+        if not follow_el:
+            out["error"] = "No Follow button"
+            return out
+        aria = follow_el.get_attribute("aria-label") or ""
+        log.info(f"Follow element: aria-label='{aria}'")
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", follow_el)
+        human_sleep(0.6, 1.4)
+        try:
+            follow_el.click()
+        except Exception:
+            try:
+                ActionChains(driver).move_to_element(follow_el).pause(0.15).click().perform()
+            except Exception:
+                driver.execute_script("arguments[0].click();", follow_el)
+        human_sleep(2, 4)
+        rec.snap(driver, "follow_after_click")
+        out["sent"] = True
+        return out
+    except Exception as e:
+        out["error"] = f"follow_flow: {type(e).__name__}: {e}"
+        rec.snap(driver, f"follow_error_{type(e).__name__}")
+        save_screenshot_on_error(driver, "referral_follow_error")
+        return out
+
+
+def _wait_for_modal(driver, timeout: float = 6.0):
+    """Return the first visible connect dialog within `timeout`, else None."""
+    xpaths = [
+        "//*[@role='dialog']",
+        "//div[contains(@class,'artdeco-modal')]",
+        "//div[contains(@class,'send-invite')]",
+        "//section[contains(@class,'artdeco-modal')]",
+    ]
+    end = time.time() + timeout
+    while time.time() < end:
+        for xp in xpaths:
+            try:
+                els = driver.find_elements(By.XPATH, xp)
+            except Exception:
+                els = []
+            for el in els:
+                try:
+                    if el.is_displayed():
+                        return el
+                except Exception:
+                    continue
+        time.sleep(0.3)
+    return None
+
+
+def _trigger_connect_modal(driver, connect_el, profile_url: str,
+                           rec: "DebugRecorder"):
+    """Try a cascade of click strategies until the connect modal appears.
+
+    Order: native click → ActionChains → JS-click → dispatched MouseEvent →
+    keyboard Enter → href navigation. Returns the modal element or None.
+    """
+    # Empirically (May 2026): only direct href navigation reliably triggers
+    # the connect modal. Other click strategies kept as fallbacks.
+    strategies = []
+
+    def s_href_navigate():
+        href = connect_el.get_attribute("href") or ""
+        if href:
+            log.info(f"Navigating to connect href: {href}")
+            driver.get(href)
+            human_sleep(3, 5)
+    strategies.append(("href_navigate", s_href_navigate))
+
+    def s_native():
+        connect_el.click()
+    strategies.append(("native_click", s_native))
+
+    def s_actionchains():
+        ActionChains(driver).move_to_element(connect_el).pause(0.15).click().perform()
+    strategies.append(("action_chains_click", s_actionchains))
+
+    def s_js_click():
+        driver.execute_script("arguments[0].click();", connect_el)
+    strategies.append(("js_click", s_js_click))
+
+    def s_mouseevent():
+        driver.execute_script(
+            "const el = arguments[0];"
+            "['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>{"
+            "  el.dispatchEvent(new MouseEvent(t, {bubbles:true, cancelable:true, view:window, button:0}));"
+            "});",
+            connect_el,
+        )
+    strategies.append(("dispatch_mouseevent", s_mouseevent))
+
+
+    for name, fn in strategies:
+        log.info(f"Connect click strategy: {name}")
+        try:
+            fn()
+        except Exception as e:
+            log.warning(f"  strategy {name} threw: {e}")
+            rec.snap(driver, f"connect_strategy_{name}_threw")
+            continue
+        human_sleep(2, 4)
+        modal = _wait_for_modal(driver, timeout=6)
+        rec.snap(driver, f"connect_after_{name}")
+        if modal:
+            log.info(f"  modal appeared via {name}")
+            return modal
+        # If navigation happened, re-locate connect_el for next strategies
+        if name == "href_navigate":
+            return None
+        try:
+            connect_el = find_connect_button(driver, profile_url)
+            if not connect_el:
+                log.info("  connect_el gone after strategy; stopping cascade")
+                return None
+        except Exception:
+            return None
+    return None
+
+
+def send_connect(driver, profile_url: str, recorder: "DebugRecorder" = None) -> dict:
+    """Click Connect → Send invitation (NO note).
+
+    Reeva live HTML (May 2026) confirms the modal renders
+    `<button aria-label="Send without a note">`. If a modal does not open
+    after the Connect click, the most common causes are:
+      (1) we clicked a Follow / Invite-someone-else element (scoping miss)
+      (2) the Connect link is actually `<a href='/preload/custom-invite/'>`
+          which navigates rather than opening overlay — must click anchor
+          natively (no JS-click) so React intercepts.
+    """
+    rec = recorder if recorder else DebugRecorder(enabled=False)
+    out = {"sent": False, "error": None}
+    try:
+        connect_el = find_connect_button(driver, profile_url)
+        if not connect_el:
+            out["error"] = "No Connect button (already pending/blocked/not invitable)"
+            return out
+
+        tag = (connect_el.tag_name or "").lower()
+        aria = connect_el.get_attribute("aria-label") or ""
+        href = (connect_el.get_attribute("href") or "")
+        log.info(f"Connect element: <{tag} aria-label='{aria}' href='{href[:80]}'>")
+
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", connect_el)
+        human_sleep(0.6, 1.4)
+
+        modal = _trigger_connect_modal(driver, connect_el, profile_url, rec)
+        if not modal:
+            rec.snap(driver, "connect_no_modal")
+            out["error"] = "Connect modal did not appear after multiple click strategies"
+            return out
+
+        send_xpaths = [
+            ".//button[@aria-label='Send without a note']",
+            ".//button[.//span[normalize-space()='Send without a note']]",
+            ".//button[@aria-label='Send now']",
+            ".//button[@aria-label='Send invitation']",
+            ".//button[.//span[normalize-space()='Send']]",
+            ".//button[normalize-space()='Send']",
+        ]
+        send_btn = None
+        for xp in send_xpaths:
+            try:
+                candidates = modal.find_elements(By.XPATH, xp)
+                for c in candidates:
+                    if c.is_displayed() and c.is_enabled():
+                        send_btn = c
+                        log.info(f"Connect send button matched: {xp}")
+                        break
+                if send_btn:
+                    break
+            except Exception:
+                continue
+        if not send_btn:
+            rec.snap(driver, "connect_no_send_btn")
+            out["error"] = "Connect modal: no Send button found"
+            return out
+
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", send_btn)
+        human_sleep(0.4, 0.9)
+        try:
+            ActionChains(driver).move_to_element(send_btn).pause(0.1).click().perform()
+        except Exception:
+            try:
+                send_btn.click()
+            except Exception:
+                driver.execute_script("arguments[0].click();", send_btn)
+        out["sent"] = True
+        human_sleep(2, 4)
+        rec.snap(driver, "connect_after_send")
+        return out
+    except Exception as e:
+        out["error"] = f"connect_flow: {type(e).__name__}: {e}"
+        rec.snap(driver, f"connect_error_{type(e).__name__}")
+        save_screenshot_on_error(driver, "referral_connect_error")
+        return out
+
+
+def wait_for_compose(driver, timeout=30):
+    """Wait for message compose box to be ready.
+
+    Handles both: msg overlay popup on profile page, and the full
+    `/messaging/compose/...` thread page (anchor click can land there).
+    """
+    selectors = [
+        (By.CSS_SELECTOR, "div.msg-form__contenteditable[contenteditable='true']"),
+        (By.CSS_SELECTOR, "div.msg-form__contenteditable"),
+        (By.CSS_SELECTOR, "[role='textbox'][aria-label*='Write a message']"),
+        (By.CSS_SELECTOR, "[contenteditable='true'][aria-label*='message' i]"),
+    ]
+    end = time.time() + timeout
+    while time.time() < end:
+        for by, sel in selectors:
+            els = driver.find_elements(by, sel)
+            for el in els:
+                if el.is_displayed():
+                    return el
+        time.sleep(0.5)
+    raise TimeoutException("Compose box not found within timeout")
+
+
+def already_messaged_in_thread(driver) -> bool:
+    """If the open thread already contains messages, skip to avoid spam."""
+    try:
+        items = driver.find_elements(
+            By.CSS_SELECTOR, "li.msg-s-message-list__event, .msg-s-event-listitem"
+        )
+        return len(items) > 0
+    except Exception:
+        return False
+
+
+def attach_resume(driver, resume_path: str) -> bool:
+    """Attach the resume PDF via the multi-type file input in the message form.
+
+    Compose has two `<input type=file>` siblings: one for images only
+    (`accept="image/*"`), one for documents incl. PDF
+    (`accept="image/*,.ai,.psd,.pdf,.doc,.docx,..."`). We MUST pick the
+    PDF-capable one, else upload silently drops or rejects.
+    """
+    try:
+        file_inputs = driver.find_elements(
+            By.CSS_SELECTOR, "input.msg-form__attachment-upload-input[type='file']"
+        )
+        if not file_inputs:
+            file_inputs = driver.find_elements(By.CSS_SELECTOR, "input[type='file']")
+
+        target = None
+        for fi in file_inputs:
+            accept = (fi.get_attribute("accept") or "").lower()
+            if ".pdf" in accept or ".doc" in accept:
+                target = fi
+                break
+        if not target and file_inputs:
+            target = file_inputs[-1]
+
+        if not target:
+            log.warning("No file input found in message form")
+            return False
+
+        driver.execute_script(
+            "arguments[0].classList.remove('hidden');"
+            "arguments[0].style.display='block';"
+            "arguments[0].style.visibility='visible';"
+            "arguments[0].style.height='1px';"
+            "arguments[0].style.width='1px';"
+            "arguments[0].removeAttribute('hidden');",
+            target,
+        )
+        target.send_keys(resume_path)
+        log.info(f"Attached resume: {resume_path}")
+        human_sleep(4, 7)
+        return True
+    except Exception as e:
+        log.error(f"Failed to attach resume: {e}")
+        return False
+
+
+def type_message(driver, compose_el, message_text: str):
+    compose_el.click()
+    human_sleep(0.5, 1.2)
+    for chunk in message_text.split(" "):
+        compose_el.send_keys(chunk + " ")
+        time.sleep(random.uniform(0.03, 0.12))
+
+
+def click_send(driver) -> bool:
+    selectors = [
+        (By.CSS_SELECTOR, "button.msg-form__send-button:not([disabled])"),
+        (By.XPATH, "//button[contains(@class,'msg-form__send-btn') and not(@disabled)]"),
+        (By.XPATH, "//button[normalize-space()='Send' and not(@disabled)]"),
+    ]
+    for by, sel in selectors:
+        try:
+            btn = WebDriverWait(driver, 8).until(EC.element_to_be_clickable((by, sel)))
+            driver.execute_script("arguments[0].click();", btn)
+            log.info("Send clicked")
+            return True
+        except TimeoutException:
+            continue
+    log.warning("Send button not found/enabled")
+    return False
+
+
+def close_compose_if_open(driver):
+    try:
+        close_btns = driver.find_elements(
+            By.XPATH,
+            "//button[contains(@aria-label,'Close your conversation') or contains(@aria-label,'Close')]",
+        )
+        for b in close_btns[:2]:
+            try:
+                driver.execute_script("arguments[0].click();", b)
+                human_sleep(0.5, 1.5)
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+
+def message_profile(driver, profile_url: str, resume_path: str, message_template: str,
+                    enable_connect_fallback: bool, recorder: "DebugRecorder" = None) -> dict:
+    """Open profile, send referral message + resume (1st-degree),
+    or fall back to a plain Connect (no note) for everyone else.
+    """
+    rec = recorder if recorder else DebugRecorder(enabled=False)
+    out = {"sent": False, "skipped_existing": False, "error": None, "channel": None}
+    try:
+        driver.get(profile_url)
+        human_sleep(5, 9)
+        rec.snap(driver, "01_profile_loaded")
+        random_browsing_action(driver)
+        human_scroll(driver, steps=2)
+
+        connect_el = find_connect_button(driver, profile_url)
+        rec.snap(driver, "02_after_connect_lookup")
+
+        if connect_el is not None and enable_connect_fallback:
+            log.info("Connect anchor present → not 1st-degree; sending connect (skipping message)")
+            out["channel"] = "connect"
+            result = send_connect(driver, profile_url, recorder=rec)
+            out["sent"] = result["sent"]
+            out["error"] = result["error"]
+            return out
+
+        follow_el = find_follow_button(driver, profile_url)
+        rec.snap(driver, "03_after_follow_lookup")
+        if follow_el is not None and enable_connect_fallback:
+            log.info("Follow button present (no Connect) → following; will message next run")
+            out["channel"] = "follow"
+            result = send_follow(driver, profile_url, recorder=rec)
+            out["sent"] = result["sent"]
+            out["error"] = result["error"]
+            return out
+
+        msg_btn = find_message_button(driver, profile_url)
+        rec.snap(driver, "04_after_message_button_lookup")
+        if not msg_btn:
+            out["error"] = "Neither Connect nor Follow nor Message available on top card"
+            return out
+        out["channel"] = "message"
+
+        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", msg_btn)
+        human_sleep(0.8, 1.6)
+        try:
+            msg_btn.click()
+        except Exception:
+            driver.execute_script("arguments[0].click();", msg_btn)
+        human_sleep(3, 5)
+        rec.snap(driver, "04_after_message_click")
+
+        try:
+            compose = wait_for_compose(driver, timeout=15)
+        except TimeoutException:
+            rec.snap(driver, "04b_message_no_overlay")
+            out["error"] = "Message overlay did not open"
+            return out
+        human_sleep(1, 2)
+        rec.snap(driver, "05_compose_visible")
+
+        if already_messaged_in_thread(driver):
+            out["skipped_existing"] = True
+            close_compose_if_open(driver)
+            return out
+
+        first_name = first_name_from_url(profile_url)
+        msg = message_template.format(first_name=first_name)
+        type_message(driver, compose, msg)
+        human_sleep(1.5, 3)
+        rec.snap(driver, "05_message_typed")
+
+        if resume_path and os.path.exists(resume_path):
+            if not attach_resume(driver, resume_path):
+                log.warning("Proceeding without attachment")
+            rec.snap(driver, "06_after_attach")
+        else:
+            log.warning(f"Resume not found at {resume_path}")
+
+        human_sleep(3, 6)
+        if click_send(driver):
+            out["sent"] = True
+            human_sleep(2, 4)
+            rec.snap(driver, "07_after_send")
+        else:
+            out["error"] = "Send button never enabled"
+            rec.snap(driver, "07_send_disabled")
+
+        close_compose_if_open(driver)
+        return out
+
+    except Exception as e:
+        out["error"] = f"{type(e).__name__}: {e}"
+        rec.snap(driver, f"99_error_{type(e).__name__}")
+        save_screenshot_on_error(driver, "referral_messenger")
+        return out
+
+
+def mark_profile(profile_url: str, sent: bool, error: Optional[str],
+                 skipped_existing: bool, channel: Optional[str] = None):
+    """Persist outcome.
+
+    Only `channel == 'message'` (or `skipped_existing`) sets the terminal
+    `referral_messaged: True` flag. Connect and Follow are interim steps —
+    we track their own timestamps but keep `referral_messaged: False` so the
+    profile re-enters the next run's query, where the cooldown filter
+    decides whether to retry now or later (and by then the next-tier action
+    may be available, e.g. invitee accepted → Message anchor appears).
+    """
+    now = datetime.now(pytz.timezone("Asia/Kolkata"))
+    update = {}
+    if channel == "follow":
+        update["referral_followed"] = bool(sent)
+        update["referral_followed_at"] = now
+        update["referral_messaged"] = False
+    elif channel == "connect":
+        update["referral_connect_sent"] = bool(sent)
+        update["referral_connect_sent_at"] = now
+        update["referral_messaged"] = False
+    else:
+        update["referral_messaged"] = sent or skipped_existing
+        update["referral_messaged_at"] = now
+    if channel:
+        update["referral_channel"] = channel
+    if skipped_existing:
+        update["referral_skip_reason"] = "thread_already_exists"
+    if error:
+        update["referral_message_error"] = error
+    upsert(jc_profiles, {"link": profile_url}, update)
+
+
+def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
+        message_template: str, dry_run: bool, debug: bool = False,
+        retry_pending: bool = False):
+    if not dry_run and not os.path.exists(resume_path):
+        log.error(f"Resume file not found: {resume_path}")
+        return
+
+    if retry_pending:
+        query = {
+            "resume_found": True,
+            "$or": [
+                {"referral_messaged": {"$exists": False}},
+                {"referral_messaged": False},
+            ],
+            "$and": [
+                {"$or": [
+                    {"referral_connect_sent": True},
+                    {"referral_followed": True},
+                ]},
+            ],
+        }
+        log.info("Retry mode: targeting profiles where connect/follow was already sent (cooldown ignored)")
+    else:
+        cooldown_cutoff = datetime.now(pytz.timezone("Asia/Kolkata")) - timedelta(days=3)
+        query = {
+            "resume_found": True,
+            "$and": [
+                {"$or": [
+                    {"referral_messaged": {"$exists": False}},
+                    {"referral_messaged": False},
+                ]},
+                {"$or": [
+                    {"referral_followed_at": {"$exists": False}},
+                    {"referral_followed_at": {"$lt": cooldown_cutoff}},
+                ]},
+                {"$or": [
+                    {"referral_connect_sent_at": {"$exists": False}},
+                    {"referral_connect_sent_at": {"$lt": cooldown_cutoff}},
+                ]},
+            ],
+        }
+    cursor = jc_profiles.find(query).limit(limit)
+    try:
+        targets = list(cursor)
+    finally:
+        try:
+            cursor.close()
+        except Exception:
+            pass
+    log.info(f"Found {len(targets)} profiles to message")
+    if dry_run:
+        for t in targets:
+            log.info(f"[DRY] would message {t.get('link')}")
+        return
+
+    _lazy_selenium()
+    driver, options = _create_driver_xplatform(
+        session_id=admin_profile, headless=headless, debug=debug
+    )
+    recorder = DebugRecorder(enabled=debug)
+    try:
+        ok = use_cookies_or_login(driver, admin_profile, options)
+        recorder.snap(driver, "00_post_login")
+        if not ok:
+            log.error("Login failed; abort")
+            return
+
+        upsert(
+            jc_admin_profiles,
+            {"profile": admin_profile},
+            {"last_used": datetime.utcnow(), "usage_type": "referral_messenger",
+             "status": "ACTIVE"},
+        )
+
+        for idx, doc in enumerate(targets, 1):
+            url = (doc.get("link") or "").strip()
+            if not url:
+                continue
+            log.info(f"[{idx}/{len(targets)}] -> {url}")
+            try:
+                result = message_profile(
+                    driver, url, resume_path, message_template,
+                    enable_connect_fallback=True,
+                    recorder=recorder,
+                )
+                mark_profile(
+                    url, result["sent"], result["error"],
+                    result["skipped_existing"], result.get("channel"),
+                )
+                status = (
+                    f"SENT[{result.get('channel')}]" if result["sent"]
+                    else "SKIPPED_EXISTING" if result["skipped_existing"]
+                    else "FAILED"
+                )
+                log_activity(url, status, result["error"])
+                log.info(f"   -> {status}")
+            except Exception as e:
+                err = traceback.format_exc()
+                log.error(f"Profile crash: {err}")
+                mark_profile(url, False, str(e), False)
+                log_activity(url, "FAILED", str(e))
+
+            human_sleep(25, 55)
+
+    finally:
+        try:
+            driver.quit()
+        except OSError:
+            pass
+        except Exception as e:
+            log.warning(f"driver.quit() failed: {e}")
+
+
+def parse_args():
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--resume",
+        default="/Users/amishsingh/Downloads/Resume (1).pdf",
+        help="Path to resume PDF",
+    )
+    ap.add_argument(
+        "--profile",
+        default="19",
+        help="Admin profile id (matches admin_profiles.profile)",
+    )
+    ap.add_argument("--limit", type=int, default=30, help="Max profiles per run")
+    ap.add_argument("--headless", action="store_true", help="Run Chrome headless")
+    ap.add_argument(
+        "--message",
+        default=DEFAULT_MESSAGE,
+        help="Message template; use {first_name} placeholder",
+    )
+    ap.add_argument("--dry-run", action="store_true", help="List candidates, no actions")
+    ap.add_argument(
+        "--debug",
+        action="store_true",
+        help="Save HTML/screenshot/console/perf log at each step under debug/run_<ts>/",
+    )
+    ap.add_argument(
+        "--retry-pending",
+        action="store_true",
+        help="Target only profiles where connect/follow was already sent (ignore cooldown). Use to test message flow on previously connected/followed accounts.",
+    )
+    return ap.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    log.info("=" * 80)
+    log.info("LinkedIn Referral Messenger starting")
+    log.info(f"Resume     : {args.resume}")
+    log.info(f"Admin acct : {args.profile}")
+    log.info(f"Limit      : {args.limit}")
+    log.info(f"Headless   : {args.headless}")
+    log.info(f"Dry run    : {args.dry_run}")
+    log.info(f"Debug      : {args.debug}")
+    log.info(f"Retry pend : {args.retry_pending}")
+    log.info("=" * 80)
+    run(
+        resume_path=args.resume,
+        admin_profile=args.profile,
+        limit=args.limit,
+        headless=args.headless,
+        message_template=args.message,
+        dry_run=args.dry_run,
+        debug=args.debug,
+        retry_pending=args.retry_pending,
+    )
