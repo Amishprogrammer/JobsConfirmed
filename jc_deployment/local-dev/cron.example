@@ -1,0 +1,26 @@
+# JC_ACCOUNT20_BEGIN
+# Account 20 cron — install with: crontab jc_deployment/cron_account20.cron
+# Adjust paths if your venv lives elsewhere.
+
+PYTHONPATH=/Users/amishsingh/jobsconfirmed
+JC_ADMIN_PROFILE=20
+MONGODB_URI=mongodb://localhost:27017
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+ENVIRONMENT=PRODUCTION
+PY=/opt/homebrew/bin/python3.11
+ROOT=/Users/amishsingh/jobsconfirmed
+LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+
+# Mon-Fri 12:00 IST: connect-follow batch (no messaging)
+0 12 * * 1-5 mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 20 --limit 8 --headless --mode connect-follow >> $LOGDIR/messenger_connect.log 2>&1
+
+# Mon-Fri 14:00 IST: message-only batch (with resume PDF) for already-connected 1st-degree profiles
+0 14 * * 1-5 mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 20 --limit 8 --headless --mode message --resume "/Users/amishsingh/Downloads/Resume (1).pdf" >> $LOGDIR/messenger_message.log 2>&1
+
+# Disabled: company_populate (on hold)
+# 0 18 * * * mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.company.company_populate >> $LOGDIR/company_populate.log 2>&1
+
+# Once/day at 04:00 IST: queue dedup (low traffic window)
+0 4 * * * mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.helpers.removing_duplicate_from_queue >> $LOGDIR/dedup.log 2>&1
+# JC_ACCOUNT20_END
