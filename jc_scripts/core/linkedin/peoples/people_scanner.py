@@ -168,6 +168,33 @@ def increment_processed_count():
         log.error(f"Failed to increment count: {e}")
 
 
+def try_reserve_daily_slot():
+    """Atomically reserve a slot under the daily limit.
+
+    Returns the post-increment processed_today value if a slot was reserved,
+    or None if the limit is already reached. Prevents the read-then-increment
+    race that lets multiple consumers blow past the daily limit.
+    """
+    try:
+        # Use aggregation pipeline update (Mongo 4.2+) so we can compare
+        # against daily_limit in the same atomic operation.
+        result = jc_consumer_state.find_one_and_update(
+            {
+                "consumer": CONSUMER_NAME,
+                "$expr": {"$lt": ["$processed_today", "$daily_limit"]},
+            },
+            {"$inc": {"processed_today": 1},
+             "$set": {"updatedAt": datetime.utcnow()}},
+            return_document=True,
+        )
+        if not result:
+            return None
+        return result.get("processed_today")
+    except Exception as e:
+        log.error(f"try_reserve_daily_slot failed: {e}")
+        return None
+
+
 def reset_daily_state():
     """Reset daily counts and profile."""
     try:

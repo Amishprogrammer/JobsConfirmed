@@ -36,12 +36,18 @@ def send_all_jobs_in_one_mail(
     msg["Bcc"] = ", ".join(recipients)
     msg["Subject"] = f"Job Opportunities - {len(df)} new jobs available"
     msg.attach(MIMEText(html_body, "html"))
-    server = smtplib.SMTP(smtp_server, smtp_port)
-    server.starttls()
-    server.login(sender_email, sender_password)
+    server = None
     try:
+        server = smtplib.SMTP(smtp_server, smtp_port)
+        server.starttls()
+        server.login(sender_email, sender_password)
         server.sendmail(sender_email, recipients, msg.as_string())
         log.info(f"✅ Sent one email to {len(recipients)} people with {len(df)} jobs")
     except Exception as e:
         log.warning(f"❌ Failed to send: {e}")
-    server.quit()
+    finally:
+        if server is not None:
+            try:
+                server.quit()
+            except Exception:
+                pass

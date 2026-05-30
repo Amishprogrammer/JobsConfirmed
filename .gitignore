@@ -5,3 +5,11 @@ app.log
 app.log.*
 *.env
 .env*
+
+# runtime artifacts
+debug/
+snapshots/
+*.log
+indeed_block_*.html
+report_template1.html
+report_template1.pdf

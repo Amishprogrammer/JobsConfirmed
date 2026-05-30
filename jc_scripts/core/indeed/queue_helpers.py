@@ -5,7 +5,7 @@ import pika
 import json as std_json
 from bson import json_util
 
-from jc_scripts.core import logger
+from jc_scripts.core.logger import log
 
 DEFAULT_HEARTBEAT = 90
 ENVIRONMENT = os.environ.get("ENVIRONMENT", "PRODUCTION")
@@ -21,8 +21,6 @@ connection_params = dict(
 )
 if ENVIRONMENT == "TEST":
     connection_params["virtual_host"] = VIRTUAL_HOST
-
-log = logger.get()
 
 class RabbitPublisher:
     def __init__(self):

@@ -13,7 +13,15 @@ from selenium.common.exceptions import TimeoutException, NoSuchElementException,
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep, human_scroll
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, safe_insert, check_duplicate, upsert
+from jc_scripts.core.platform_paths import cookies_file
+from jc_scripts.core.debug import (
+    DebugRecorder, new_run as _new_run, is_enabled as _debug_enabled,
+    debug_event,
+)
 import psutil
+
+# Module-scoped debug run dir; lazily created on first use when JC_DEBUG=1.
+_BH_DEBUG_RUN = _new_run("browser_helpers") if _debug_enabled() else None
 
 
 jc_profiles = get_jc_collection('jobsconfirmed','admin_profiles')
@@ -21,54 +29,131 @@ jc_company = get_jc_collection("jobsconfirmed", "companies")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 def cleanup_driver(driver):
-    """Safely quit the Selenium driver and kill orphan processes if needed."""
+    """Safely quit the Selenium driver and kill its OWN orphan children.
+
+    Previously this scanned every process on the host and killed any
+    `chrome.exe`/`chromedriver.exe` — that would terminate the user's
+    unrelated Chrome windows on a shared machine. Scope is now narrowed
+    to the driver's own service PID and its descendants.
+    """
+    driver_pid = None
+    try:
+        driver_pid = getattr(getattr(driver, "service", None), "process", None)
+        driver_pid = driver_pid.pid if driver_pid else None
+    except Exception:
+        driver_pid = None
+
     try:
         driver.quit()
         log.info("Driver.quit() called successfully.")
     except Exception as e:
         log.warning(f"⚠️ driver.quit() failed: {e}")
 
-    # Extra cleanup (Windows especially leaves orphaned chrome.exe)
-    for proc in psutil.process_iter(['pid', 'name']):
-        try:
-            if proc.info['name'] in ('chromedriver.exe', 'chrome.exe'):
+    if driver_pid is None:
+        return
+    try:
+        parent = psutil.Process(driver_pid)
+        children = parent.children(recursive=True)
+        for proc in children + [parent]:
+            try:
                 proc.kill()
-                log.info(f"Killed orphan process: {proc.info['name']} (PID {proc.info['pid']})")
-        except Exception:
-            continue
+                log.info(f"Killed child process: {proc.name()} (PID {proc.pid})")
+            except psutil.NoSuchProcess:
+                continue
+            except Exception as e:
+                log.warning(f"Failed to kill {proc.pid}: {e}")
+    except psutil.NoSuchProcess:
+        pass
+    except Exception as e:
+        log.warning(f"cleanup_driver could not enumerate children: {e}")
 
-def create_driver(session_id: int = 1, headless: bool = False):
-    """
-    Create a robust undetected Chrome driver with fallback options.
-    """
+def _build_chrome_options(headless: bool, binary_path: str | None, user_data_dir: str | None):
+    """Construct a fresh uc.ChromeOptions (uc rejects reuse)."""
     options = uc.ChromeOptions()
-    # Safe flags to avoid crashes
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-gpu")
+    for flag in [
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--disable-blink-features=AutomationControlled",
+        "--remote-debugging-port=0",   # fresh CDP port per driver
+        "--start-maximized",
+    ]:
+        options.add_argument(flag)
     if headless:
         options.add_argument("--headless=new")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--remote-debugging-port=0")  # let Chrome choose a free port
-    # Optional: start maximized
-    options.add_argument("--start-maximized")
-    # Explicit Chrome binary if auto-detect fails
-    chrome_binary = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-    if os.path.exists(chrome_binary):
-        options.binary_location = chrome_binary
+    if binary_path and os.path.exists(binary_path):
+        options.binary_location = binary_path
+    if user_data_dir:
+        # Unique profile dir per session prevents Chrome from reusing an
+        # existing user's window — that re-attach is what was causing
+        # "no such window: target window already closed" after retry.
+        options.add_argument(f"--user-data-dir={user_data_dir}")
+    return options
+
+
+def create_driver(session_id: int = 1, headless: bool = False):
+    """Create a robust undetected Chrome driver.
+
+    Detects browser version BEFORE first launch and passes `version_main`
+    on the initial uc.Chrome() call — eliminates the version-mismatch
+    failure path that left a stale Chrome subprocess behind on retry.
+    """
+    from jc_scripts.core.platform_paths import (
+        detect_chromium_binary,
+        detect_chrome_major_version,
+    )
+    import tempfile
+
+    binary_path = detect_chromium_binary()
+    if binary_path:
+        log.info(f"Chrome binary set to: {binary_path}")
+    else:
+        log.warning("No Chromium-family browser detected; uc will try auto-detect")
+
+    chrome_major = detect_chrome_major_version(binary_path)
+
+    # Unique per-driver profile dir. Cleaned by OS-tempdir reaper; we don't
+    # bother removing manually because uc sometimes lazily writes after quit.
+    user_data_dir = tempfile.mkdtemp(prefix=f"uc-profile-{session_id}-")
+
+    def _try_launch(version_main, label):
+        opts = _build_chrome_options(headless, binary_path, user_data_dir)
+        kw = {"options": opts}
+        if version_main:
+            kw["version_main"] = version_main
+        d = uc.Chrome(**kw)
+        log.info(f"✅ Launched Chrome ({label}, major={version_main})")
+        return d, opts
 
     try:
-        # Try auto-detect first
-        driver = uc.Chrome(options=options)
-        log.info("✅ Launched Chrome (auto-detect mode)")
+        driver, options = _try_launch(chrome_major, "primary")
     except Exception as e:
-        log.warning("⚠️ Auto-detect failed, retrying with explicit version_main")
-        # Get Chrome version manually if needed
-        driver = uc.Chrome(version_main=142, options=options)  # adjust if your Chrome is 140.x
-        log.info("✅ Launched Chrome (explicit mode)")
+        log.warning(f"⚠️ Primary launch failed ({e}); retrying after stale-process cleanup")
+        # Best-effort: kill leftover Chrome subprocesses owned by THIS python
+        # process tree to avoid retry attaching to a dead window.
+        try:
+            me = psutil.Process(os.getpid())
+            for child in me.children(recursive=True):
+                cname = (child.name() or "").lower()
+                if "chrome" in cname or "chromedriver" in cname:
+                    try:
+                        child.kill()
+                    except psutil.NoSuchProcess:
+                        pass
+        except Exception as cleanup_err:
+            log.debug(f"stale-proc cleanup skipped: {cleanup_err}")
+        # Fresh tmp dir for retry — same dir cannot be reused while Chrome
+        # holds a SingletonLock.
+        user_data_dir = tempfile.mkdtemp(prefix=f"uc-profile-{session_id}-retry-")
+        driver, options = _try_launch(chrome_major, "retry")
+
     resolutions = [(1920, 1080), (1366, 768), (1440, 900), (1536, 864)]
     width, height = random.choice(resolutions)
-    driver.set_window_size(width, height)
+    try:
+        driver.set_window_size(width, height)
+    except Exception as e:
+        log.warning(f"set_window_size failed (window may have closed): {e}")
+        raise
     return driver, options
 
 WAIT_TIMEOUT = 10
@@ -241,7 +326,7 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
             button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
             button.click()
             log.info("[✔] Logged in successfully after session redirect.")
-            pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{profile}.pkl", "wb"))
+            pickle.dump(driver.get_cookies(), open(cookies_file(profile), "wb"))
             human_sleep(3, 5)
             # Re-navigate after login
         except NoSuchElementException:
@@ -281,9 +366,21 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
         checker += 1
 
     if checker == 3:
-        # Retry login page
+        log.info("[*] No login fields found — waiting 30s for LinkedIn auto-login / passkey flow")
+        for waited in range(30):
+            time.sleep(1)
+            if "feed" in driver.current_url or "mynetwork" in driver.current_url:
+                log.info(f"[✔] Auto-login completed after {waited+1}s")
+                cookie_file = cookies_file(profile)
+                try:
+                    pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+                    log.info("[✔] Cookies saved after auto-login")
+                except Exception as e:
+                    log.warning(f"Could not persist cookies after auto-login: {e}")
+                return True
+        log.warning("[-] Auto-login did not complete in 30s; retrying login page")
         driver.get('https://www.linkedin.com/login?fromSignIn=true')
-        time.sleep(60)
+        time.sleep(5)
         return linkedin_login(driver, email=email, password=password,
                               profile=profile, counter=counter+1, options=options)
 
@@ -293,8 +390,7 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
         return linkedin_login(driver, email=email, password=password,
                               profile=profile, counter=counter+1, options=options)
 
-    cookie_file = os.path.join(BASE_DIR, "..","..","..", "cookies", f"linkedin_cookies{profile}.pkl")
-    cookie_file = os.path.normpath(cookie_file)
+    cookie_file = cookies_file(profile)
     pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
     upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
     log.info("[✔] Cookies saved!")
@@ -320,7 +416,7 @@ def use_cookies_or_login(driver, profile, options):
     password = profile_doc.get('password')
 
     driver.get("https://www.linkedin.com/")
-    cookie_file = os.path.normpath(os.path.join(BASE_DIR, "..", "..", "..", "cookies", f"linkedin_cookies{profile}.pkl"))
+    cookie_file = cookies_file(profile)
     log.info(f"Cookie file path: {cookie_file}")
 
     def is_logged_in(driver):
@@ -362,70 +458,117 @@ def use_cookies_or_login(driver, profile, options):
         if not success:
             cleanup_driver(driver)
         return success
-def get_scrollable_div(driver, company=False, timeout=10):
+def _snapshot_dom_on_failure(driver, label: str):
+    """Dump HTML + screenshot when a selector misses, so we can pin the new DOM.
+
+    No-op unless JC_DEBUG=1. Artifacts land under debug/<run>/.
     """
-    Locates the main scrollable container (<ul> or parent <div>)
-    for job cards on LinkedIn or similar job pages.
-    Returns the element to perform scrolling on.
+    if _BH_DEBUG_RUN is None:
+        return
+    try:
+        rec = DebugRecorder(driver, _BH_DEBUG_RUN, label)
+        rec.snapshot("selector_miss")
+        debug_event(_BH_DEBUG_RUN, "selector_miss", label=label,
+                    url=getattr(driver, "current_url", ""))
+    except Exception as e:
+        log.warning(f"[debug] snapshot failed: {e}")
+
+
+# Selector candidates for LinkedIn search results (company tab). Tried in
+# order — first match wins. Newest selectors first so the script tracks DOM
+# changes without code edits. Add a new one at the top when LinkedIn ships.
+_COMPANY_SCROLLABLE_SELECTORS = [
+    # 2025/2026 layout — search results live under a div with role=list
+    "div[role='list']",
+    "div.search-results-container ul",
+    "div.search-results__list",
+    # Older layouts
+    "ul[role='list']",
+    "ul.reusable-search__entity-result-list",
+    "ul.scaffold-layout__list-container",
+]
+
+
+def get_scrollable_div(driver, company=False, timeout=10):
+    """Locate the scrollable list container on a LinkedIn search results page.
+
+    For `company=True` we walk a list of known selectors (newest first) so the
+    script keeps working when LinkedIn ships a small DOM change. On total
+    miss we dump an HTML + screenshot via DebugRecorder for post-mortem.
     """
     try:
         if company:
-            # Company job listing structure
-            scrollable_element = WebDriverWait(driver, timeout).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "ul[role='list']"))
-            )
-            log.info("[+] Found scrollable job list <ul> via primary selector (company).")
-            return scrollable_element
-        else:
-            # General job results page
-            first_li = WebDriverWait(driver, timeout).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "li.scaffold-layout__list-item"))
-            )
+            last_err = None
+            for sel in _COMPANY_SCROLLABLE_SELECTORS:
+                try:
+                    el = WebDriverWait(driver, max(timeout // 3, 3)).until(
+                        EC.presence_of_element_located((By.CSS_SELECTOR, sel))
+                    )
+                    log.info(f"[+] scrollable container matched selector: {sel}")
+                    return el
+                except Exception as e:
+                    last_err = e
+                    continue
+            log.error("[-] FATAL: no scrollable container matched any selector")
+            _snapshot_dom_on_failure(driver, "get_scrollable_div_company")
+            return None
 
-            # Try to identify the true scrollable container
-            parent_ul = first_li.find_element(By.XPATH, "./parent::ul")
-            print(parent_ul)
-            # Check if parent <ul> is scrollable
-            is_scrollable = driver.execute_script(
-                "return arguments[0].scrollHeight > arguments[0].clientHeight;", parent_ul
-            )
-
-            if is_scrollable:
-                log.info("[+] Found scrollable <ul> element.")
-                return parent_ul
-            else:
-                # If <ul> itself isn't scrollable, try its parent <div>
-                grandparent_div = parent_ul.find_element(By.XPATH, "./parent::div")
-                log.info("[+] Using parent <div> as scrollable container.")
-                return grandparent_div
+        # Non-company (job results) path
+        first_li = WebDriverWait(driver, timeout).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "li.scaffold-layout__list-item"))
+        )
+        parent_ul = first_li.find_element(By.XPATH, "./parent::ul")
+        is_scrollable = driver.execute_script(
+            "return arguments[0].scrollHeight > arguments[0].clientHeight;", parent_ul
+        )
+        if is_scrollable:
+            log.info("[+] Found scrollable <ul> element.")
+            return parent_ul
+        grandparent_div = parent_ul.find_element(By.XPATH, "./parent::div")
+        log.info("[+] Using parent <div> as scrollable container.")
+        return grandparent_div
 
     except Exception as e:
         log.error(f"[-] FATAL: Could not find scrollable container: {e}")
+        _snapshot_dom_on_failure(driver, "get_scrollable_div_jobs")
         return None
+
+def _is_internally_scrollable(driver, el):
+    try:
+        return bool(driver.execute_script(
+            "return arguments[0].scrollHeight > arguments[0].clientHeight + 4;", el
+        ))
+    except Exception:
+        return False
+
 
 def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay=(0.8, 1.6)):
     for _ in range(1):
-        log.info(_+1)
-        
         # Get the scrollable element
         scrollable_div = get_scrollable_div(driver, company=company)
         if not scrollable_div:
             log.info("[-] Scrollable div not found, skipping.")
             return
 
-        # Reset scroll to top
-        driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
-        
-        # Perform scrolling to load all/many job cards
+        use_window_scroll = not _is_internally_scrollable(driver, scrollable_div)
+        if use_window_scroll:
+            log.info("[+] container not internally scrollable → using window scroll")
+            driver.execute_script("window.scrollTo(0, 0);")
+        else:
+            driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
+
         step = 1.0 / max(iterations, 1)
-    
         for i in range(iterations):
-            # Scroll down by a fraction of the total scroll height
-            driver.execute_script(
-                "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
-                scrollable_div, step
-            )
-            # input("Enter to scroll:")
+            if use_window_scroll:
+                driver.execute_script(
+                    "window.scrollBy(0, document.documentElement.scrollHeight * arguments[0]);",
+                    step,
+                )
+            else:
+                driver.execute_script(
+                    "arguments[0].scrollTop += arguments[0].scrollHeight * arguments[1];",
+                    scrollable_div, step,
+                )
             log.info(f"[+] Scroll iteration {i+1}/{iterations}")
             time.sleep(random.uniform(*delay))
         
@@ -465,10 +608,10 @@ def scroll_and_click_jobs(driver, jobs=False, company=False, iterations=5, delay
             except Exception as e:
                 log.error(f"[-] Error simulating impression on card #{idx}: {e}")
 
-        # The commented-out code for clicking is removed, as the goal was just to implement the impression.
-        
         # Reset scroll to top before returning
-        driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
-        
-        # Return a random job ID or None as originally intended
-        return job_cards[random.randint(0,len(job_cards)-1)].get_attribute("data-job-id") if job_cards else None
+        if use_window_scroll:
+            driver.execute_script("window.scrollTo(0, 0);")
+        else:
+            driver.execute_script("arguments[0].scrollTop = 0;", scrollable_div)
+
+        return job_cards[random.randint(0, len(job_cards) - 1)].get_attribute("data-job-id") if job_cards else None

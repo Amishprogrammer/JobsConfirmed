@@ -161,4 +161,6 @@ def update_active_jobs():
 
     log.info("Finished updating active jobs.")
 
-update_active_jobs()
+
+if __name__ == "__main__":
+    update_active_jobs()

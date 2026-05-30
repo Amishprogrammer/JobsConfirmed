@@ -14,6 +14,7 @@ from selenium.common.exceptions import NoSuchElementException
 from jc_scripts.core.rabbitmq import Consumer
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.linkedin.helpers.browser_helpers import scroll_and_click_jobs, create_driver, use_cookies_or_login
+from jc_scripts.core.platform_paths import cookies_file
 
 # --- MongoDB Collection Setup ---
 jobs = get_jc_collection('jobsconfirmed','jobs')
@@ -58,7 +59,7 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id):
                 button = driver.find_element(By.XPATH, "//button[contains(@aria-label, 'Login as')]")
                 button.click()
                 log.info("[✔] Logged in successfully after session redirect.")
-                pickle.dump(driver.get_cookies(), open(f"jc_scripts/cookies/linkedin_cookies{session_id}.pkl", "wb"))
+                pickle.dump(driver.get_cookies(), open(cookies_file(session_id), "wb"))
                 human_sleep(3, 5)
                 # Re-navigate after login
                 driver.get(search_url)
@@ -204,14 +205,20 @@ def callback(body):
     Consumer callback function to process messages from RabbitMQ queue.
     """
     global driver
+    driver = None
+    MAX_PROFILE_WAIT_ATTEMPTS = 16  # ~16 * (300-600s) = up to ~2.6h ceiling
     try:
-        # Decode body and load JSON message
-        profile = get_available_admin_profile(jc_admin_profiles,'JOB_SCANNER')
-        while not profile:
-            log.error("No available admin profile to process the message.")
+        local_profile = get_available_admin_profile(jc_admin_profiles, 'JOB_SCANNER')
+        attempts = 0
+        while not local_profile and attempts < MAX_PROFILE_WAIT_ATTEMPTS:
+            attempts += 1
+            log.error(f"No available admin profile (attempt {attempts}/{MAX_PROFILE_WAIT_ATTEMPTS})")
             human_sleep(300, 600)
-            profile = get_available_admin_profile(jc_admin_profiles,'JOB_SCANNER')
-        session_id = profile.get('profile')
+            local_profile = get_available_admin_profile(jc_admin_profiles, 'JOB_SCANNER')
+        if not local_profile:
+            log.error("Profile wait exhausted; NACK message for requeue")
+            return False
+        session_id = local_profile.get('profile')
         driver, options = create_driver(session_id=session_id, headless=True)
         use_cookies_or_login(driver, session_id, options)
         upsert(jc_admin_profiles, {'profile': session_id}, {'last_used': datetime.utcnow(), 'updatedAt': datetime.utcnow(), 'usage_type': 'JOB_SCANNER', 'status':'ACTIVE'})
@@ -222,21 +229,21 @@ def callback(body):
 
         log.info(f" [x] Received: {message}")
 
-        # Call your scraper or processing function
         scrapper(driver, keywords, latest, under10, session_id)
 
-        # ✅ Acknowledge successful processing
         log.info(" [✔] Done processing message.")
-        return True
-        driver.quit()
-
         return True
 
     except Exception as e:
         log.error(f"Error processing message: {e}")
-
-        # ❌ Negative acknowledge → message will go back to queue
-        # (set requeue=False if you don’t want to retry)
+        return False
+    finally:
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception as e:
+                log.warning(f"driver.quit() failed: {e}")
+            driver = None
 
 # --- Initialization and Execution (for testing) ---
 # The original script had this outside the __main__ block for immediate execution:

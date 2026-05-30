@@ -4,8 +4,18 @@ from email.mime.multipart import MIMEMultipart
 import time
 import traceback
 from jc_scripts.core.db import get_jc_collection
-from pywebpush import webpush, WebPushException
 import json
+
+# pywebpush is optional — most hosts don't need web push. Guard the import so
+# every consumer that just wants `send_email` can still load on machines
+# without the library installed (e.g. CI, dev laptops, locked-down servers).
+try:
+    from pywebpush import webpush, WebPushException  # type: ignore
+    _WEBPUSH_AVAILABLE = True
+except Exception:  # pragma: no cover
+    webpush = None
+    WebPushException = Exception
+    _WEBPUSH_AVAILABLE = False
 
 notification_keys = get_jc_collection('jobsconfirmed', 'notification_keys')
 # --- VAPID Configuration (from your client-side code) ---
@@ -42,9 +52,19 @@ def get_subscriptions():
         }
         for doc in notification_keys.find()
     ]
-def send_web_push_notification(subscriptions = get_subscriptions(), payload = ''):
+def send_web_push_notification(subscriptions=None, payload=''):
+    """Sends the Web Push Notification using pywebpush.
+
+    Disabled by default (the body below is currently unreachable). When
+    re-enabled, gate the body on `_WEBPUSH_AVAILABLE` so hosts without
+    pywebpush get a no-op instead of NameError.
+    """
     return
-    """Sends the Web Push Notification using pywebpush."""
+    if subscriptions is None:
+        subscriptions = get_subscriptions()
+    if not _WEBPUSH_AVAILABLE:
+        print("⚠️ pywebpush not installed; skipping web push")
+        return
     for subscription in subscriptions:
         try:
             response = webpush(

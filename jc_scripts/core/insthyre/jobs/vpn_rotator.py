@@ -1,20 +1,37 @@
 import subprocess, time, random, os
+import glob
 import psutil
 import requests
 import logging
 import sys
 
+from jc_scripts.core.platform_paths import (
+    detect_openvpn_binary,
+    detect_openvpn_config_dir,
+    detect_openvpn_process_name,
+)
+
 # ========================
 # CONFIGURATION
 # ========================
-CONFIG_DIR = r"C:\\Program Files\\OpenVPN\\config"
-CONFIGS = [
-    "vpngate_public-vpn-100.opengw.net_tcp_443.ovpn",
-    "vpngate_public-vpn-114.opengw.net_udp_1195.ovpn",
-    "vpngate_public-vpn-161.opengw.net_udp_1195.ovpn",
-    "vpngate_vpn941492224.opengw.net_udp_1864.ovpn",
-    "vpngate_public-vpn-217.opengw.net_udp_1195.ovpn"
-]
+CONFIG_DIR = detect_openvpn_config_dir() or ""
+OPENVPN_BIN = detect_openvpn_binary()
+OPENVPN_PROCESS = detect_openvpn_process_name()
+
+# Auto-discover .ovpn configs in CONFIG_DIR; fall back to the original list
+# if discovery turns up nothing (useful while seeding a new host).
+if CONFIG_DIR and os.path.isdir(CONFIG_DIR):
+    CONFIGS = sorted(os.path.basename(p) for p in glob.glob(os.path.join(CONFIG_DIR, "*.ovpn")))
+else:
+    CONFIGS = []
+if not CONFIGS:
+    CONFIGS = [
+        "vpngate_public-vpn-100.opengw.net_tcp_443.ovpn",
+        "vpngate_public-vpn-114.opengw.net_udp_1195.ovpn",
+        "vpngate_public-vpn-161.opengw.net_udp_1195.ovpn",
+        "vpngate_vpn941492224.opengw.net_udp_1864.ovpn",
+        "vpngate_public-vpn-217.opengw.net_udp_1195.ovpn",
+    ]
 
 LOG_FILE = "vpn_rotator.log"
 
@@ -36,16 +53,18 @@ logging.getLogger().addHandler(console)
 # HELPER FUNCTIONS
 # ========================
 def disconnect_vpn():
-    """Kill all openvpn.exe processes."""
+    """Kill all openvpn processes (process name is platform-specific)."""
+    needle = OPENVPN_PROCESS.lower()
     for proc in psutil.process_iter(['name']):
-        if proc.info['name'] and "openvpn.exe" in proc.info['name'].lower():
+        name = (proc.info.get('name') or '').lower()
+        if name and needle in name:
             try:
                 proc.terminate()
                 proc.wait(timeout=10)
-                logging.info("Terminated openvpn.exe")
+                logging.info(f"Terminated {OPENVPN_PROCESS}")
             except psutil.TimeoutExpired:
                 proc.kill()
-                logging.warning("Force killed openvpn.exe")
+                logging.warning(f"Force killed {OPENVPN_PROCESS}")
 
 def ensure_directive(lines, directive, value):
     """Ensure a config line exists or overwrite it."""
@@ -74,15 +93,23 @@ def patch_config(path):
     logging.info(f"Patched config {os.path.basename(path)}")
 
 def connect_vpn(config):
-    """Start OpenVPN process with given config."""
+    """Start OpenVPN process with given config (cross-platform)."""
+    if not OPENVPN_BIN:
+        raise RuntimeError(
+            "openvpn binary not found. Install OpenVPN, set JC_OPENVPN_BINARY, "
+            "or put the binary on PATH."
+        )
+    if not CONFIG_DIR:
+        raise RuntimeError(
+            "OpenVPN config directory not found. Set JC_OPENVPN_CONFIG_DIR or "
+            "install configs to a standard location."
+        )
     path = os.path.join(CONFIG_DIR, config)
     patch_config(path)
-    return subprocess.Popen(
-        [r"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe", "--config", path],
-        creationflags=subprocess.CREATE_NEW_CONSOLE
-        # stdout=subprocess.DEVNULL,
-        # stderr=subprocess.DEVNULL
-    )
+    popen_kwargs = {}
+    if sys.platform.startswith("win"):
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+    return subprocess.Popen([OPENVPN_BIN, "--config", path], **popen_kwargs)
 
 def get_public_ip():
     """Try multiple APIs to fetch public IP."""
@@ -97,49 +124,54 @@ def get_public_ip():
 # ========================
 # MAIN LOOP
 # ========================
-REAL_IP = get_public_ip()
-previous_ip = REAL_IP
-logging.info(f"Your real IP: {REAL_IP}")
+def main():
+    real_ip = get_public_ip()
+    previous_ip = real_ip
+    logging.info(f"Your real IP: {real_ip}")
 
-try:
-    while True:
-        success = False
-        tried = []
+    try:
+        while True:
+            success = False
+            tried = []
 
-        while not success and len(tried) < len(CONFIGS):
-            choice = random.choice([c for c in CONFIGS if c not in tried])
-            tried.append(choice)
+            while not success and len(tried) < len(CONFIGS):
+                choice = random.choice([c for c in CONFIGS if c not in tried])
+                tried.append(choice)
 
-            disconnect_vpn()
-            logging.info(f"Connecting with {choice}...")
-            proc = connect_vpn(choice)
-
-            time.sleep(20)  # wait for VPN to establish
-            new_ip = get_public_ip()
-
-            if new_ip and new_ip != REAL_IP and new_ip != previous_ip:
-                previous_ip = new_ip
-                logging.info(f"[SUCCESS] VPN connected! Current IP: {new_ip}")
-                success = True
-            else:
-                logging.warning(f"[FAIL] VPN connection failed with {choice}")
                 disconnect_vpn()
-                time.sleep(5)
+                logging.info(f"Connecting with {choice}...")
+                proc = connect_vpn(choice)
 
-        if not success:
-            logging.error("All VPN configs failed. Retrying in 60 seconds...")
-            time.sleep(60)
-        else:
-            # Randomize interval (4–5.5 hours)
-            wait_time = random.randint(14400, 19800)
-            logging.info(f"Holding connection for {wait_time//3600}h {wait_time%3600//60}m")
-            time.sleep(wait_time)
+                time.sleep(20)  # wait for VPN to establish
+                new_ip = get_public_ip()
 
-except KeyboardInterrupt:
-    logging.info("Stopping script...")
+                if new_ip and new_ip != real_ip and new_ip != previous_ip:
+                    previous_ip = new_ip
+                    logging.info(f"[SUCCESS] VPN connected! Current IP: {new_ip}")
+                    success = True
+                else:
+                    logging.warning(f"[FAIL] VPN connection failed with {choice}")
+                    disconnect_vpn()
+                    time.sleep(5)
 
-finally:
-    logging.info("Disconnecting VPN before exit...")
-    disconnect_vpn()
-    time.sleep(5)
-    logging.info("VPN disconnected. Goodbye!")
+            if not success:
+                logging.error("All VPN configs failed. Retrying in 60 seconds...")
+                time.sleep(60)
+            else:
+                # Randomize interval (4–5.5 hours)
+                wait_time = random.randint(14400, 19800)
+                logging.info(f"Holding connection for {wait_time//3600}h {wait_time%3600//60}m")
+                time.sleep(wait_time)
+
+    except KeyboardInterrupt:
+        logging.info("Stopping script...")
+
+    finally:
+        logging.info("Disconnecting VPN before exit...")
+        disconnect_vpn()
+        time.sleep(5)
+        logging.info("VPN disconnected. Goodbye!")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,45 +1,43 @@
-import time
-import pytz
-from datetime import datetime
-from bson import ObjectId
-from jc_scripts.core.linkedin.helpers.queue_helpers import RabbitPublisher, get_status_of_queue
+"""Ad-hoc keyword queuer for the (orphan) `scraper_queue`.
+
+Reads `keywordcollegerelations` → `keywords`, publishes each as
+`{"keyword": <text>}` to `scraper_queue`. No consumer wired in current
+codebase — useful as a manual seeding tool.
+
+Guarded under __main__ so importing the module no longer publishes.
+"""
+
 from jc_scripts.core.db import get_jc_collection, upsert
+from jc_scripts.core.linkedin.helpers.queue_helpers import RabbitPublisher
 from jc_scripts.core.logger import log
 
-# companies_coll = get_jc_collection('jobsconfirmed', 'companies')
 
-# companies = companies_coll.find(
-#     {
-#         "employees": {"$exists": False},
-#         "company_link": {"$exists": True}
-#     },
-#     {"_id": 1, "company_name": 1, "company_link": 1}
-# )
-# count = 0
-publisher = RabbitPublisher()
-# for company in companies:
-#     count += 1
-#     message = {
-#         "_id": str(company["_id"]),
-#         "url": company["company_link"]
-#     }
-#     publisher.queue_message("companies_queue", message)
-#     print("Companies queued: ",count)
-#     log.info(f"Queued: {message}")
-    # time.sleep(86400)
+QUEUE_NAME = "scraper_queue"
 
-jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
-jc_keyword_college = get_jc_collection('jobsconfirmed', 'keywordcollegerelations')
 
-queue_name = 'scraper_queue'
+def queue_keywords_to_scraper_queue() -> dict:
+    publisher = RabbitPublisher()
+    jc_keywords = get_jc_collection("jobsconfirmed", "keywords")
+    jc_keyword_college = get_jc_collection("jobsconfirmed", "keywordcollegerelations")
 
-# status = get_status_of_queue(queue_name)
-# count = status.get('message_count', 0)
-count = 0
-for key in jc_keyword_college.find():
-    keyword = jc_keywords.find_one({'_id': key.get('keyword')})
-    if keyword:
-        upsert(jc_keywords, {'keyword': keyword.get('keyword')}, {'keyword': keyword.get('keyword'), 'linkedin_page':0})
+    count = 0
+    skipped = 0
+    for rel in jc_keyword_college.find():
+        keyword_doc = jc_keywords.find_one({"_id": rel.get("keyword")})
+        if not keyword_doc:
+            skipped += 1
+            continue
+        keyword_text = keyword_doc.get("keyword")
+        upsert(
+            jc_keywords,
+            {"keyword": keyword_text},
+            {"keyword": keyword_text, "linkedin_page": 0},
+        )
         count += 1
-        publisher.queue_message(queue_name,  {'keyword': keyword.get('keyword')})
-        log.info(f"Queued ({count}): {keyword.get('keyword')}")
+        publisher.queue_message(QUEUE_NAME, {"keyword": keyword_text})
+        log.info(f"Queued ({count}): {keyword_text}")
+    return {"queued": count, "skipped": skipped}
+
+
+if __name__ == "__main__":
+    queue_keywords_to_scraper_queue()

@@ -3,7 +3,7 @@ from bs4 import BeautifulSoup
 import time
 from jc_scripts.core.logger import log
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
-from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_retries, get_random_user_agent,generate_new_client_id,
+from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_retries, get_random_user_agent,
     session_get_response, session_get_response_with_post_method)
 
 jc_keywords = get_jc_collection('jobsconfirmed','keywords')
@@ -114,5 +114,7 @@ def collect_job_links_to_db(keywords):
                 next_link = meta_data.get('next')
                 if next_link:
                     search_url = base_url + meta_data.get('next','')
-        
-collect_job_links_to_db(keywords="sales")
+
+
+if __name__ == "__main__":
+    collect_job_links_to_db(keywords="sales")

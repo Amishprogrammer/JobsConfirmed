@@ -10,8 +10,11 @@ import time
 import shutil
 import platform
 
-os.environ['MONGODB_USER'] = 'jc_mongo_user'
-os.environ['MONGODB_PW'] = 'jc_mongo_pass_1234'
+# debug instrumentation (lazy — module avoids hard import cycles by importing
+# inside a function rather than at top level).
+
+os.environ.setdefault('MONGODB_USER', 'jc_mongo_user')
+os.environ.setdefault('MONGODB_PW', 'jc_mongo_pass_1234')
 
 _main_client = None
 
@@ -91,6 +94,19 @@ def _retry_connection(address, auth_kw, retries=6, delay=5):
             time.sleep(delay)
     raise Exception("Could not connect to MongoDB after retries")
 
+def _emit_debug(kind, **payload):
+    try:
+        from jc_scripts.core.debug import debug_event, is_enabled, new_run  # noqa: WPS433
+        global _db_debug_run
+        if not is_enabled():
+            return
+        if "_db_debug_run" not in globals() or _db_debug_run is None:
+            _db_debug_run = new_run("db")
+        debug_event(_db_debug_run, kind, **payload)
+    except Exception:
+        pass
+
+
 def create_mongo_connection(address=None, read_preference=None):
     """
     Create a MongoDB connection.
@@ -122,15 +138,37 @@ def create_mongo_connection(address=None, read_preference=None):
         )
         client.server_info()
         log.info("Connected to MongoDB")
+        _emit_debug("mongo_connect_ok", address=address, auth=bool(auth_kw))
         _main_client = client
         return client
+    except pymongo.errors.OperationFailure as e:
+        _emit_debug("mongo_connect_op_fail", error=str(e),
+                    code=getattr(e, "code", None), auth=bool(auth_kw))
+        if auth_kw and ("Authentication" in str(e) or getattr(e, "code", None) == 18):
+            log.warning("Mongo auth failed; retrying without credentials (local no-auth fallback)")
+            try:
+                client = pymongo.MongoClient(
+                    address,
+                    read_preference=read_preference,
+                    serverSelectionTimeoutMS=3000,
+                )
+                client.server_info()
+                log.info("Connected to MongoDB (no-auth)")
+                _emit_debug("mongo_connect_ok", address=address, auth=False, fallback=True)
+                _main_client = client
+                return client
+            except Exception as e2:
+                log.error(f"No-auth fallback also failed: {e2}")
+                _emit_debug("mongo_connect_fail", error=str(e2))
+                raise
+        raise
     except pymongo.errors.ServerSelectionTimeoutError:
         log.warning("MongoDB not reachable. Trying to start mongod/mongos...")
         _start_mongo_process()
-        # retry after starting process
-        _retry_connection(address, auth_kw)
-        client = pymongo.MongoClient(address, **auth_kw)
+        # retry after starting process; reuse the working client returned
+        # by _retry_connection rather than throwing it away and re-opening.
         try:
+            client = _retry_connection(address, auth_kw)
             client.server_info()
             log.info("Connected to MongoDB after starting process")
             _main_client = client

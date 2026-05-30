@@ -4,6 +4,8 @@ import logging
 import functools
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
+from jc_scripts.core.debug import debug_event, is_enabled as _debug_enabled, new_run as _new_run
+
 
 LOG_FORMAT = ('%(levelname) -10s %(asctime)s %(name) -30s %(funcName) '
               '-35s %(lineno) -5d: %(message)s')
@@ -62,6 +64,9 @@ class Consumer(object):
         self._virtual_host = (
             f"provakil_test{TESTING_PREFIX}" if ENVIRONMENT == "TEST" else "/"
         )
+
+        # Optional debug run dir (created lazily on first message)
+        self._debug_run = _new_run(f"consumer_{queue_name}") if _debug_enabled() else None
 
     # ---------------------------------------------------------
     # Connection Management
@@ -187,6 +192,12 @@ class Consumer(object):
         LOGGER.info("Received message #%s from %s",
                     basic_deliver.delivery_tag,
                     self._queue_name)
+        debug_event(self._debug_run, "msg_received",
+                    queue=self._queue_name,
+                    delivery_tag=basic_deliver.delivery_tag,
+                    body_len=(len(body) if body else 0),
+                    correlation_id=getattr(properties, "correlation_id", None),
+                    reply_to=getattr(properties, "reply_to", None))
 
         def no_ack_nack():
             self._callable(body, basic_deliver, self, **self.callable_args)
@@ -246,7 +257,7 @@ class Consumer(object):
             except TimeoutError:
                 self._connection.ioloop.poll()
                 self._connection.ioloop.process_timeouts()
-                print("processing heartbeats")
+                LOGGER.debug("processing heartbeats")
             finally:
                 process_running = not submitted_thread.done()
 
@@ -270,6 +281,8 @@ class Consumer(object):
             if self._channel and self._channel.is_open:
                 self._channel.basic_ack(delivery_tag=delivery_tag)
                 LOGGER.info(f"✅ Message {delivery_tag} acknowledged")
+                debug_event(self._debug_run, "ack",
+                            queue=self._queue_name, delivery_tag=delivery_tag)
         
         self._connection.ioloop.add_callback_threadsafe(ack_callback)
 
@@ -291,6 +304,9 @@ class Consumer(object):
             if self._channel and self._channel.is_open:
                 self._channel.basic_nack(delivery_tag=delivery_tag, requeue=requeue)
                 LOGGER.info(f"✅ Message {delivery_tag} nacked (requeue={requeue})")
+                debug_event(self._debug_run, "nack",
+                            queue=self._queue_name,
+                            delivery_tag=delivery_tag, requeue=requeue)
         
         self._connection.ioloop.add_callback_threadsafe(nack_callback)
 
