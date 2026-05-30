@@ -15,8 +15,8 @@ Usage:
 
 from jc_scripts.core.db import get_jc_collection, upsert
 from jc_scripts.core.logger import log
-from rabbitmq import Consumer
 from jc_scripts.core.linkedin.helpers.queue_helpers import RabbitPublisher
+from jc_scripts.core.debug import new_run as _new_run, is_enabled as _debug_enabled, debug_event
 
 # ========================
 # Database Collections
@@ -116,8 +116,8 @@ def queue_all_keywords(dry_run=False):
             try:
                 if dry_run:
                     log.info(f"    [DRY RUN] Would queue: {keyword_text}")
+                    queued_count += 1  # for accurate summary
                 else:
-                    # Publish to queue
                     publisher.queue_message(
                         queue_name='indeed_scraper_queue',
                         message=message,
@@ -127,7 +127,7 @@ def queue_all_keywords(dry_run=False):
                     queued_count += 1
                     message_count += 1
                     log.info(f"    ✅ Queued: {keyword_text}")
-                
+
             except Exception as e:
                 log.error(f"    ❌ Failed to queue '{keyword_text}': {e}")
                 error_count += 1

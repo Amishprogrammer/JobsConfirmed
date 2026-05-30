@@ -6,6 +6,7 @@ import json as std_json
 from bson import json_util
 
 from jc_scripts.core.logger import log
+from jc_scripts.core.debug import debug_event, is_enabled as _debug_enabled, new_run as _new_run
 
 DEFAULT_HEARTBEAT = 90
 ENVIRONMENT = os.environ.get("ENVIRONMENT", "PRODUCTION")
@@ -30,6 +31,7 @@ class RabbitPublisher:
         self._queues_declared = set()
         self._exchanges_declared = set()
         self._last_used = datetime.now()
+        self._debug_run = _new_run("publisher") if _debug_enabled() else None
 
     def _connect(self):
         try:
@@ -41,6 +43,15 @@ class RabbitPublisher:
             self._last_used = datetime.now()
         except Exception as e:
             log.error(f"Failed to connect to RabbitMQ: {e}")
+            # If channel setup failed but TCP connection succeeded, close it
+            # to avoid a leaked socket.
+            try:
+                if self._connection and self._connection.is_open:
+                    self._connection.close()
+            except Exception:
+                pass
+            self._connection = None
+            self._channel = None
             raise
 
     def _maybe_reconnect(self):
@@ -98,6 +109,10 @@ class RabbitPublisher:
             body=payload,
             properties=pika_properties
         )
+        debug_event(self._debug_run, "published",
+                    queue=queue_name, exchange=exchange,
+                    routing_key=routing_key,
+                    body_len=(len(payload) if payload else 0))
 
         self._last_used = datetime.now()
 
@@ -148,4 +163,28 @@ def get_status_of_queue(queue_name, priority_queue=False, for_search_queue=None)
         "consumer_count": queue.method.consumer_count,
         "message_count": queue.method.message_count
     }
+
+
+# Convenience method exposed on the singleton (the indeed/keyword_queuer.py
+# script calls publisher.get_queue_info(...) on a `RabbitPublisher` instance —
+# add it here as a thin alias so that call site no longer raises AttributeError).
+def _get_queue_info_self(self, queue_name, priority_queue=False, for_search_queue=None):
+    self._maybe_reconnect()
+    queue_args = {"queue": queue_name, "durable": True}
+    if priority_queue:
+        queue_args['arguments'] = (
+            {"x-max-priority": 10} if for_search_queue else {"x-max-priority": 5}
+        )
+    try:
+        q = self._channel.queue_declare(**queue_args, passive=True)
+        return {
+            "consumer_count": q.method.consumer_count,
+            "message_count": q.method.message_count,
+        }
+    except Exception as e:
+        log.warning(f"get_queue_info failed for {queue_name}: {e}")
+        return None
+
+
+RabbitPublisher.get_queue_info = _get_queue_info_self
 

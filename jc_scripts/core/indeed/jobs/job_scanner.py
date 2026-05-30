@@ -25,7 +25,8 @@ from requests.exceptions import RequestException
 
 from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
-from rabbitmq import Consumer
+from jc_scripts.core.rabbitmq import Consumer
+from jc_scripts.core.debug import new_run as _new_run, is_enabled as _debug_enabled, debug_event, capture_exception
 
 # Base URL for resolving relative links
 BASE_INDEED_URL = "https://in.indeed.com"

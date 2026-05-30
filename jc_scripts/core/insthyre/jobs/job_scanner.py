@@ -124,5 +124,7 @@ def collect_job_links_to_db(keywords):
                 #     next_link = next_link.replace('&offset=20', '&offset=780')
                 if next_link:
                     search_url = base_url + next_link
-        
-collect_job_links_to_db(keywords="sales")
+
+
+if __name__ == "__main__":
+    collect_job_links_to_db(keywords="sales")

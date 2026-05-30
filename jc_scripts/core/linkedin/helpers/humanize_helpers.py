@@ -20,8 +20,8 @@ def human_scroll(driver, steps=5):
         human_sleep(1, 3)
 
 def take_long_break():
-    log.info(datetime.datetime.now(ZoneInfo("Asia/Kolkata")))
     """Simulates a user taking a long break between sessions."""
+    log.info(datetime.datetime.now(ZoneInfo("Asia/Kolkata")))
     break_minutes = random.uniform(BREAK_MINUTES_MIN, BREAK_MINUTES_MAX)
     break_seconds = break_minutes * 60
     end_time = datetime.datetime.now(ZoneInfo("Asia/Kolkata")) + datetime.timedelta(seconds=break_seconds)
