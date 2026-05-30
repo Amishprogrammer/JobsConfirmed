@@ -160,7 +160,11 @@ jobsconfirmed-main/
     ├── Dockerfile.jc-web-backend
     ├── Dockerfile.jc-web-app
     ├── Dockerfile.mongo         Custom image: v8.0 + utilities + restored dump.
-    └── deployment.md            Build / restore notes.
+    ├── deployment.md            Build / restore notes.
+    └── local-dev/               NOT for production. Mac-laptop helpers with
+                                 hardcoded user paths + account-pinned env.
+                                 See `local-dev/README.md`. Prod cron belongs in
+                                 `/etc/cron.d/jobsconfirmed` (§8.3).
 ```
 
 ---
@@ -293,7 +297,7 @@ docker compose up -d web-app
 
 | Module | Purpose |
 |---|---|
-| `jc_scripts.core.linkedin.peoples.referral_messenger` | Iterates `profiles` where `resume_found:true` AND cooldown elapsed. Cascade per profile: **Connect → Follow → Message + resume**. Records `referral_messaged`, `referral_channel`, `referral_connect_sent[_at]`, `referral_followed[_at]`. Supports `--dry-run`, `--debug` (snapshots HTML/screenshot/perf logs per step), `--retry-pending` (only previously connected/followed). 3-day per-action cooldown. |
+| `jc_scripts.core.linkedin.peoples.referral_messenger` | Iterates `profiles` where `resume_found:true` AND cooldown elapsed. Default mode (`--mode cascade`) per profile: **Connect → Follow → Message + resume**. Two single-purpose modes split the work for separate runs: `--mode connect-follow` only sends Connect/Follow and never messages; `--mode message` only delivers Message+PDF to already-connected 1st-degree profiles. Tracking fields: `referral_messaged`, `referral_channel`, `referral_connect_sent[_at]`, `referral_followed[_at]`. Flags: `--dry-run`, `--debug` (per-step HTML/screenshot/perf-log snapshots under `debug/run_<ts>/`), `--retry-pending` (only previously connected/followed), `--only-url <linkedin-profile-url>` (single-target operational override that bypasses the query). 3-day per-action cooldown. Run claims account atomically via `admin_profiles.status` — refuses to start if another consumer holds it; releases on exit. |
 | `jc_scripts.core.linkedin.peoples.db_monitor` | Polls `profiles` count of `resume_found:true` hourly. Emails when delta ≥ 100. |
 | `jc_scripts.core.insthyre.jobs.job_scanner` | HTTP scrape (no browser). |
 | `jc_scripts.core.insthyre.jobs.jobs_status_update` | Polls InstaHyre per-job status. |
@@ -309,17 +313,44 @@ docker compose up -d web-app
 | `insthyre.jobs.vpn_rotator` | Rotates OpenVPN endpoints from a config pool. | Continuous on InstaHyre host. |
 | `insthyre.jobs.connect_vpngate` | Fetches VPN Gate configs into local pool. | Before vpn_rotator. |
 
-### 5.5 InstaHyre VPN requirement
+### 5.5 Admin-profile lock + rate-safety semantics
+All LinkedIn consumers (`job_scanner`, `company_scanner`, `people_scanner`) and
+the DB-driven `referral_messenger` share the `admin_profiles` collection as a
+mutex:
+
+- **Atomic claim** — `get_available_admin_profile` (and `referral_messenger.run`)
+  use a single `find_one_and_update({profile, status:{$ne:"INACTIVE"}}, {$set:{status:"INACTIVE",...}})`
+  call. Only one claimant per profile per moment; other concurrent grabbers
+  return `None` and back off.
+- **Hold for full work unit** — `mark_profile_as_used` no longer flips status
+  back to `ACTIVE` while the browser is busy. The lock is released only in the
+  consumer callback's `finally` block (or on process exit).
+- **Pinning** — set `JC_ADMIN_PROFILE=<id>` to lock every consumer in this
+  process to a single profile (default: round-robin pick of the
+  least-recently-used profile with status `ACTIVE`).
+
+`people_scanner` additionally enforces a per-day cap (`consumer_state.daily_limit`)
+sampled from `random.randint(40, 60)` at reset. The reset itself is gated by
+`last_reset_date` so a single day's burst can't auto-clear and roll the counter
+back to zero (the previous behavior pushed actual usage past LinkedIn's safe
+band; see §13.3). On limit-hit, the consumer sleeps 1 h and NACK's the message
+rather than busy-looping.
+
+Email volume from automation is muted on success: `company_scanner` and
+`people_scanner` only send alert emails on FAILURE. The per-message
+"Account In Use" notification in `company_scanner` has been removed.
+
+### 5.6 InstaHyre VPN requirement
 The InstaHyre target geo-blocks. The included `vpn_rotator.py` runs OpenVPN against configs in `CONFIG_DIR` (Windows hardcoded path today — change for Mac/Linux) and rotates every N minutes. Requires:
 - `openvpn` binary in PATH.
 - Privileged process or sudo for tun device.
 - Outbound 443/UDP to VPN gateways.
 - Pool of OVPN configs (free pool via `connect_vpngate.py`; commercial preferred for stability).
 
-### 5.6 Python deps (jc_scripts/requirements.txt highlights)
+### 5.7 Python deps (jc_scripts/requirements.txt highlights)
 `selenium==4.30`, `undetected-chromedriver==3.5.5`, `pymongo==4.13`, `pika==1.3.2`, `pandas`, `pdfplumber`, `PyPDF2`, `python-docx`, `Pillow`, `openpyxl`, `psutil`, `phonenumbers`, `pycountry`, `pytz`, `cryptography`, `redis`, `requests`, `selenium-wire` (optional HAR), spaCy (entity parsing), and many heavyweight DS libs not strictly required by the runtime (TensorFlow/Keras/Kivy/etc — consider trimming `requirements.txt` in a future cleanup).
 
-### 5.7 Python env vars
+### 5.8 Python env vars
 ```
 MONGODB_URI=mongodb://mongo:27017
 MONGODB_USER=                          # leave blank for no-auth local dev
@@ -328,6 +359,10 @@ RABBITMQ_HOST=rabbitmq
 RABBITMQ_PORT=5672
 ENVIRONMENT=PRODUCTION                 # or TEST (uses provakil_test{prefix} vhost)
 TESTING_PREFIX=
+JC_ADMIN_PROFILE=                      # optional: pin all consumers to a single
+                                       # admin_profiles.profile id (e.g. "20").
+                                       # Bypasses round-robin selection while
+                                       # still honoring the atomic claim lock.
 ```
 
 Currently hardcoded — migrate to env before prod:
@@ -433,8 +468,11 @@ Replicate for: `linkedin.peoples.company_scanner`, `linkedin.jobs.job_scanner`, 
 # Every 6h: enqueue Indeed sweeps
 0 */6 * * * jcuser cd /opt/jobsconfirmed && /opt/jc-venv/bin/python -m jc_scripts.core.indeed.jobs.keyword_queuer >>/var/log/jc/indeed_queuer.log 2>&1
 
-# Twice/day: referral messenger
-0 10,18 * * * jcuser cd /opt/jobsconfirmed && /opt/jc-venv/bin/python -m jc_scripts.core.linkedin.peoples.referral_messenger --limit 30 --profile 19 >>/var/log/jc/messenger.log 2>&1
+# Referral messenger — two-mode schedule (Mon-Fri only).
+# Connect/Follow batch first; message-only batch 2 h later so the same account
+# isn't doing back-to-back actions. Keep --limit low (≤10) per safety bands.
+0 12 * * 1-5 jcuser cd /opt/jobsconfirmed && /opt/jc-venv/bin/python -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 19 --limit 8 --headless --mode connect-follow >>/var/log/jc/messenger_connect.log 2>&1
+0 14 * * 1-5 jcuser cd /opt/jobsconfirmed && /opt/jc-venv/bin/python -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 19 --limit 8 --headless --mode message --resume /etc/jobsconfirmed/resume.pdf >>/var/log/jc/messenger_message.log 2>&1
 
 # Weekly: account aging
 0 3 * * 0 jcuser cd /opt/jobsconfirmed && /opt/jc-venv/bin/python -m jc_scripts.core.linkedin.helpers.account_aging >>/var/log/jc/aging.log 2>&1
@@ -594,6 +632,13 @@ Indeed + InstaHyre are independent pipelines and add separate but smaller load.
 - ≤ 100–150 profile views / day / account
 - ≤ 20–25 connect invites / day / account (free tier weekly cap ~100)
 - Account warm-up: 3–5 days of `account_aging` before pushing volume
+
+The consumer code enforces a soft cap of `random.randint(40, 60)` profile views
+per account per day in `people_scanner.consumer_state.daily_limit`. Daily reset
+only fires once `last_reset_date` rolls past the previous calendar day (older
+behavior auto-cleared on every hit and pushed measured traffic past the upper
+band; see §5.5). The recommended messenger cron (§8.3) is `--limit 8` per mode,
+which keeps daily invites + messages well under the bands above.
 
 ### 13.4 Scenario A — 3,000 profiles processed / month
 ~100 profiles/day end-to-end. Single-host deployment is fine.

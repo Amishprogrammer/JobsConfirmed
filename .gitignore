@@ -13,3 +13,10 @@ snapshots/
 indeed_block_*.html
 report_template1.html
 report_template1.pdf
+
+# local-dev helpers (account-pinned, mac paths) — keep README + templates,
+# ignore any other ad-hoc scratch files dropped in this dir.
+jc_deployment/local-dev/*
+!jc_deployment/local-dev/README.md
+!jc_deployment/local-dev/cron.example
+!jc_deployment/local-dev/start_local.sh

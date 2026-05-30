@@ -29,7 +29,7 @@ profile = 2
 driver = None
 options = None
 
-def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id):
+def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id, experience_levels=None):
     """
     Scrapes job links for a given keyword, iterates over experience filters,
     and inserts a unique job alert into the database for every unique
@@ -38,12 +38,14 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id):
     latest_flag = 'f_TPR=r1800&' if latest else ''
     under_10 = 'f_EA=true&' if under10 else ''
     experience_flag = 'f_E='
-    experience_link = experience_flag + "1&"
+    levels = experience_levels if experience_levels else list(range(1, 7))
+    first_level = levels[0]
+    experience_link = experience_flag + f"{first_level}&"
     search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
     # log.info(f"Navigating to search URL for experience level {x}: {search_url}")
     driver.get(search_url)
     count = 0
-    for x in range(1, 7):
+    for x in levels:
         experience_link = experience_flag + f"{x}&"
         human_sleep()
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
@@ -186,15 +188,15 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id):
     return True
 
 
-def scrapper(driver, keyword,  latest, under10, session_id):
+def scrapper(driver, keyword,  latest, under10, session_id, experience_levels=None):
     try:
         key_doc = keywords_collection.find_one({"keyword": keyword})
         if not key_doc:
             raise ValueError(f"Keyword '{keyword}' not found in keywords collection. Please insert it first.")
         key_id = key_doc.get("_id")
         log.info(f"Starting job collection for keyword: {keyword} (ID: {key_id})")
-        search_key = keyword.strip().split() 
-        collect_job_links_to_db(driver, search_key, key_id, latest, under10, session_id)
+        search_key = keyword.strip().split()
+        collect_job_links_to_db(driver, search_key, key_id, latest, under10, session_id, experience_levels=experience_levels)
         return True
     except Exception as e:
         log.error(f"Error in scrapper: {e}")
@@ -221,15 +223,17 @@ def callback(body):
         session_id = local_profile.get('profile')
         driver, options = create_driver(session_id=session_id, headless=True)
         use_cookies_or_login(driver, session_id, options)
-        upsert(jc_admin_profiles, {'profile': session_id}, {'last_used': datetime.utcnow(), 'updatedAt': datetime.utcnow(), 'usage_type': 'JOB_SCANNER', 'status':'ACTIVE'})
+        # Keep status=INACTIVE so lock stays held during browser work; release in finally.
+        upsert(jc_admin_profiles, {'profile': session_id}, {'last_used': datetime.utcnow(), 'updatedAt': datetime.utcnow(), 'usage_type': 'JOB_SCANNER'})
         message = json.loads(body.decode("utf-8"))
         keywords = message.get("keyword", "")
         latest = message.get("latest", False)
         under10 = message.get("under10", False)
+        experience_levels = message.get("experience_levels") or None
 
         log.info(f" [x] Received: {message}")
 
-        scrapper(driver, keywords, latest, under10, session_id)
+        scrapper(driver, keywords, latest, under10, session_id, experience_levels=experience_levels)
 
         log.info(" [✔] Done processing message.")
         return True
@@ -244,6 +248,13 @@ def callback(body):
             except Exception as e:
                 log.warning(f"driver.quit() failed: {e}")
             driver = None
+        try:
+            sid = (locals().get('session_id') or '').strip()
+            if sid:
+                upsert(jc_admin_profiles, {'profile': sid}, {'status': 'ACTIVE', 'updatedAt': datetime.utcnow()})
+                log.info(f"🔓 Released account {sid}")
+        except Exception as _e:
+            log.warning(f"release on finish failed: {_e}")
 
 # --- Initialization and Execution (for testing) ---
 # The original script had this outside the __main__ block for immediate execution:
@@ -256,8 +267,23 @@ def get_available_admin_profile(collection, acc_type):
     Finds one admin profile that hasn't been used in the last 8 hours.
     Returns the profile document or None.
     """
-    eight_hours_ago = datetime.utcnow() - timedelta(hours=8)
     global profile
+    import os as _os
+    pinned = _os.environ.get("JC_ADMIN_PROFILE")
+    if pinned:
+        profile = collection.find_one_and_update(
+            {"profile": pinned, "status": {"$ne": "INACTIVE"}},
+            {"$set": {"status": "INACTIVE", "updatedAt": datetime.utcnow()}},
+        )
+        if profile:
+            print(f"✅ Pinned admin account (JC_ADMIN_PROFILE): {pinned} [claimed atomically]")
+            return profile
+        if collection.find_one({"profile": pinned}):
+            log.warning(f"Pinned account {pinned} held by another consumer; waiting")
+            return None
+        log.error(f"JC_ADMIN_PROFILE={pinned} not found in admin_profiles")
+        return None
+    eight_hours_ago = datetime.utcnow() - timedelta(hours=8)
     query = {
         "status": "ACTIVE",
         "profile": {"$exists": True, "$ne": ""},

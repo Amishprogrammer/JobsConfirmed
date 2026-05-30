@@ -196,7 +196,9 @@ def _build_options(headless: bool, debug: bool = False):
     import undetected_chromedriver as uc
     options = uc.ChromeOptions()
     options.add_argument("--no-sandbox")
-    options.add_argument("--disable-gpu")
+    # --disable-gpu + --headless=new crashes Chrome 148 on macOS — skip in headless.
+    if not headless:
+        options.add_argument("--disable-gpu")
     if headless:
         options.add_argument("--headless=new")
     options.add_argument("--disable-dev-shm-usage")
@@ -243,12 +245,8 @@ def _create_driver_xplatform(session_id: int = 1, headless: bool = False,
         if major:
             kwargs["version_main"] = major
         driver = uc.Chrome(**kwargs)
-    resolutions = [(1920, 1080), (1440, 900), (1536, 864)]
-    width, height = random.choice(resolutions)
-    try:
-        driver.set_window_size(width, height)
-    except Exception:
-        pass
+    # Skip set_window_size on freshly-launched Chrome 148 — kills the window.
+    # Resize later after first navigation if needed.
     return driver, options
 
 
@@ -750,9 +748,12 @@ def close_compose_if_open(driver):
 
 
 def message_profile(driver, profile_url: str, resume_path: str, message_template: str,
-                    enable_connect_fallback: bool, recorder: "DebugRecorder" = None) -> dict:
-    """Open profile, send referral message + resume (1st-degree),
-    or fall back to a plain Connect (no note) for everyone else.
+                    enable_connect_fallback: bool, recorder: "DebugRecorder" = None,
+                    mode: str = "cascade") -> dict:
+    """Open profile and act based on mode:
+      - cascade (default): Connect → Follow → Message+PDF (legacy behavior)
+      - connect-follow:    only Connect/Follow, skip Message
+      - message:           only Message+PDF, skip Connect/Follow (returns SKIPPED if profile isn't 1st-degree)
     """
     rec = recorder if recorder else DebugRecorder(enabled=False)
     out = {"sent": False, "skipped_existing": False, "error": None, "channel": None}
@@ -766,22 +767,35 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
         connect_el = find_connect_button(driver, profile_url)
         rec.snap(driver, "02_after_connect_lookup")
 
-        if connect_el is not None and enable_connect_fallback:
-            log.info("Connect anchor present → not 1st-degree; sending connect (skipping message)")
-            out["channel"] = "connect"
-            result = send_connect(driver, profile_url, recorder=rec)
-            out["sent"] = result["sent"]
-            out["error"] = result["error"]
-            return out
+        if mode == "message":
+            # Message-only mode: refuse non-1st-degree profiles.
+            if connect_el is not None:
+                out["error"] = "mode=message but profile not 1st-degree (Connect button present); skipping"
+                out["channel"] = "skipped_not_connected"
+                return out
+        else:
+            if connect_el is not None and enable_connect_fallback:
+                log.info("Connect anchor present → not 1st-degree; sending connect (skipping message)")
+                out["channel"] = "connect"
+                result = send_connect(driver, profile_url, recorder=rec)
+                out["sent"] = result["sent"]
+                out["error"] = result["error"]
+                return out
 
         follow_el = find_follow_button(driver, profile_url)
         rec.snap(driver, "03_after_follow_lookup")
-        if follow_el is not None and enable_connect_fallback:
+        if mode != "message" and follow_el is not None and enable_connect_fallback:
             log.info("Follow button present (no Connect) → following; will message next run")
             out["channel"] = "follow"
             result = send_follow(driver, profile_url, recorder=rec)
             out["sent"] = result["sent"]
             out["error"] = result["error"]
+            return out
+
+        if mode == "connect-follow":
+            # Connect/Follow-only mode: don't proceed to messaging.
+            out["error"] = "mode=connect-follow and no Connect/Follow available"
+            out["channel"] = "skipped_no_connect_or_follow"
             return out
 
         msg_btn = find_message_button(driver, profile_url)
@@ -793,19 +807,39 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
 
         driver.execute_script("arguments[0].scrollIntoView({block:'center'});", msg_btn)
         human_sleep(0.8, 1.6)
+
+        msg_href = msg_btn.get_attribute("href") or ""
         try:
             msg_btn.click()
         except Exception:
-            driver.execute_script("arguments[0].click();", msg_btn)
+            try:
+                ActionChains(driver).move_to_element(msg_btn).pause(0.15).click().perform()
+            except Exception:
+                driver.execute_script("arguments[0].click();", msg_btn)
         human_sleep(3, 5)
         rec.snap(driver, "04_after_message_click")
 
         try:
             compose = wait_for_compose(driver, timeout=15)
         except TimeoutException:
-            rec.snap(driver, "04b_message_no_overlay")
-            out["error"] = "Message overlay did not open"
-            return out
+            # React click didn't open overlay — navigate via href instead.
+            if msg_href:
+                log.info(f"Compose overlay missing; navigating to msg href: {msg_href[:80]}")
+                if msg_href.startswith("/"):
+                    msg_href = "https://www.linkedin.com" + msg_href
+                driver.get(msg_href)
+                human_sleep(4, 6)
+                rec.snap(driver, "04c_after_msg_href_navigate")
+                try:
+                    compose = wait_for_compose(driver, timeout=15)
+                except TimeoutException:
+                    rec.snap(driver, "04b_message_no_overlay")
+                    out["error"] = "Message overlay did not open even after href navigate"
+                    return out
+            else:
+                rec.snap(driver, "04b_message_no_overlay")
+                out["error"] = "Message overlay did not open (no href to fall back to)"
+                return out
         human_sleep(1, 2)
         rec.snap(driver, "05_compose_visible")
 
@@ -881,12 +915,17 @@ def mark_profile(profile_url: str, sent: bool, error: Optional[str],
 
 def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
         message_template: str, dry_run: bool, debug: bool = False,
-        retry_pending: bool = False):
+        retry_pending: bool = False, only_url: str = None,
+        mode: str = "cascade"):
     if not dry_run and not os.path.exists(resume_path):
         log.error(f"Resume file not found: {resume_path}")
         return
 
-    if retry_pending:
+    if only_url:
+        url = only_url.rstrip("/")
+        query = {"link": url}
+        log.info(f"Only-URL mode: targeting single profile {url}")
+    elif retry_pending:
         query = {
             "resume_found": True,
             "$or": [
@@ -934,6 +973,26 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             log.info(f"[DRY] would message {t.get('link')}")
         return
 
+    # Atomic claim — refuse to start if another consumer holds the account.
+    max_wait_min = 30
+    waited = 0
+    while waited < max_wait_min:
+        claimed = jc_admin_profiles.find_one_and_update(
+            {"profile": admin_profile, "status": {"$ne": "INACTIVE"}},
+            {"$set": {"status": "INACTIVE", "last_used": datetime.utcnow(),
+                      "usage_type": "referral_messenger",
+                      "updatedAt": datetime.utcnow()}},
+        )
+        if claimed:
+            log.info(f"✅ Claimed account {admin_profile} for referral_messenger")
+            break
+        log.warning(f"Account {admin_profile} held by another consumer; waiting 1 min ({waited}/{max_wait_min})")
+        time.sleep(60)
+        waited += 1
+    else:
+        log.error(f"Could not claim account {admin_profile} after {max_wait_min} min; abort")
+        return
+
     _lazy_selenium()
     driver, options = _create_driver_xplatform(
         session_id=admin_profile, headless=headless, debug=debug
@@ -946,13 +1005,6 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             log.error("Login failed; abort")
             return
 
-        upsert(
-            jc_admin_profiles,
-            {"profile": admin_profile},
-            {"last_used": datetime.utcnow(), "usage_type": "referral_messenger",
-             "status": "ACTIVE"},
-        )
-
         for idx, doc in enumerate(targets, 1):
             url = (doc.get("link") or "").strip()
             if not url:
@@ -963,6 +1015,7 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                     driver, url, resume_path, message_template,
                     enable_connect_fallback=True,
                     recorder=recorder,
+                    mode=mode,
                 )
                 mark_profile(
                     url, result["sent"], result["error"],
@@ -981,7 +1034,8 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 mark_profile(url, False, str(e), False)
                 log_activity(url, "FAILED", str(e))
 
-            human_sleep(25, 55)
+            # Long inter-profile gap to look human and stay under safe band.
+            human_sleep(90, 180)
 
     finally:
         try:
@@ -990,6 +1044,15 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             pass
         except Exception as e:
             log.warning(f"driver.quit() failed: {e}")
+        try:
+            upsert(
+                jc_admin_profiles,
+                {"profile": admin_profile},
+                {"status": "ACTIVE", "updatedAt": datetime.utcnow()},
+            )
+            log.info(f"🔓 Released account {admin_profile}")
+        except Exception as e:
+            log.warning(f"release account failed: {e}")
 
 
 def parse_args():
@@ -1022,6 +1085,19 @@ def parse_args():
         action="store_true",
         help="Target only profiles where connect/follow was already sent (ignore cooldown). Use to test message flow on previously connected/followed accounts.",
     )
+    ap.add_argument(
+        "--only-url",
+        default=None,
+        help="Target a single profile URL (bypasses query). Operational override for re-running a specific profile.",
+    )
+    ap.add_argument(
+        "--mode",
+        default="cascade",
+        choices=["cascade", "connect-follow", "message"],
+        help="cascade (default): Connect → Follow → Message. "
+             "connect-follow: only Connect/Follow, never message. "
+             "message: only message + PDF for already-connected 1st-degree profiles.",
+    )
     return ap.parse_args()
 
 
@@ -1036,6 +1112,8 @@ if __name__ == "__main__":
     log.info(f"Dry run    : {args.dry_run}")
     log.info(f"Debug      : {args.debug}")
     log.info(f"Retry pend : {args.retry_pending}")
+    log.info(f"Only URL   : {args.only_url}")
+    log.info(f"Mode       : {args.mode}")
     log.info("=" * 80)
     run(
         resume_path=args.resume,
@@ -1046,4 +1124,6 @@ if __name__ == "__main__":
         dry_run=args.dry_run,
         debug=args.debug,
         retry_pending=args.retry_pending,
+        only_url=args.only_url,
+        mode=args.mode,
     )
