@@ -400,13 +400,17 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
     return True
 
 def save_screenshot_on_error(driver, company_name):
-    """Takes a snapshot if an unexpected error occurs."""
-    timestamp = time.strftime("%Y%m%d_%H%M%S")
-    folder = os.path.join("snapshots", company_name)
-    os.makedirs(folder, exist_ok=True)
-    filepath = os.path.join(folder, f"error_{timestamp}.png")
-    driver.save_screenshot(filepath)
-    log.warning(f"[!] Snapshot saved on error: {filepath}")
+    """Best-effort snapshot. Silently no-ops if the session is already dead so
+    callers don't mask the original error with a screenshot exception."""
+    try:
+        timestamp = time.strftime("%Y%m%d_%H%M%S")
+        folder = os.path.join("snapshots", company_name)
+        os.makedirs(folder, exist_ok=True)
+        filepath = os.path.join(folder, f"error_{timestamp}.png")
+        driver.save_screenshot(filepath)
+        log.warning(f"[!] Snapshot saved on error: {filepath}")
+    except Exception as e:
+        log.warning(f"[!] Could not save snapshot ({e}); session likely dead")
 
 def use_cookies_or_login(driver, profile, options):
     profile_doc = jc_profiles.find_one({"profile": profile})

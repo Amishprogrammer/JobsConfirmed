@@ -784,7 +784,14 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
 
         follow_el = find_follow_button(driver, profile_url)
         rec.snap(driver, "03_after_follow_lookup")
-        if mode != "message" and follow_el is not None and enable_connect_fallback:
+        if mode == "message":
+            # In message mode, presence of a Follow button means they haven't
+            # reciprocated the follow yet → skip rather than message.
+            if follow_el is not None:
+                out["error"] = "mode=message but Follow button still present (target hasn't reciprocated follow); skipping"
+                out["channel"] = "skipped_follow_not_reciprocated"
+                return out
+        elif follow_el is not None and enable_connect_fallback:
             log.info("Follow button present (no Connect) → following; will message next run")
             out["channel"] = "follow"
             result = send_follow(driver, profile_url, recorder=rec)
@@ -828,10 +835,11 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
                 if msg_href.startswith("/"):
                     msg_href = "https://www.linkedin.com" + msg_href
                 driver.get(msg_href)
-                human_sleep(4, 6)
+                # Messaging page can take a while to hydrate; wait longer than overlay.
+                human_sleep(8, 12)
                 rec.snap(driver, "04c_after_msg_href_navigate")
                 try:
-                    compose = wait_for_compose(driver, timeout=15)
+                    compose = wait_for_compose(driver, timeout=30)
                 except TimeoutException:
                     rec.snap(driver, "04b_message_no_overlay")
                     out["error"] = "Message overlay did not open even after href navigate"
@@ -901,6 +909,12 @@ def mark_profile(profile_url: str, sent: bool, error: Optional[str],
         update["referral_connect_sent"] = bool(sent)
         update["referral_connect_sent_at"] = now
         update["referral_messaged"] = False
+    elif channel in ("skipped_follow_not_reciprocated",
+                     "skipped_not_connected",
+                     "skipped_no_connect_or_follow"):
+        # Mode-restricted skips. Don't flip referral_messaged; leave for retry.
+        update["referral_messaged"] = False
+        update["referral_skip_reason"] = channel
     else:
         update["referral_messaged"] = sent or skipped_existing
         update["referral_messaged_at"] = now
@@ -925,6 +939,22 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
         url = only_url.rstrip("/")
         query = {"link": url}
         log.info(f"Only-URL mode: targeting single profile {url}")
+    elif mode == "message":
+        # Message mode targets profiles where we already sent a follow ≥3 days
+        # ago. Idea: by now they should have reciprocated. The profile-page
+        # runtime check (in message_profile) bails if Follow/Connect button is
+        # still visible — meaning they didn't reciprocate yet.
+        follow_cooldown = datetime.now(pytz.timezone("Asia/Kolkata")) - timedelta(days=3)
+        query = {
+            "resume_found": True,
+            "referral_followed": True,
+            "referral_followed_at": {"$lt": follow_cooldown},
+            "$or": [
+                {"referral_messaged": {"$exists": False}},
+                {"referral_messaged": False},
+            ],
+        }
+        log.info("Message mode: targeting profiles followed ≥3 days ago and not yet messaged")
     elif retry_pending:
         query = {
             "resume_found": True,
@@ -1033,6 +1063,15 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 log.error(f"Profile crash: {err}")
                 mark_profile(url, False, str(e), False)
                 log_activity(url, "FAILED", str(e))
+                # Bail out of loop if Chrome session is dead — every subsequent
+                # profile would crash the same way until release.
+                err_text = str(e).lower()
+                if ("invalid session id" in err_text
+                        or "no such window" in err_text
+                        or "session deleted" in err_text
+                        or "not connected to devtools" in err_text):
+                    log.error("Browser session lost; stopping run early")
+                    break
 
             # Long inter-profile gap to look human and stay under safe band.
             human_sleep(90, 180)
