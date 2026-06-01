@@ -989,7 +989,13 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 ]},
             ],
         }
-    cursor = jc_profiles.find(query).limit(limit)
+    # Priority targets first (e.g. 1st-degree connections seeded manually),
+    # then oldest-followed for fairness on the rest.
+    cursor = (
+        jc_profiles.find(query)
+        .sort([("priority_target", -1), ("referral_followed_at", 1)])
+        .limit(limit)
+    )
     try:
         targets = list(cursor)
     finally:
