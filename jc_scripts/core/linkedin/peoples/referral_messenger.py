@@ -38,6 +38,11 @@ from jc_scripts.core.db import get_jc_collection  # uses centralized auth + no-a
 jc_profiles = get_jc_collection("jobsconfirmed", "profiles")
 jc_admin_profiles = get_jc_collection("jobsconfirmed", "admin_profiles")
 jc_consumer_logs = get_jc_collection("jobsconfirmed", "consumer_logs")
+jc_companies = get_jc_collection("jobsconfirmed", "companies")
+
+# Companies whose employees we never message (e.g. our own employer).
+# Match is case-insensitive against the extracted company name.
+BLACKLIST_COMPANIES = {"provakil"}
 
 
 def upsert(coll, query, data):
@@ -747,6 +752,85 @@ def close_compose_if_open(driver):
         pass
 
 
+def _extract_current_company(driver):
+    """Return {'name':str,'url':str,'is_current':bool} for the first entry in
+    the profile's Experience section, or None.
+
+    Anchors on the `<h2>Experience</h2>` heading and walks to the first
+    `entity-collection-item` (modern LinkedIn DOM). Falls back to any `<li>`
+    containing a company link.
+    """
+    try:
+        section_xps = [
+            "//section[.//h2[normalize-space()='Experience']]",
+            "//h2[normalize-space()='Experience']/ancestor::section[1]",
+            "//h2[normalize-space()='Experience']/ancestor::*[self::section or self::div][1]",
+        ]
+        section = None
+        for xp in section_xps:
+            els = driver.find_elements(By.XPATH, xp)
+            if els:
+                section = els[0]
+                break
+        if section is None:
+            return None
+        items = section.find_elements(
+            By.XPATH,
+            ".//*[contains(@componentkey,'entity-collection-item')]",
+        )
+        if not items:
+            items = section.find_elements(
+                By.XPATH,
+                ".//li[.//a[contains(@href,'/company/')]]",
+            )
+        if not items:
+            return None
+        item = items[0]
+        comp_anchors = item.find_elements(By.XPATH, ".//a[contains(@href,'/company/')]")
+        if not comp_anchors:
+            return None
+        comp_url = (comp_anchors[0].get_attribute("href") or "").split("?")[0].rstrip("/")
+        comp_name = ""
+        try:
+            comp_name = comp_anchors[0].find_element(By.XPATH, ".//p").text.strip()
+        except Exception:
+            try:
+                comp_name = item.find_element(By.XPATH, ".//p[1]").text.strip()
+            except Exception:
+                pass
+        if not comp_name or not comp_url:
+            return None
+        item_text = (item.text or "").lower()
+        is_current = "present" in item_text
+        return {"name": comp_name, "url": comp_url, "is_current": is_current}
+    except Exception as e:
+        log.warning(f"_extract_current_company failed: {e}")
+        return None
+
+
+def _upsert_company(name, url):
+    """Upsert into `companies` and return its _id."""
+    if not url or not name:
+        return None
+    link = url if url.endswith("/") else url + "/"
+    try:
+        doc = jc_companies.find_one_and_update(
+            {"company_link": link},
+            {"$set": {"company_link": link, "company_name": name,
+                      "updatedAt": datetime.utcnow()}},
+            upsert=True,
+            return_document=True,
+        )
+        return doc.get("_id") if doc else None
+    except Exception as e:
+        log.warning(f"_upsert_company failed: {e}")
+        return None
+
+
+def _is_blacklisted_company(name):
+    return bool(name) and name.strip().lower() in BLACKLIST_COMPANIES
+
+
 def message_profile(driver, profile_url: str, resume_path: str, message_template: str,
                     enable_connect_fallback: bool, recorder: "DebugRecorder" = None,
                     mode: str = "cascade") -> dict:
@@ -754,15 +838,36 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
       - cascade (default): Connect → Follow → Message+PDF (legacy behavior)
       - connect-follow:    only Connect/Follow, skip Message
       - message:           only Message+PDF, skip Connect/Follow (returns SKIPPED if profile isn't 1st-degree)
+
+    Side-effect on every call: extracts current company from Experience
+    section, upserts into `companies`, and writes the link back onto the
+    profile doc via `out["current_company_*"]` for the caller to persist.
     """
     rec = recorder if recorder else DebugRecorder(enabled=False)
-    out = {"sent": False, "skipped_existing": False, "error": None, "channel": None}
+    out = {"sent": False, "skipped_existing": False, "error": None, "channel": None,
+           "current_company_id": None, "current_company_link": None,
+           "current_company_name": None, "skipped_blacklist": False}
     try:
         driver.get(profile_url)
         human_sleep(5, 9)
         rec.snap(driver, "01_profile_loaded")
         random_browsing_action(driver)
         human_scroll(driver, steps=2)
+
+        # Current company extraction + blacklist gate.
+        current = _extract_current_company(driver)
+        if current:
+            comp_id = _upsert_company(current["name"], current["url"])
+            link = current["url"] if current["url"].endswith("/") else current["url"] + "/"
+            out["current_company_id"] = comp_id
+            out["current_company_link"] = link
+            out["current_company_name"] = current["name"]
+            log.info(f"current company: {current['name']} ({link})")
+            if mode == "message" and _is_blacklisted_company(current["name"]):
+                log.info(f"BLACKLIST: {current['name']} — skipping without counting")
+                out["channel"] = "skipped_blacklist"
+                out["skipped_blacklist"] = True
+                return out
 
         connect_el = find_connect_button(driver, profile_url)
         rec.snap(driver, "02_after_connect_lookup")
@@ -889,7 +994,10 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
 
 
 def mark_profile(profile_url: str, sent: bool, error: Optional[str],
-                 skipped_existing: bool, channel: Optional[str] = None):
+                 skipped_existing: bool, channel: Optional[str] = None,
+                 company_id=None, company_link: Optional[str] = None,
+                 company_name: Optional[str] = None,
+                 is_blacklisted: bool = False):
     """Persist outcome.
 
     Only `channel == 'message'` (or `skipped_existing`) sets the terminal
@@ -901,6 +1009,14 @@ def mark_profile(profile_url: str, sent: bool, error: Optional[str],
     """
     now = datetime.now(pytz.timezone("Asia/Kolkata"))
     update = {}
+    if company_id is not None:
+        update["current_company_id"] = company_id
+    if company_link is not None:
+        update["current_company_link"] = company_link
+    if company_name is not None:
+        update["current_company_name"] = company_name
+    if is_blacklisted:
+        update["blacklisted"] = True
     if channel == "follow":
         update["referral_followed"] = bool(sent)
         update["referral_followed_at"] = now
@@ -911,7 +1027,8 @@ def mark_profile(profile_url: str, sent: bool, error: Optional[str],
         update["referral_messaged"] = False
     elif channel in ("skipped_follow_not_reciprocated",
                      "skipped_not_connected",
-                     "skipped_no_connect_or_follow"):
+                     "skipped_no_connect_or_follow",
+                     "skipped_blacklist"):
         # Mode-restricted skips. Don't flip referral_messaged; leave for retry.
         update["referral_messaged"] = False
         update["referral_skip_reason"] = channel
@@ -989,12 +1106,20 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 ]},
             ],
         }
+    # Exclude already-blacklisted profiles from being pulled at all.
+    if not only_url:
+        query.setdefault("blacklisted", {"$ne": True})
+
+    # Over-fetch so we have replacements when runtime checks skip a profile
+    # (blacklisted company, Follow not reciprocated, etc.) without burning a
+    # slot of `limit`.
+    fetch_limit = max(limit * 5, limit) if mode == "message" else limit
     # Priority targets first (e.g. 1st-degree connections seeded manually),
     # then oldest-followed for fairness on the rest.
     cursor = (
         jc_profiles.find(query)
         .sort([("priority_target", -1), ("referral_followed_at", 1)])
-        .limit(limit)
+        .limit(fetch_limit)
     )
     try:
         targets = list(cursor)
@@ -1003,7 +1128,7 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             cursor.close()
         except Exception:
             pass
-    log.info(f"Found {len(targets)} profiles to message")
+    log.info(f"Found {len(targets)} profiles in buffer (target sends: {limit})")
     if dry_run:
         for t in targets:
             log.info(f"[DRY] would message {t.get('link')}")
@@ -1041,11 +1166,15 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             log.error("Login failed; abort")
             return
 
+        counted = 0  # successful or "real" attempts; blacklist skips don't count.
         for idx, doc in enumerate(targets, 1):
+            if counted >= limit:
+                log.info(f"Hit target sends={limit}; stopping run")
+                break
             url = (doc.get("link") or "").strip()
             if not url:
                 continue
-            log.info(f"[{idx}/{len(targets)}] -> {url}")
+            log.info(f"[{idx}/{len(targets)} | counted {counted}/{limit}] -> {url}")
             try:
                 result = message_profile(
                     driver, url, resume_path, message_template,
@@ -1056,7 +1185,15 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 mark_profile(
                     url, result["sent"], result["error"],
                     result["skipped_existing"], result.get("channel"),
+                    company_id=result.get("current_company_id"),
+                    company_link=result.get("current_company_link"),
+                    company_name=result.get("current_company_name"),
+                    is_blacklisted=result.get("skipped_blacklist", False),
                 )
+                if result.get("skipped_blacklist"):
+                    log.info(f"   -> SKIPPED_BLACKLIST ({result.get('current_company_name')}) — not counted")
+                    log_activity(url, "SKIPPED_BLACKLIST", result.get("current_company_name"))
+                    continue
                 status = (
                     f"SENT[{result.get('channel')}]" if result["sent"]
                     else "SKIPPED_EXISTING" if result["skipped_existing"]
@@ -1064,11 +1201,13 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 )
                 log_activity(url, status, result["error"])
                 log.info(f"   -> {status}")
+                counted += 1
             except Exception as e:
                 err = traceback.format_exc()
                 log.error(f"Profile crash: {err}")
                 mark_profile(url, False, str(e), False)
                 log_activity(url, "FAILED", str(e))
+                counted += 1
                 # Bail out of loop if Chrome session is dead — every subsequent
                 # profile would crash the same way until release.
                 err_text = str(e).lower()
