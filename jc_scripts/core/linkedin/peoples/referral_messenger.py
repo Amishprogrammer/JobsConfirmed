@@ -1106,6 +1106,12 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 ]},
             ],
         }
+        # connect-follow only makes sense on profiles that ARE NOT already
+        # connected. priority_target docs are 1st-degree connections (seeded
+        # from Manage Connections export) so they never expose Connect/Follow
+        # buttons — running connect-follow against them just burns the limit.
+        if mode == "connect-follow":
+            query["priority_target"] = {"$ne": True}
     # Exclude already-blacklisted profiles from being pulled at all.
     if not only_url:
         query.setdefault("blacklisted", {"$ne": True})
@@ -1190,12 +1196,22 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                     company_name=result.get("current_company_name"),
                     is_blacklisted=result.get("skipped_blacklist", False),
                 )
+                channel = result.get("channel") or ""
+                is_skip_channel = channel.startswith("skipped_")
                 if result.get("skipped_blacklist"):
-                    log.info(f"   -> SKIPPED_BLACKLIST ({result.get('current_company_name')}) — not counted")
-                    log_activity(url, "SKIPPED_BLACKLIST", result.get("current_company_name"))
+                    log.info(f"   -> SKIPPED[blacklist] ({result.get('current_company_name')}) — not counted")
+                    log_activity(url, "SKIPPED[blacklist]", result.get("current_company_name"))
+                    continue
+                if is_skip_channel and not result["sent"]:
+                    # Runtime skip (Follow still present, no Connect/Follow on
+                    # 1st-degree, not-connected in message mode, etc.). Don't
+                    # burn a `limit` slot — pull next candidate instead.
+                    label = f"SKIPPED[{channel.replace('skipped_','')}]"
+                    log.info(f"   -> {label} — not counted")
+                    log_activity(url, label, result["error"])
                     continue
                 status = (
-                    f"SENT[{result.get('channel')}]" if result["sent"]
+                    f"SENT[{channel}]" if result["sent"]
                     else "SKIPPED_EXISTING" if result["skipped_existing"]
                     else "FAILED"
                 )
