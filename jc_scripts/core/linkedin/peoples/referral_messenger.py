@@ -402,6 +402,34 @@ def find_connect_button(driver, profile_url: str):
     return None
 
 
+def find_pending_invitation(driver, profile_url: str):
+    """Locate the 'Pending' withdraw-invitation anchor on the top card.
+
+    When a connect invite has been sent but not yet accepted, LinkedIn renders
+    an anchor with aria-label='Pending, click to withdraw invitation sent to ...'
+    in place of the Connect button. Used to gate message-mode from sending to
+    profiles whose connection hasn't been accepted yet.
+    """
+    top = _get_profile_top_card(driver, profile_url)
+    if top is None:
+        return None
+    candidates = [
+        ".//a[starts-with(@aria-label,'Pending, click to withdraw invitation')]",
+        ".//button[starts-with(@aria-label,'Pending, click to withdraw invitation')]",
+        ".//a[.//span[normalize-space()='Pending']]",
+        ".//button[.//span[normalize-space()='Pending']]",
+    ]
+    for sel in candidates:
+        try:
+            els = top.find_elements(By.XPATH, sel)
+            for el in els:
+                if el.is_displayed():
+                    return el
+        except Exception:
+            continue
+    return None
+
+
 def find_follow_button(driver, profile_url: str):
     """Locate the target profile's Follow button (skip 'Following')."""
     top = _get_profile_top_card(driver, profile_url)
@@ -633,22 +661,38 @@ def send_connect(driver, profile_url: str, recorder: "DebugRecorder" = None) -> 
 def wait_for_compose(driver, timeout=30):
     """Wait for message compose box to be ready.
 
-    Handles both: msg overlay popup on profile page, and the full
-    `/messaging/compose/...` thread page (anchor click can land there).
+    Handles three layouts:
+      1. Msg overlay popup (msg-form__contenteditable on profile page)
+      2. New `/messaging/compose/...` route (same overlay form rendered fullscreen)
+      3. Existing thread `/messaging/thread/<id>/` (older DOM shape; LinkedIn
+         redirects to the thread when a conversation already exists. Different
+         hashed classes but role/aria attrs remain stable.)
     """
     selectors = [
+        # Overlay/compose form (msg-form prefix)
         (By.CSS_SELECTOR, "div.msg-form__contenteditable[contenteditable='true']"),
         (By.CSS_SELECTOR, "div.msg-form__contenteditable"),
+        # Thread-page editor (no msg-form prefix; matches by role + aria)
+        (By.CSS_SELECTOR, "div[role='textbox'][contenteditable='true']"),
         (By.CSS_SELECTOR, "[role='textbox'][aria-label*='Write a message']"),
+        (By.CSS_SELECTOR, "[role='textbox'][aria-label*='message' i]"),
         (By.CSS_SELECTOR, "[contenteditable='true'][aria-label*='message' i]"),
+        # Last resort: any contenteditable inside an aria-labelled compose pane
+        (By.XPATH, "//*[@aria-label='Write a message…']//*[@contenteditable='true']"),
     ]
     end = time.time() + timeout
     while time.time() < end:
         for by, sel in selectors:
-            els = driver.find_elements(by, sel)
+            try:
+                els = driver.find_elements(by, sel)
+            except Exception:
+                els = []
             for el in els:
-                if el.is_displayed():
-                    return el
+                try:
+                    if el.is_displayed():
+                        return el
+                except Exception:
+                    continue
         time.sleep(0.5)
     raise TimeoutException("Compose box not found within timeout")
 
@@ -752,60 +796,108 @@ def close_compose_if_open(driver):
         pass
 
 
-def _extract_current_company(driver):
-    """Return {'name':str,'url':str,'is_current':bool} for the first entry in
-    the profile's Experience section, or None.
+def _find_topcard_section(driver):
+    """Locate the profile Topcard SDUI section.
 
-    Anchors on the `<h2>Experience</h2>` heading and walks to the first
-    `entity-collection-item` (modern LinkedIn DOM). Falls back to any `<li>`
-    containing a company link.
+    Modern LinkedIn uses componentkey suffix 'Topcard' on the section element:
+        <section componentkey="com.linkedin.sdui.profile.card.ref<urn>Topcard">
+
+    The legacy Experience-section path is gone — Experience is now a lazily
+    loaded sibling card whose marker is unstable. Topcard, by contrast, ships
+    on first paint and exposes the current company name reliably.
     """
     try:
-        section_xps = [
-            "//section[.//h2[normalize-space()='Experience']]",
-            "//h2[normalize-space()='Experience']/ancestor::section[1]",
-            "//h2[normalize-space()='Experience']/ancestor::*[self::section or self::div][1]",
-        ]
-        section = None
-        for xp in section_xps:
-            els = driver.find_elements(By.XPATH, xp)
-            if els:
-                section = els[0]
-                break
+        els = driver.find_elements(
+            By.XPATH,
+            "//section[contains(@componentkey,'sdui.profile.card.ref') "
+            "and contains(@componentkey,'Topcard')]",
+        )
+        return els[0] if els else None
+    except Exception:
+        return None
+
+
+def _extract_current_company(driver):
+    """Return {'name':str,'url':str|None,'is_current':bool} for the profile's
+    current employer, or None.
+
+    Reads the Topcard's structured `<p>` children. The Topcard layout is:
+      [headline]       e.g. "SDE @Provakil"
+      [company · school]  e.g. "Provakil · The LNM Institute"
+      [location]
+      [contact-info link]
+      [company name]   standalone <p> matching the left segment of (2)
+      [school name]
+    We take (2) and split on '·' to get the current company string. URL is
+    intentionally None — Topcard does not expose a /company/ href.
+    """
+    try:
+        section = _find_topcard_section(driver)
         if section is None:
             return None
-        items = section.find_elements(
-            By.XPATH,
-            ".//*[contains(@componentkey,'entity-collection-item')]",
-        )
-        if not items:
-            items = section.find_elements(
-                By.XPATH,
-                ".//li[.//a[contains(@href,'/company/')]]",
-            )
-        if not items:
+        ps = section.find_elements(By.XPATH, ".//p")
+        texts = [(p.text or "").strip() for p in ps if (p.text or "").strip()]
+        # Drop pure connection-degree markers like "· 1st" / "· 2nd" / "·".
+        texts = [t for t in texts if t not in {"·"} and not t.lstrip("·").strip().lower() in {"1st", "2nd", "3rd"}]
+        # Find the first p containing ' · ' that isn't just the degree marker.
+        company_subline = None
+        for t in texts:
+            if " · " in t and not t.startswith("·"):
+                company_subline = t
+                break
+        if not company_subline:
             return None
-        item = items[0]
-        comp_anchors = item.find_elements(By.XPATH, ".//a[contains(@href,'/company/')]")
-        if not comp_anchors:
+        comp_name = company_subline.split(" · ", 1)[0].strip()
+        if not comp_name:
             return None
-        comp_url = (comp_anchors[0].get_attribute("href") or "").split("?")[0].rstrip("/")
-        comp_name = ""
-        try:
-            comp_name = comp_anchors[0].find_element(By.XPATH, ".//p").text.strip()
-        except Exception:
-            try:
-                comp_name = item.find_element(By.XPATH, ".//p[1]").text.strip()
-            except Exception:
-                pass
-        if not comp_name or not comp_url:
-            return None
-        item_text = (item.text or "").lower()
-        is_current = "present" in item_text
-        return {"name": comp_name, "url": comp_url, "is_current": is_current}
+        return {"name": comp_name, "url": None, "is_current": True}
     except Exception as e:
         log.warning(f"_extract_current_company failed: {e}")
         return None
+
+
+def _topcard_region_text(driver):
+    """Return concatenated lowercase text of all first-paint profile cards
+    under <main>, excluding the Activity card (which can be a long list of
+    posts that legitimately mention companies the profile never worked at).
+
+    Used for blacklist substring matching so we catch:
+      - current employees (text appears in Topcard headline/subheadline)
+      - past-employee badges (Highlights card: 'You both worked at X')
+      - About-section mentions of an employer
+
+    Robust to DOM churn because it operates on rendered text rather than
+    structural selectors, and bounded in size because Activity is excluded.
+    """
+    parts = []
+    try:
+        sections = driver.find_elements(
+            By.XPATH,
+            "//main//section[not(contains(@componentkey,'Activity'))]",
+        )
+        for s in sections:
+            try:
+                t = (s.text or "")
+                if t:
+                    parts.append(t.lower())
+            except Exception:
+                continue
+    except Exception as e:
+        log.warning(f"_topcard_region_text failed: {e}")
+    return " | ".join(parts)
+
+
+def _blacklist_hit_in_text(text: str) -> Optional[str]:
+    """Return the matched blacklist name if `text` contains it as a whole-word
+    substring (case-insensitive), else None.
+    """
+    if not text:
+        return None
+    for name in BLACKLIST_COMPANIES:
+        n = name.lower()
+        if re.search(rf"\b{re.escape(n)}\b", text):
+            return name
+    return None
 
 
 def _upsert_company(name, url):
@@ -854,15 +946,35 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
         random_browsing_action(driver)
         human_scroll(driver, steps=2)
 
-        # Current company extraction + blacklist gate.
+        # Blacklist gate (message mode only). Two layers:
+        #   1. Scan Topcard + highlights region text for any blacklisted name.
+        #      Catches current employees AND past-employee badges ("You both
+        #      worked at X"). Cheap and robust to DOM changes since it relies
+        #      only on visible text.
+        #   2. Structured current-company extraction. Persists the name for
+        #      analytics; also gated against blacklist as defense in depth.
+        if mode == "message":
+            region_text = _topcard_region_text(driver)
+            hit = _blacklist_hit_in_text(region_text)
+            if hit:
+                log.info(f"BLACKLIST[region]: matched '{hit}' in topcard/highlights — skipping without counting")
+                out["channel"] = "skipped_blacklist"
+                out["skipped_blacklist"] = True
+                out["current_company_name"] = hit
+                return out
+
         current = _extract_current_company(driver)
         if current:
-            comp_id = _upsert_company(current["name"], current["url"])
-            link = current["url"] if current["url"].endswith("/") else current["url"] + "/"
+            comp_url = current["url"]
+            link = None
+            comp_id = None
+            if comp_url:
+                comp_id = _upsert_company(current["name"], comp_url)
+                link = comp_url if comp_url.endswith("/") else comp_url + "/"
             out["current_company_id"] = comp_id
             out["current_company_link"] = link
             out["current_company_name"] = current["name"]
-            log.info(f"current company: {current['name']} ({link})")
+            log.info(f"current company: {current['name']} ({link or 'no-url'})")
             if mode == "message" and _is_blacklisted_company(current["name"]):
                 log.info(f"BLACKLIST: {current['name']} — skipping without counting")
                 out["channel"] = "skipped_blacklist"
@@ -877,6 +989,14 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
             if connect_el is not None:
                 out["error"] = "mode=message but profile not 1st-degree (Connect button present); skipping"
                 out["channel"] = "skipped_not_connected"
+                return out
+            # Connect invite already sent but not yet accepted → top card shows
+            # a 'Pending' withdraw anchor. Don't message; defer for 15 days
+            # (handled by run()'s query via referral_pending_observed_at).
+            pending_el = find_pending_invitation(driver, profile_url)
+            if pending_el is not None:
+                out["error"] = "mode=message but invitation still Pending (target hasn't accepted); deferring 15 days"
+                out["channel"] = "skipped_pending_invitation"
                 return out
         else:
             if connect_el is not None and enable_connect_fallback:
@@ -939,7 +1059,16 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
                 log.info(f"Compose overlay missing; navigating to msg href: {msg_href[:80]}")
                 if msg_href.startswith("/"):
                     msg_href = "https://www.linkedin.com" + msg_href
-                driver.get(msg_href)
+                try:
+                    driver.get(msg_href)
+                except Exception as e:
+                    # LinkedIn's heavyweight messaging UI (WebSocket + service
+                    # worker + IndexedDB) sometimes detaches the CDP session
+                    # under uc 3.5.5 + Chrome 148. Surface this so the caller
+                    # can bail the entire run rather than cascading FAILs.
+                    log.error(f"driver.get(msg_href) crashed: {e}")
+                    out["error"] = f"session_lost_during_msg_navigate: {type(e).__name__}: {e}"
+                    return out
                 # Messaging page can take a while to hydrate; wait longer than overlay.
                 human_sleep(8, 12)
                 rec.snap(driver, "04c_after_msg_href_navigate")
@@ -947,11 +1076,11 @@ def message_profile(driver, profile_url: str, resume_path: str, message_template
                     compose = wait_for_compose(driver, timeout=30)
                 except TimeoutException:
                     rec.snap(driver, "04b_message_no_overlay")
-                    out["error"] = "Message overlay did not open even after href navigate"
+                    out["error"] = "compose_unavailable"
                     return out
             else:
                 rec.snap(driver, "04b_message_no_overlay")
-                out["error"] = "Message overlay did not open (no href to fall back to)"
+                out["error"] = "compose_unavailable_no_href"
                 return out
         human_sleep(1, 2)
         rec.snap(driver, "05_compose_visible")
@@ -1025,6 +1154,12 @@ def mark_profile(profile_url: str, sent: bool, error: Optional[str],
         update["referral_connect_sent"] = bool(sent)
         update["referral_connect_sent_at"] = now
         update["referral_messaged"] = False
+    elif channel == "skipped_pending_invitation":
+        # Invite sent but not yet accepted. Record observation timestamp so the
+        # message-mode query can defer this profile for 15 days.
+        update["referral_messaged"] = False
+        update["referral_skip_reason"] = channel
+        update["referral_pending_observed_at"] = now
     elif channel in ("skipped_follow_not_reciprocated",
                      "skipped_not_connected",
                      "skipped_no_connect_or_follow",
@@ -1061,17 +1196,26 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
         # ago. Idea: by now they should have reciprocated. The profile-page
         # runtime check (in message_profile) bails if Follow/Connect button is
         # still visible — meaning they didn't reciprocate yet.
-        follow_cooldown = datetime.now(pytz.timezone("Asia/Kolkata")) - timedelta(days=3)
+        now_ist = datetime.now(pytz.timezone("Asia/Kolkata"))
+        follow_cooldown = now_ist - timedelta(days=3)
+        pending_cooldown = now_ist - timedelta(days=15)
         query = {
             "resume_found": True,
             "referral_followed": True,
             "referral_followed_at": {"$lt": follow_cooldown},
-            "$or": [
-                {"referral_messaged": {"$exists": False}},
-                {"referral_messaged": False},
+            "$and": [
+                {"$or": [
+                    {"referral_messaged": {"$exists": False}},
+                    {"referral_messaged": False},
+                ]},
+                {"$or": [
+                    {"referral_pending_observed_at": {"$exists": False}},
+                    {"referral_pending_observed_at": {"$lt": pending_cooldown}},
+                ]},
             ],
         }
-        log.info("Message mode: targeting profiles followed ≥3 days ago and not yet messaged")
+        log.info("Message mode: targeting profiles followed ≥3 days ago, not yet messaged, "
+                 "and not pending-observed within 15 days")
     elif retry_pending:
         query = {
             "resume_found": True,
@@ -1173,6 +1317,14 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             return
 
         counted = 0  # successful or "real" attempts; blacklist skips don't count.
+        SESSION_DEAD_MARKERS = (
+            "invalid session id",
+            "no such window",
+            "session deleted",
+            "web view not found",
+            "not connected to devtools",
+            "session_lost_during_msg_navigate",
+        )
         for idx, doc in enumerate(targets, 1):
             if counted >= limit:
                 log.info(f"Hit target sends={limit}; stopping run")
@@ -1180,6 +1332,13 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             url = (doc.get("link") or "").strip()
             if not url:
                 continue
+            # FIX #2: pre-flight liveness probe so we don't even attempt a
+            # profile on a dead session.
+            try:
+                _ = driver.current_url
+            except Exception as e:
+                log.error(f"Driver dead before profile {url} ({e}); stopping run")
+                break
             log.info(f"[{idx}/{len(targets)} | counted {counted}/{limit}] -> {url}")
             try:
                 result = message_profile(
@@ -1188,8 +1347,17 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                     recorder=recorder,
                     mode=mode,
                 )
+                err_text = (result.get("error") or "").lower()
+                # FIX #4: permanent skip for profiles whose compose pane never
+                # opens (LinkedIn-side block). Set referral_messaged=True so
+                # they fall out of the query and stop being retried daily.
+                compose_unavailable = result.get("error") in (
+                    "compose_unavailable", "compose_unavailable_no_href"
+                )
                 mark_profile(
-                    url, result["sent"], result["error"],
+                    url,
+                    result["sent"] or compose_unavailable,  # treat as terminal
+                    result["error"],
                     result["skipped_existing"], result.get("channel"),
                     company_id=result.get("current_company_id"),
                     company_link=result.get("current_company_link"),
@@ -1210,6 +1378,10 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                     log.info(f"   -> {label} — not counted")
                     log_activity(url, label, result["error"])
                     continue
+                if compose_unavailable:
+                    log.info(f"   -> COMPOSE_UNAVAILABLE — marked terminal, not counted")
+                    log_activity(url, "COMPOSE_UNAVAILABLE", result["error"])
+                    continue
                 status = (
                     f"SENT[{channel}]" if result["sent"]
                     else "SKIPPED_EXISTING" if result["skipped_existing"]
@@ -1218,6 +1390,13 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
                 log_activity(url, status, result["error"])
                 log.info(f"   -> {status}")
                 counted += 1
+                # FIX #1: dead-session detection on swallowed exception text.
+                # message_profile catches its own InvalidSessionIdException
+                # and packs it into result.error; without this check, the next
+                # iteration would also fail and so on (cascade).
+                if any(m in err_text for m in SESSION_DEAD_MARKERS):
+                    log.error("Browser session lost (detected via result.error); stopping run")
+                    break
             except Exception as e:
                 err = traceback.format_exc()
                 log.error(f"Profile crash: {err}")
