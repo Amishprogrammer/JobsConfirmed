@@ -91,7 +91,11 @@ def collect_job_links_to_db(keywords):
                 job_doc['company'] = job_details.get('employer',{}).get('company_name','').lower()
                 job_id = safe_insert(jc_jobs,{'job_link':job_doc.get('job_link')}, job_doc)
                 if not job_id:
-                    job_id = jc_jobs.find_one({'job_link':job_doc.get('job_link')}).get('_id')
+                    existing = jc_jobs.find_one({'job_link':job_doc.get('job_link')})
+                    if not existing:
+                        log.error(f"LinkedIn job vanished post-insert: {job_doc.get('job_link')}")
+                        continue
+                    job_id = existing.get('_id')
                 for key in job_details.get('keywords',[]):
                     keyword_doc = jc_keywords.find_one({'keyword':key.lower()})
                     if keyword_doc:

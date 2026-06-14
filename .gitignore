@@ -6,6 +6,15 @@ app.log.*
 *.env
 .env*
 
+# virtualenvs — machine-specific, reproducible from requirements.txt
+.venv/
+venv/
+env/
+
+# macOS Finder metadata
+.DS_Store
+**/.DS_Store
+
 # runtime artifacts
 debug/
 snapshots/

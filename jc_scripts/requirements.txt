@@ -319,3 +319,8 @@ zeep==3.4.0
 zope.event==6.0
 zope.interface==8.0
 zstandard==0.22.0
+# Indeed CF bypass — TLS-level Chrome impersonation (replaces cloudscraper for Indeed)
+curl_cffi==0.15.0
+
+# OCR for image captchas (used by jc_scripts/core/global_helpers/captcha_solver.py)
+ddddocr==1.6.1

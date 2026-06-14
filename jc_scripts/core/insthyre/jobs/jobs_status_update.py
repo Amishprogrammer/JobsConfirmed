@@ -89,7 +89,7 @@ def update_active_jobs():
             # Fetch extra details
             time.sleep(20)
             try:
-                instahyre_headers['cookies'] = generate_full_cookie(session)
+                instahyre_headers['Cookie'] = generate_full_cookie(session)
                 instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")
                 extradetails = f"https://www.instahyre.com/api/v1/employer_public_jobs/{job_id}"
 

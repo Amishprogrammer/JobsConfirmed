@@ -250,6 +250,21 @@ def _create_driver_xplatform(session_id: int = 1, headless: bool = False,
         if major:
             kwargs["version_main"] = major
         driver = uc.Chrome(**kwargs)
+    # Chrome 148/149 + uc race: window can die between launch return and first
+    # driver.get(). Settle, then probe with a no-op script. If the probe fails
+    # session-dead, raise so the outer retry rebuilds the driver instead of
+    # handing a corpse to use_cookies_or_login.
+    time.sleep(5)
+    try:
+        driver.execute_script("return 1")
+        log.info("Driver liveness probe passed")
+    except Exception as probe_err:
+        log.warning(f"Driver dead post-launch (probe failed: {probe_err})")
+        try:
+            driver.quit()
+        except Exception:
+            pass
+        raise
     # Skip set_window_size on freshly-launched Chrome 148 — kills the window.
     # Resize later after first navigation if needed.
     return driver, options
@@ -1261,9 +1276,11 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
         query.setdefault("blacklisted", {"$ne": True})
 
     # Over-fetch so we have replacements when runtime checks skip a profile
-    # (blacklisted company, Follow not reciprocated, etc.) without burning a
-    # slot of `limit`.
-    fetch_limit = max(limit * 5, limit) if mode == "message" else limit
+    # (blacklisted company, Follow not reciprocated, no Connect/Follow button,
+    # etc.) without burning a slot of `limit`. Applies to both modes — e.g.
+    # connect-follow regularly hits no_connect_or_follow on stale 2nd/3rd-degree
+    # profiles and needs replacements to actually hit the daily target.
+    fetch_limit = max(limit * 5, limit)
     # Priority targets first (e.g. 1st-degree connections seeded manually),
     # then oldest-followed for fairness on the rest.
     cursor = (
@@ -1305,26 +1322,58 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
         return
 
     _lazy_selenium()
-    driver, options = _create_driver_xplatform(
-        session_id=admin_profile, headless=headless, debug=debug
+    SESSION_DEAD_MARKERS = (
+        "invalid session id",
+        "no such window",
+        "session deleted",
+        "web view not found",
+        "not connected to devtools",
+        "session_lost_during_msg_navigate",
     )
+
+    # Chrome 148 + undetected_chromedriver has a race on the first driver.get()
+    # where the window can die before navigation completes. Retry the
+    # launch+login as a unit so a transient crash doesn't waste the cron slot.
+    driver = None
+    options = None
+    ok = False
+    max_launch_attempts = 5
+    for attempt in range(1, max_launch_attempts + 1):
+        try:
+            driver, options = _create_driver_xplatform(
+                session_id=admin_profile, headless=headless, debug=debug
+            )
+            ok = use_cookies_or_login(driver, admin_profile, options)
+            if ok:
+                break
+            log.warning(f"Login attempt {attempt}/{max_launch_attempts} returned False")
+        except Exception as e:
+            msg = str(e).lower()
+            if any(m in msg for m in SESSION_DEAD_MARKERS):
+                log.warning(f"Session-dead on launch attempt {attempt}/{max_launch_attempts}: {e}")
+            else:
+                log.warning(f"Launch attempt {attempt}/{max_launch_attempts} failed: {e}")
+        try:
+            if driver is not None:
+                driver.quit()
+        except Exception:
+            pass
+        driver = None
+        if attempt < max_launch_attempts:
+            # Exponential backoff: 10, 20, 40, 80s — total worst-case ~2.5min
+            # before giving up, well inside the 30min cron window.
+            backoff = 10 * (2 ** (attempt - 1))
+            log.info(f"Backoff {backoff}s before next launch attempt")
+            time.sleep(backoff)
+
     recorder = DebugRecorder(enabled=debug)
     try:
-        ok = use_cookies_or_login(driver, admin_profile, options)
-        recorder.snap(driver, "00_post_login")
-        if not ok:
-            log.error("Login failed; abort")
+        recorder.snap(driver, "00_post_login") if driver else None
+        if not ok or driver is None:
+            log.error("Login failed after retries; abort")
             return
 
         counted = 0  # successful or "real" attempts; blacklist skips don't count.
-        SESSION_DEAD_MARKERS = (
-            "invalid session id",
-            "no such window",
-            "session deleted",
-            "web view not found",
-            "not connected to devtools",
-            "session_lost_during_msg_navigate",
-        )
         for idx, doc in enumerate(targets, 1):
             if counted >= limit:
                 log.info(f"Hit target sends={limit}; stopping run")
@@ -1417,12 +1466,13 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
             human_sleep(90, 180)
 
     finally:
-        try:
-            driver.quit()
-        except OSError:
-            pass
-        except Exception as e:
-            log.warning(f"driver.quit() failed: {e}")
+        if driver is not None:
+            try:
+                driver.quit()
+            except OSError:
+                pass
+            except Exception as e:
+                log.warning(f"driver.quit() failed: {e}")
         try:
             upsert(
                 jc_admin_profiles,
