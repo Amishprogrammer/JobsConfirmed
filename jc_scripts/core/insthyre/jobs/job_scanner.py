@@ -79,7 +79,7 @@ def collect_job_links_to_db(keywords):
                 response, _ = session_get_response('instahyre', session, search_url, log, headers=instahyre_headers, tout=30,json_response=True, rate=1.18)
             else:
                 response, _ = session_get_response('instahyre', session, search_url, log, headers=instahyre_headers, tout=30,json_response=True, rate=1.18)
-            instahyre_headers['cookies'] = generate_full_cookie(session)
+            instahyre_headers['Cookie'] = generate_full_cookie(session)
             instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")
             meta_data = response.get('meta',{})
             job_lists = response.get('objects',[])
@@ -95,7 +95,11 @@ def collect_job_links_to_db(keywords):
                 job_id = safe_insert(jc_jobs,{'job_link':job_doc.get('job_link')}, job_doc)
                 if not job_id:
                     count -= 1
-                    job_id = jc_jobs.find_one({'job_link':job_doc.get('job_link')}).get('_id')
+                    existing = jc_jobs.find_one({'job_link':job_doc.get('job_link')})
+                    if not existing:
+                        log.error(f"Insthyre job vanished post-insert: {job_doc.get('job_link')}")
+                        continue
+                    job_id = existing.get('_id')
                 for key in job_details.get('keywords',[]):
                     keyword_doc = jc_keywords.find_one({'keyword':key.lower()})
                     if keyword_doc:

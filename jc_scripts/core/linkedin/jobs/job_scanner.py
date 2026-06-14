@@ -1,5 +1,6 @@
 import re
 import json
+from urllib.parse import quote_plus
 from jc_scripts.core.logger import log
 import argparse
 from datetime import datetime, timedelta
@@ -41,7 +42,9 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id, ex
     levels = experience_levels if experience_levels else list(range(1, 7))
     first_level = levels[0]
     experience_link = experience_flag + f"{first_level}&"
-    search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+    # URL-encode each search token so '+', '&', '#' etc. don't break the query.
+    keywords_param = '%20'.join(quote_plus(t) for t in key)
+    search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={keywords_param}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
     # log.info(f"Navigating to search URL for experience level {x}: {search_url}")
     driver.get(search_url)
     count = 0
@@ -50,10 +53,10 @@ def collect_job_links_to_db(driver, key, key_id, latest, under10, session_id, ex
         human_sleep()
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
         if x > 0:
-            search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={'%20'.join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
+            search_url = f"https://www.linkedin.com/jobs/search-results/?geoId=102713980&{experience_link}{latest_flag}{under_10}keywords={keywords_param}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&sortBy=DD"
             driver.get(search_url)
         initial_id = scroll_and_click_jobs(driver, iterations=5, delay=(1, 3), jobs=True)
-        search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}&{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={"%20".join(key)}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
+        search_url = f'https://www.linkedin.com/jobs/search/?currentJobId={initial_id}&{experience_link}{latest_flag}{under_10}&geoId=102713980&keywords={keywords_param}&origin=CLASSIC_SEARCH_MODE_FROM_SEMANTIC&refresh=true&sortBy=DD'
         log.info(f"Navigating to search URL for experience level {x}: {search_url}")
         driver.get(search_url)
         if "session_redirect" in driver.current_url:

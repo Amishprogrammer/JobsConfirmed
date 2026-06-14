@@ -13,7 +13,9 @@ Usage:
     queue_all_keywords()
 """
 
-from jc_scripts.core.db import get_jc_collection, upsert
+from datetime import datetime
+
+from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
 from jc_scripts.core.logger import log
 from jc_scripts.core.linkedin.helpers.queue_helpers import RabbitPublisher
 from jc_scripts.core.debug import new_run as _new_run, is_enabled as _debug_enabled, debug_event
@@ -96,7 +98,7 @@ def queue_all_keywords(dry_run=False):
                     {
                         'keyword': keyword_text,
                         'indeed_page': 0,
-                        'updated_at': __import__('datetime').datetime.utcnow()
+                        'updated_at': datetime.utcnow(),
                     }
                 )
                 
@@ -185,17 +187,16 @@ def queue_single_keyword(keyword_text):
         
         if not keyword_doc:
             log.warning(f"Keyword '{keyword_text}' not found. Creating it...")
-            from jc_scripts.core.db import safe_insert
-            keyword_doc = safe_insert(
+            safe_insert(
                 jc_keywords,
                 {'keyword': keyword_text},
                 {
                     'keyword': keyword_text,
                     'indeed_page': 0,
-                    'created_at': __import__('datetime').datetime.utcnow()
+                    'created_at': datetime.utcnow(),
                 }
             )
-        
+
         # Reset page counter
         upsert(
             jc_keywords,

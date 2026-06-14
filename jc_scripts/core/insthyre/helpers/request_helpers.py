@@ -38,21 +38,20 @@ def get_random_user_agent():
     """Returns a random User-Agent string from the predefined list."""
     return random.choice(USER_AGENT_LIST)
 
-def get_session_with_retries(retries=5, backoff_factor=0.2, session=None, method_whitelist=False):
-    """ Create and return a requests session with automatic retries.
-        Note: The session will retry on DEFAULT_METHOD_WHITELIST verbs by default.
-        If you think that a request may not be idempotent, either don't use
-        retries or send a set of whitelisted verbs in `method_whitelist`.
-        By default DEFAULT_METHOD_WHITELIST = [DELETE, GET, HEAD, OPTIONS, PUT, TRACE]
+def get_session_with_retries(retries=5, backoff_factor=0.2, session=None, allowed_methods=None):
+    """Create and return a requests session with automatic retries.
+
+    `allowed_methods` (urllib3>=1.26): set of uppercase HTTP verbs to retry.
+    Defaults to urllib3's idempotent set. Pass `False` to retry all methods
+    (legacy `method_whitelist=False` semantics).
     """
     session = session or requests.Session()
-    retry = requests.packages.urllib3.util.retry.Retry(
-        total=retries,
-        read=retries,
-        connect=retries,
-        backoff_factor=backoff_factor,
-        method_whitelist=method_whitelist
-    )
+    from urllib3.util.retry import Retry
+    kwargs = dict(total=retries, read=retries, connect=retries,
+                  backoff_factor=backoff_factor)
+    if allowed_methods is not None:
+        kwargs['allowed_methods'] = allowed_methods
+    retry = Retry(**kwargs)
     adapter = requests.adapters.HTTPAdapter(max_retries=retry)
     session.mount('http://', adapter)
     session.mount('https://', adapter)
