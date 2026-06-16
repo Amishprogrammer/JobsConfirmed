@@ -1281,13 +1281,28 @@ def run(resume_path: str, admin_profile: str, limit: int, headless: bool,
     # connect-follow regularly hits no_connect_or_follow on stale 2nd/3rd-degree
     # profiles and needs replacements to actually hit the daily target.
     fetch_limit = max(limit * 5, limit)
-    # Priority targets first (e.g. 1st-degree connections seeded manually),
-    # then oldest-followed for fairness on the rest.
-    cursor = (
-        jc_profiles.find(query)
-        .sort([("priority_target", -1), ("referral_followed_at", 1)])
-        .limit(fetch_limit)
-    )
+    # Sort order, highest priority first:
+    #   1. alumni_of present (explicitly tagged by alumni_seeder) — strongest
+    #      signal, since these are likely to reply (shared school context)
+    #   2. priority_target (1st-degree connections, manually seeded)
+    #   3. oldest referral_followed_at — fairness across the long tail
+    # Mongo sort needs a comparable field; alumni_of is ObjectId/None, so we
+    # project a boolean via aggregation when we want to sort on its presence.
+    pipeline = [
+        {"$match": query},
+        {"$addFields": {
+            "_alumni_score": {"$cond": [
+                {"$ifNull": ["$alumni_of", False]}, 1, 0
+            ]},
+        }},
+        {"$sort": {
+            "_alumni_score": -1,
+            "priority_target": -1,
+            "referral_followed_at": 1,
+        }},
+        {"$limit": fetch_limit},
+    ]
+    cursor = jc_profiles.aggregate(pipeline)
     try:
         targets = list(cursor)
     finally:

@@ -1,0 +1,114 @@
+# syntax=docker/dockerfile:1.7
+# ---------------------------------------------------------------------------
+# JobsConfirmed Python scraper / worker container.
+#
+# Build context: REPO ROOT. Compose passes `context: ..`.
+#
+# Idle-by-default: the default CMD is `tail -f /dev/null`. Operators run jobs
+# on demand, for example:
+#   docker compose run --rm python-worker \
+#     python -m jc_scripts.core.linkedin.jobs.job_scanner
+# ---------------------------------------------------------------------------
+
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    PYTHONPATH=/app \
+    # Match jc_scripts/core/platform_paths.py — let it find Chromium and friends
+    # via env vars (paths verified for the Debian bookworm package layout).
+    # We deliberately do NOT pin JC_CHROMEDRIVER_BINARY: undetected-chromedriver
+    # downloads a matched driver for the bundled Chromium on first use.
+    JC_CHROME_BINARY=/usr/bin/chromium \
+    JC_WKHTMLTOPDF_BINARY=/usr/bin/wkhtmltopdf \
+    JC_OPENVPN_BINARY=/usr/sbin/openvpn \
+    JC_OPENVPN_CONFIG_DIR=/etc/openvpn \
+    JC_PROJECT_ROOT=/app \
+    JC_COOKIES_DIR=/app/jc_scripts/cookies
+
+# ---- System dependencies -----------------------------------------------------
+# Headless Chromium + chromedriver for selenium / undetected-chromedriver.
+# wkhtmltopdf needs xfonts-base + xfonts-75dpi (jc_scripts uses pdfkit to render
+# college reports — missing X fonts manifests as blank PDFs, NOT errors).
+# openvpn is required by jc_scripts.core.global_helpers.vpn_rotator.
+# build-essential lets pip compile wheels for packages with native extensions
+# that lack a manylinux wheel for python:3.11 (e.g. ddddocr / older PyMuPDF).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        wget \
+        gnupg \
+        tini \
+        # Browser stack
+        chromium \
+        chromium-driver \
+        fonts-liberation \
+        fonts-noto-color-emoji \
+        libnss3 \
+        libxss1 \
+        libasound2 \
+        libatk-bridge2.0-0 \
+        libgtk-3-0 \
+        libgbm1 \
+        # PDF rendering
+        wkhtmltopdf \
+        xfonts-base \
+        xfonts-75dpi \
+        # VPN
+        openvpn \
+        iproute2 \
+        iputils-ping \
+        # Build toolchain (only kept long enough for pip install; see cleanup below)
+        build-essential \
+        gcc \
+        g++ \
+        # libs commonly required by Pillow / opencv / pdf libs
+        libjpeg62-turbo-dev \
+        zlib1g-dev \
+        libpng-dev \
+        libfreetype6-dev \
+        libxml2-dev \
+        libxslt1-dev \
+        libgl1 \
+        libglib2.0-0 \
+        libsm6 \
+        libxext6 \
+        libxrender1 \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---- Python dependencies -----------------------------------------------------
+WORKDIR /app
+
+# We ship a slim, container-only requirements file alongside this Dockerfile
+# (see jc_deployment/requirements-worker.txt). It is intentionally narrower
+# than jc_scripts/requirements.txt (no TF/Keras/Kivy/pyinstaller/etc.).
+COPY jc_deployment/requirements-worker.txt /tmp/requirements-worker.txt
+RUN pip install --upgrade pip setuptools wheel \
+ && pip install -r /tmp/requirements-worker.txt
+
+# Optional cleanup: drop the build toolchain to shrink the image. If you need
+# to install more native packages at runtime, comment this out.
+RUN apt-get purge -y --auto-remove build-essential gcc g++ \
+        libjpeg62-turbo-dev zlib1g-dev libpng-dev libfreetype6-dev \
+        libxml2-dev libxslt1-dev \
+ && rm -rf /var/lib/apt/lists/* /root/.cache
+
+# ---- App source --------------------------------------------------------------
+# Copy the Python code (and report templates which jc_scripts renders).
+COPY jc_scripts/ /app/jc_scripts/
+COPY report_template1.html /app/report_template1.html
+
+# Non-root user. We pre-create the cookies directory inside the image so the
+# bind-mount target exists even if compose mounts an empty host dir.
+RUN useradd --create-home --shell /bin/bash --uid 1000 jcworker \
+ && mkdir -p /app/jc_scripts/cookies /app/jc_scripts/core/reports /app/debug \
+ && chown -R jcworker:jcworker /app
+
+USER jcworker
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+# Idle by default — operators `docker compose run python-worker <cmd>`.
+CMD ["tail", "-f", "/dev/null"]

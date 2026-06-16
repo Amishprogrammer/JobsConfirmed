@@ -241,7 +241,7 @@ exports.deleteUser = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { user_id, college_id } = req.params;
-    const { permissions } = req.body;
+    const { permissions, team_scope, isBlocked } = req.body;
     const user = await User.findOne({
       _id: new mongoose.Types.ObjectId(user_id),
       college: new mongoose.Types.ObjectId(college_id),
@@ -249,10 +249,22 @@ exports.updateUser = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    if (permissions) {
+    let mustLogout = false;
+    if (Array.isArray(permissions)) {
       user.permissions = permissions;
-      user.forceLogout = true;
+      mustLogout = true;
     }
+    if (Array.isArray(team_scope)) {
+      user.team_scope = team_scope.map(
+        (id) => new mongoose.Types.ObjectId(String(id))
+      );
+      mustLogout = true;
+    }
+    if (typeof isBlocked === "boolean") {
+      user.isBlocked = isBlocked;
+      if (isBlocked) mustLogout = true;
+    }
+    if (mustLogout) user.forceLogout = true;
     await user.save();
     res.status(200).json({ message: "User updated successfully" });
   } catch (error) {

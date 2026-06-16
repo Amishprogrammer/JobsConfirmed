@@ -1,31 +1,27 @@
-# Use the official MongoDB 8.0 base image
+# syntax=docker/dockerfile:1.7
+# ---------------------------------------------------------------------------
+# JobsConfirmed Mongo image.
+#
+# Pinned to mongo:8.0 (the same major as in the previous deployment). We add
+# a handful of CLI tools so operators can inspect dumps / unpack archives from
+# inside the container, but we DO NOT bake in any data — that's what the
+# init-* compose services + the seed-permissions script are for.
+#
+# Build context: REPO ROOT.
+# ---------------------------------------------------------------------------
+
 FROM mongo:8.0
 
-# Set the author/maintainer label (optional)
-LABEL maintainer="CustomDockerBuilder"
+LABEL maintainer="JobsConfirmed Ops"
 
-# The base image (mongo:8.0) is typically based on Debian/Ubuntu,
-# so we use 'apt-get' for package installation.
+# Lightweight ops utilities. mongo:8.0 is Debian 12 (bookworm)-based.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        unzip \
+        curl \
+        wget \
+        vim-tiny \
+ && rm -rf /var/lib/apt/lists/*
 
-# Install common utilities needed for operations, debugging, and file handling:
-# - unzip: For extracting zip archives (the command you asked about)
-# - curl: For making HTTP requests (useful for health checks or API interactions)
-# - wget: Alternative tool for retrieving files
-# - vim (or nano): A basic text editor for quick file inspection
-# - build-essential: Necessary for compiling any tools if needed later
-RUN apt-get update && \
-    apt-get install -y \
-    zip \
-    unzip \
-    curl \
-    wget \
-    vim \
-    build-essential && \
-    # Clean up APT caches to reduce the image size
-    rm -rf /var/lib/apt/lists/*
-
-# The default command (CMD) for the mongo image is usually 'mongod', 
-# which is inherited and runs the database server.
-
-# Expose the default MongoDB port (optional, but good practice)
+# Default CMD comes from the base image: `mongod --bind_ip_all`.
 EXPOSE 27017

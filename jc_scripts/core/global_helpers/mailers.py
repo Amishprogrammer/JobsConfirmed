@@ -1,6 +1,10 @@
+import os
 import smtplib
+import mimetypes
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 import time
 import traceback
 from jc_scripts.core.db import get_jc_collection
@@ -18,14 +22,17 @@ except Exception:  # pragma: no cover
     _WEBPUSH_AVAILABLE = False
 
 notification_keys = get_jc_collection('jobsconfirmed', 'notification_keys')
-# --- VAPID Configuration (from your client-side code) ---
-# NOTE: The public key is needed to sign the claim.
-VAPID_PUBLIC_KEY = "REMOVED_VAPID_PUBLIC_KEY"
-VAPID_PRIVATE_KEY = "REMOVED_VAPID_PRIVATE_KEY"
+# --- VAPID Configuration ---
+# Keys MUST be supplied via environment. Never commit live keys.
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get(
+    "VAPID_SUBJECT",
+    "mailto:updates@jobsconfirmed.local",
+)
 VAPID_CLAIMS = {
-    # The 'sub' (subscriber) should be a mailto: link for the admin contact
-    "sub": "mailto:updates.jobsconfirmed@gmail.com" ,
-    "aud": "https://fcm.googleapis.com"
+    "sub": VAPID_SUBJECT,
+    "aud": "https://fcm.googleapis.com",
 }
 # ------------------------------------------------------------------
 
@@ -88,8 +95,21 @@ def send_web_push_notification(subscriptions=None, payload=''):
                 print(f"   Error: {ex}")
 
 # --- Email Configuration ---
-EMAIL = "updates.jobsconfirmed@gmail.com"
-APP_PASSWORD = "REMOVED_APP_PASSWORD"  # Use Gmail App Password
+# Credentials are loaded from the environment. Falling back to no-op-able
+# placeholders so importing the module still succeeds in dev/CI; sends will
+# fail with a clear error if real values are missing.
+EMAIL = os.environ.get("UPDATES_EMAIL_USER", "")
+APP_PASSWORD = os.environ.get("UPDATES_EMAIL_APP_PASS", "")
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+
+
+def _ensure_email_creds():
+    if not EMAIL or not APP_PASSWORD:
+        raise RuntimeError(
+            "Email credentials missing — set UPDATES_EMAIL_USER and "
+            "UPDATES_EMAIL_APP_PASS in the environment."
+        )
 
 # --- Mongo Collection ---
 profiles = get_jc_collection('jobsconfirmed', 'profiles')
@@ -111,7 +131,8 @@ def send_email(to_emails, subject, message):
         msg.attach(MIMEText(message, "plain"))
         print(message)
         # Connect to Gmail SMTP
-        with smtplib.SMTP("smtp.gmail.com", 587) as server:
+        _ensure_email_creds()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
             server.starttls()
             server.login(EMAIL, APP_PASSWORD)
             server.send_message(msg)
@@ -120,3 +141,104 @@ def send_email(to_emails, subject, message):
 
     except Exception:
         print("❌ Error sending email:\n", traceback.format_exc())
+
+
+def send_html_email(to_emails, subject, html_body, text_fallback=None,
+                    reply_to=None):
+    """
+    Send a styled HTML email. `text_fallback` is the plain-text alternative
+    (most clients render the HTML; mobile previews + accessibility tools use
+    the text). If not given, a stripped-tags version is auto-generated.
+    """
+    try:
+        if isinstance(to_emails, str):
+            to_emails = [to_emails]
+
+        if text_fallback is None:
+            import re as _re
+            text_fallback = _re.sub(r"<[^>]+>", "", html_body).strip()
+
+        msg = MIMEMultipart("alternative")
+        msg["From"] = EMAIL
+        msg["To"] = ", ".join(to_emails)
+        msg["Subject"] = subject
+        if reply_to:
+            msg["Reply-To"] = reply_to
+        msg.attach(MIMEText(text_fallback, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
+
+        _ensure_email_creds()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
+            server.starttls()
+            server.login(EMAIL, APP_PASSWORD)
+            server.send_message(msg)
+
+        print(f"✅ HTML email sent to: {', '.join(to_emails)}")
+        return True
+    except Exception:
+        print("❌ Error sending HTML email:\n", traceback.format_exc())
+        return False
+
+
+def send_email_with_attachment(to_emails, subject, body, attachments=None,
+                                html=False, reply_to=None):
+    """
+    Send an email with one or more file attachments.
+
+    Args:
+      to_emails: str or list[str]
+      subject:   email subject
+      body:      plain text or HTML (toggle via `html=True`)
+      attachments: list of file paths (or list of dicts: {path, filename})
+      html:      treat body as HTML
+      reply_to:  optional Reply-To header
+
+    Returns True on success, False on error.
+    """
+    if isinstance(to_emails, str):
+        to_emails = [to_emails]
+    attachments = attachments or []
+
+    try:
+        msg = MIMEMultipart()
+        msg["From"] = EMAIL
+        msg["To"] = ", ".join(to_emails)
+        msg["Subject"] = subject
+        if reply_to:
+            msg["Reply-To"] = reply_to
+        msg.attach(MIMEText(body, "html" if html else "plain"))
+
+        for att in attachments:
+            if isinstance(att, dict):
+                path = att.get("path")
+                fname = att.get("filename") or (os.path.basename(path) if path else None)
+            else:
+                path = att
+                fname = os.path.basename(path)
+            if not path or not os.path.exists(path):
+                print(f"⚠ attachment missing, skipping: {path}")
+                continue
+
+            ctype, encoding = mimetypes.guess_type(path)
+            if ctype is None or encoding is not None:
+                ctype = "application/octet-stream"
+            maintype, subtype = ctype.split("/", 1)
+            with open(path, "rb") as f:
+                part = MIMEBase(maintype, subtype)
+                part.set_payload(f.read())
+            encoders.encode_base64(part)
+            part.add_header("Content-Disposition", "attachment", filename=fname)
+            msg.attach(part)
+
+        _ensure_email_creds()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as server:
+            server.starttls()
+            server.login(EMAIL, APP_PASSWORD)
+            server.send_message(msg)
+
+        print(f"✅ Email + {len(attachments)} attachment(s) sent to: "
+              f"{', '.join(to_emails)}")
+        return True
+    except Exception:
+        print("❌ Error sending email with attachment:\n", traceback.format_exc())
+        return False

@@ -1,131 +1,354 @@
-version: '3.8'
+# =============================================================================
+# JobsConfirmed on-prem stack.
+#
+# All builds use the REPO ROOT as their build context (`context: ..`) because
+# the Dockerfiles `COPY jc_backend/...` and `COPY jc_frontend/...` relative to
+# the repo root. The Dockerfile names are passed via `dockerfile:`.
+#
+# Profiles:
+#   (no profile)   - the steady-state production stack. `docker compose up -d`.
+#                    Includes idempotent one-shots (init-tls, init-minio-bucket)
+#                    that exit cleanly when there is nothing to do.
+#   seed           - run `docker compose --profile seed run --rm seed-permissions`
+#                    once during initial install to populate the Permission
+#                    catalog.
+#
+# A separate file (docker-compose.dev.yml) layered on top of this one
+# re-exposes data-store host ports for laptop use:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# Convention for required vars: `${VAR:?message}` — compose fails fast with a
+# helpful message if a deployer forgets to fill .env.
+# =============================================================================
 
+name: jobsconfirmed
+
+# ------------------------------ Networks ------------------------------------
+networks:
+  jc_net:
+    name: jobsconfirmed_jc_net
+    driver: bridge
+
+# ------------------------------ Volumes -------------------------------------
+volumes:
+  jc-redis-data: {}
+  jc-mongo-data: {}
+  jc-rabbitmq-data: {}
+  jc-minio-data: {}
+  jc-nginx-certs: {}
+  jc-worker-cookies: {}
+
+# ------------------------------ Services ------------------------------------
 services:
-  # --- REDIS SERVICE ---
+
+  # --- REDIS ----------------------------------------------------------------
   redis:
     image: redis:8.2.2
     container_name: jc-redis
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
-      - jc-redis-data:/data # Map the named volume to the container's /data directory
-    ports:
-      - "6379:6379"
+      - jc-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks:
-      - jc_net # Attach to the custom network
+      - jc_net
 
-  # --- RabbitMQ SERVICE ---
+  # --- RABBITMQ -------------------------------------------------------------
   rabbitmq:
-    image: rabbitmq:4.2-management        # includes the web management UI
+    image: rabbitmq:4.2-management
     container_name: jc-rabbitmq
-    restart: always
-    ports:
-      - "5672:5672"    # main RabbitMQ connection (AMQP)
-      - "15672:15672"  # management UI (HTTP)
+    restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}         # default username
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}     # default password
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?RABBITMQ_USER required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD required}
     volumes:
-      - jc-rabbitmq-data:/var/lib/rabbitmq    # persist messages and queues
+      - jc-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     networks:
       - jc_net
 
-  # --- MONGO SERVICE ---
+  # --- MONGO ----------------------------------------------------------------
   mongo:
-    build: 
-      context: .        # The build context (directory to look for files)
-      dockerfile: Dockerfile.mongo # The specific Dockerfile name
+    build:
+      context: ..
+      dockerfile: jc_deployment/Dockerfile.mongo
+    image: jc-mongo:${BUILD_VERSION:-1.0.0}
     container_name: jc-mongo
-    restart: always
-    volumes:
-      - jc-mongo-data:/data/db # Default data directory for MongoDB
-    ports:
-      - "27017:27017" # Default MongoDB port accessible from the host
+    restart: unless-stopped
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
-      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:?MONGO_INITDB_ROOT_USERNAME required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?MONGO_INITDB_ROOT_PASSWORD required}
+    volumes:
+      - jc-mongo-data:/data/db
+    healthcheck:
+      # mongosh ships in mongo:8.0; an auth'd ping is the most reliable signal.
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --username
+        - ${MONGO_INITDB_ROOT_USERNAME}
+        - --password
+        - ${MONGO_INITDB_ROOT_PASSWORD}
+        - --authenticationDatabase
+        - admin
+        - --eval
+        - "db.adminCommand('ping').ok || quit(1)"
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
     networks:
       - jc_net
 
-  # --- MINIO SERVICE ---
+  # --- MINIO ----------------------------------------------------------------
   minio:
-    image: minio/minio:latest
+    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
     container_name: jc-minio
-    restart: always
-    ports:
-      # 9000: The main API port for MinIO services and SDKs
-      - "9000:9000"
-      # 9001: The Console/Browser UI port
-      - "9001:9001"
+    restart: unless-stopped
     environment:
-      # MinIO Access Key (Username)
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
-      # MinIO Secret Key (Password)
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
-    # Command to start MinIO server and specify the data storage path
-    command: server /data --console-address ":9001"
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?MINIO_ACCESS_KEY required}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?MINIO_SECRET_KEY required}
+    command: ["server", "/data", "--console-address", ":9001"]
     volumes:
-      # Persistent volume for MinIO data and configuration
       - jc-minio-data:/data
+    # Console (9001) is the only port exposed on the host by default — and even
+    # that should be reverse-proxied + auth'd in real prod. Loopback-only bind
+    # so it isn't reachable from the network without an SSH tunnel.
+    ports:
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       - jc_net
 
-  # --- WEB BACKEND SERVICE ---
+  # --- WEB BACKEND (Express) ------------------------------------------------
   web-backend:
-    image: jc-web-backend:${BUILD_VERSION}
+    build:
+      context: ..
+      dockerfile: jc_deployment/Dockerfile.jc-web-backend
+    image: jc-web-backend:${BUILD_VERSION:-1.0.0}
     container_name: jc-web-backend
-    restart: always
-    ports:
-      - "5000:5000"
+    restart: unless-stopped
     environment:
-      - MONGO_URI=${MONGO_URI}
-      - REDIS_HOST=${REDIS_HOST}
-      - REDIS_PORT=${REDIS_PORT}
-      - APPLICATION_PORT=${APPLICATION_PORT}
-      - JWT_SECRET=${JWT_SECRET}
-      - FRONTEND_URI=${FRONTEND_URI}
-      - FRONTEND_URI_LOCALHOST=${FRONTEND_URI_LOCALHOST}
-      - UPDATES_EMAIL_USER=${UPDATES_EMAIL_USER}
-      - UPDATES_EMAIL_APP_PASS=${UPDATES_EMAIL_APP_PASS}
-      - HELP_EMAIL_USER=${HELP_EMAIL_USER}
-      - HELP_EMAIL_APP_PASS=${HELP_EMAIL_APP_PASS}
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
-      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
-      - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME}
-      - BASE_URL=${BASE_URL}
-      - AES_ENCRYPTION_KEY=${AES_ENCRYPTION_KEY}
-    volumes:
-      - jc-web-backend-data:/app
+      NODE_ENV: production
+      APPLICATION_PORT: ${APPLICATION_PORT:-5000}
+      MONGO_URI: ${MONGO_URI:?MONGO_URI required}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
+      AES_ENCRYPTION_KEY: ${AES_ENCRYPTION_KEY:?AES_ENCRYPTION_KEY required}
+      FRONTEND_URI: ${FRONTEND_URI:?FRONTEND_URI required}
+      FRONTEND_URI_LOCALHOST: ${FRONTEND_URI_LOCALHOST:-http://localhost:3000}
+      BASE_URL: ${BASE_URL:?BASE_URL required}
+      UPDATES_EMAIL_USER: ${UPDATES_EMAIL_USER:-}
+      UPDATES_EMAIL_APP_PASS: ${UPDATES_EMAIL_APP_PASS:-}
+      HELP_EMAIL_USER: ${HELP_EMAIL_USER:-}
+      HELP_EMAIL_APP_PASS: ${HELP_EMAIL_APP_PASS:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-jobsconfirmed}
     depends_on:
-      - mongo
-      - redis
-      - minio
-      - rabbitmq
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     networks:
       - jc_net
 
-  # --- WEB APP SERVICE ---
+  # --- WEB APP (Vite static bundle + nginx) ---------------------------------
   web-app:
-    image: jc-web-app:${BUILD_VERSION}
+    build:
+      context: ..
+      dockerfile: jc_deployment/Dockerfile.jc-web-app
+      args:
+        VITE_BACKEND_URI: ${VITE_BACKEND_URI:?VITE_BACKEND_URI required}
+        VITE_VAPID_PUBLIC_KEY: ${VITE_VAPID_PUBLIC_KEY:-}
+    image: jc-web-app:${BUILD_VERSION:-1.0.0}
     container_name: jc-web-app
-    restart: always
-    ports:
-      - "3000:3000"
-    volumes:
-      - jc-web-app-data:/app
+    restart: unless-stopped
     depends_on:
-      - web-backend
+      web-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks:
       - jc_net
 
-volumes:
-  jc-redis-data: {}
-  jc-mongo-data: {}
-  jc-minio-data: {}
-  jc-web-backend-data: {}
-  jc-web-app-data: {}
-  jc-rabbitmq-data: {}
+  # --- PYTHON WORKER (scrapers / messaging) ---------------------------------
+  # Idle-by-default; operators dispatch jobs via:
+  #   docker compose run --rm python-worker python -m jc_scripts.core.linkedin.jobs.job_scanner
+  python-worker:
+    build:
+      context: ..
+      dockerfile: jc_deployment/Dockerfile.jc-python-worker
+    image: jc-python-worker:${BUILD_VERSION:-1.0.0}
+    container_name: jc-python-worker
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017}
+      MONGODB_USER: ${MONGODB_USER:?MONGODB_USER required}
+      MONGODB_PW: ${MONGODB_PW:?MONGODB_PW required}
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-jobsconfirmed}
+      ENVIRONMENT: ${ENVIRONMENT:-PRODUCTION}
+      TESTING_PREFIX: ${TESTING_PREFIX:-}
+      JC_PROJECT_ROOT: /app
+      JC_COOKIES_DIR: /app/jc_scripts/cookies
+    volumes:
+      # Cookies persist across runs; needed for LinkedIn / Indeed sessions.
+      - jc-worker-cookies:/app/jc_scripts/cookies
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["tail", "-f", "/dev/null"]
+    networks:
+      - jc_net
 
-networks:
-  jc_net: # Define the custom network
-    driver: bridge
+  # --- NGINX REVERSE PROXY (TLS terminator) ---------------------------------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: jc-nginx
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN required (e.g. jobsconfirmed.example.edu)}
+      # Only substitute ${DOMAIN} when rendering the template; leave nginx's
+      # own $host / $remote_addr / etc. untouched.
+      NGINX_ENVSUBST_FILTER: "^DOMAIN$$"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Templates in /etc/nginx/templates/*.template are processed by the nginx
+      # entrypoint with envsubst on container start, writing to /etc/nginx/conf.d.
+      # https://hub.docker.com/_/nginx ("Using environment variables in nginx").
+      - ./init/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - jc-nginx-certs:/etc/nginx/certs:ro
+    depends_on:
+      init-tls:
+        condition: service_completed_successfully
+      web-app:
+        condition: service_healthy
+      web-backend:
+        condition: service_healthy
+    healthcheck:
+      # Use HTTP /healthz on port 80 — busybox-wget in the nginx-alpine image
+      # is not built with TLS, so an https probe would fail.
+      test: ["CMD", "wget", "-qO-", "http://localhost/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - jc_net
+
+  # ---------------- One-shot initializers (always run) ----------------------
+  # These are idempotent: they no-op when the resource already exists, so it
+  # is safe to leave them in the default stack — `docker compose up` will run
+  # them on every restart, they'll exit 0 instantly if everything is in place.
+
+  # 1) Generate self-signed TLS cert if no cert is mounted yet.
+  init-tls:
+    image: alpine:3.20
+    container_name: jc-init-tls
+    restart: "no"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN required}
+    volumes:
+      - ./init/init-tls.sh:/init-tls.sh:ro
+      - jc-nginx-certs:/etc/nginx/certs
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "apk add --no-cache openssl >/dev/null && sh /init-tls.sh"
+
+  # 2) Create the MinIO bucket on first run. Uses `mc --ignore-existing` so
+  #    re-runs are a no-op.
+  init-minio-bucket:
+    image: minio/mc:RELEASE.2024-09-16T17-43-14Z
+    container_name: jc-init-minio-bucket
+    restart: "no"
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-jobsconfirmed}
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        mc alias set jc_minio http://minio:9000 "$$MINIO_ACCESS_KEY" "$$MINIO_SECRET_KEY"
+        mc mb --ignore-existing "jc_minio/$$MINIO_BUCKET_NAME"
+        mc anonymous set none "jc_minio/$$MINIO_BUCKET_NAME"
+        echo "[init-minio-bucket] bucket '$$MINIO_BUCKET_NAME' ready."
+    networks:
+      - jc_net
+
+  # ---------------- Opt-in initializer (seed profile) -----------------------
+  # 3) Seed the Permission catalog. Only inserts when the collection is empty,
+  #    so this stays opt-in to keep the default boot loop fast.
+  #    Run once on a fresh install:
+  #      docker compose --profile seed run --rm seed-permissions
+  seed-permissions:
+    profiles: ["seed"]
+    image: mongo:8.0
+    container_name: jc-seed-permissions
+    restart: "no"
+    environment:
+      MONGO_URI: ${MONGO_URI}
+    volumes:
+      - ./init/seed-permissions.js:/seed/seed-permissions.js:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /seed/seed-permissions.js ]; then
+          echo "[seed-permissions] no script mounted, exiting."; exit 0
+        fi
+        mongosh "$$MONGO_URI" --quiet --file /seed/seed-permissions.js
+    networks:
+      - jc_net

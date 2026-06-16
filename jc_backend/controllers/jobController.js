@@ -1,5 +1,7 @@
 const Job = require("../models/Job");
 
+const MAX_PAGE_SIZE = 100;
+
 exports.createJob = async (req, res) => {
   try {
     const job = await Job.create(req.body);
@@ -11,8 +13,30 @@ exports.createJob = async (req, res) => {
 
 exports.getJobs = async (req, res) => {
   try {
-    const jobs = await Job.find();
-    res.json(jobs);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      MAX_PAGE_SIZE,
+      Math.max(1, parseInt(req.query.limit, 10) || 25)
+    );
+    const skip = (page - 1) * limit;
+
+    const filter = {};
+    if (req.query.source) filter.source = req.query.source;
+    if (req.query.company) filter.company = { $regex: req.query.company, $options: "i" };
+    if (req.query.q) filter.job_title = { $regex: req.query.q, $options: "i" };
+
+    const [jobs, total] = await Promise.all([
+      Job.find(filter).sort({ _id: -1 }).skip(skip).limit(limit).lean(),
+      Job.countDocuments(filter),
+    ]);
+
+    res.json({
+      jobs,
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    });
   } catch (err) {
     res.status(500).json({ message: "Error fetching jobs", error: err.message });
   }
