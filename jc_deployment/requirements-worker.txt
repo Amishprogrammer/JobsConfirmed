@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Container-only Python deps for the JobsConfirmed scraper worker.
+#
+# This is intentionally a MUCH narrower set than jc_scripts/requirements.txt:
+# it covers what the in-container scripts actually import. We deliberately
+# DROP tensorflow/keras/torch/kivy/pyinstaller/pywin32 etc. because they:
+#   * are not used by the scraper/messaging flows,
+#   * massively bloat the image (TF alone is ~600 MB),
+#   * are not installable on linux-slim (pywin32 / kivy_deps.*).
+#
+# Versions are pinned to the same minors the host venv uses where reasonable.
+# Tighten further once you've exercised the flows you care about in-container.
+# ---------------------------------------------------------------------------
+
+# --- Core data plumbing ---
+pymongo==4.13.2
+pika==1.3.2
+redis==4.6.0
+requests==2.32.3
+python-dotenv==1.1.1
+urllib3==1.26.15
+PyYAML==6.0.1
+
+# --- HTML / scraping ---
+beautifulsoup4==4.12.3
+lxml==5.2.2
+soupsieve==2.5
+cssselect==1.2.0
+cloudscraper==1.2.71
+# curl_cffi is the Indeed CF-bypass transport. The 0.15 line ships manylinux
+# wheels for cpython 3.11, so no compiler dance.
+curl_cffi==0.15.0
+
+# --- Selenium / undetected-chromedriver ---
+selenium==4.30.0
+undetected-chromedriver==3.5.5
+websocket-client==1.8.0
+trio==0.31.0
+trio-websocket==0.12.2
+
+# --- PDF / report rendering ---
+pdfkit==0.6.1
+Jinja2==3.1.2
+MarkupSafe==2.1.5
+premailer==3.10.0
+
+# --- Imaging + captcha solver ---
+Pillow==10.4.0
+ddddocr==1.6.1
+# ddddocr pulls these in transitively but pin them so the image is reproducible.
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+
+# --- Tabular (used by reports) ---
+pandas==2.2.2
+openpyxl==3.1.5
+
+# --- Utilities ---
+phonenumbers==8.13.40
+python-dateutil==2.9.0.post0
+pytz==2024.1
+tqdm==4.66.5
+psutil==5.9.8

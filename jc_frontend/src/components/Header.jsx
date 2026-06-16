@@ -1,71 +1,92 @@
-import { Navbar, Nav, Container } from "react-bootstrap";
+import { useEffect, useState } from "react";
+import { Navbar, Nav, Container, Button } from "react-bootstrap";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import logo from "../assets/logo/logo.png";
 
 export default function Header() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [expanded, setExpanded] = useState(false);
+
+  // Close the mobile menu on route change
+  useEffect(() => {
+    setExpanded(false);
+  }, [location.pathname]);
+
+  const handleAnchorNav = (e, hash) => {
+    e.preventDefault();
+    setExpanded(false);
+    if (location.pathname !== "/") {
+      navigate(`/${hash}`);
+      return;
+    }
+    const id = hash.replace("#", "");
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
-    <>
-      <Navbar
-        expand="lg"
-        className="shadow-sm fixed-top"
-        style={{ backgroundColor: "#282E3F" }}
-      >
-        <Container>
-          {/* Brand/logo on the left */}
-          <Navbar.Brand
-            href="/"
-            className="text-white d-flex align-items-center"
-          >
-            <img
-              src={logo}
-              alt="MyLogo"
-              height="50"
-              className="d-inline-block align-top ms-4"
-            />
-            <span className="fw-bold">JobsConfirmed</span>
-          </Navbar.Brand>
+    <Navbar
+      expand="lg"
+      expanded={expanded}
+      onToggle={setExpanded}
+      fixed="top"
+      variant="dark"
+      className="jc-navbar py-2"
+    >
+      <Container>
+        <Navbar.Brand
+          as={NavLink}
+          to="/"
+          className="d-flex align-items-center gap-2 text-white"
+        >
+          <img
+            src={logo}
+            alt="JobsConfirmed logo"
+            height="40"
+            width="40"
+            style={{ objectFit: "contain" }}
+          />
+          <span className="fw-bold" style={{ letterSpacing: "-0.01em" }}>
+            JobsConfirmed
+          </span>
+        </Navbar.Brand>
 
-          {/* Navbar toggle for mobile */}
-          <Navbar.Toggle
-            aria-controls="basic-navbar-nav"
-            className="border-white me-3"
-          >
-            <span
-              className="navbar-toggler-icon"
-              style={{ filter: "invert(1)" }}
-            ></span>
-          </Navbar.Toggle>
+        <Navbar.Toggle
+          aria-controls="jc-main-nav"
+          aria-label="Toggle navigation"
+        />
 
-          {/* Links on the right */}
-          <Navbar.Collapse id="basic-navbar-nav" className="me-4">
-            <Nav className="ms-auto">
-              <Nav.Link href="/login" className="text-white ms-4">
-                Login / Register
-              </Nav.Link>
-              <Nav.Link href="/about" className="text-white ms-4">
-                About
-              </Nav.Link>
-              <Nav.Link href="/contact" className="text-white ms-4">
-                Contact
-              </Nav.Link>
-            </Nav>
-          </Navbar.Collapse>
-        </Container>
-      </Navbar>
-
-      {/* Horizontal line below navbar */}
-      <div
-        style={{
-          marginTop: "70px",
-          backgroundColor: "#282E3F",
-          padding: "10px",
-        }}
-      >
-        <Container>
-          <div
-            style={{ height: "2px", backgroundColor: "#ffffff", width: "100%" }}
-          ></div>
-        </Container>
-      </div>
-    </>
+        <Navbar.Collapse id="jc-main-nav">
+          <Nav className="ms-auto align-items-lg-center">
+            <Nav.Link as={NavLink} to="/" end>
+              Home
+            </Nav.Link>
+            <Nav.Link as={NavLink} to="/about">
+              About
+            </Nav.Link>
+            <Nav.Link
+              href="/#pricing"
+              onClick={(e) => handleAnchorNav(e, "#pricing")}
+            >
+              Pricing
+            </Nav.Link>
+            <Nav.Link as={NavLink} to="/contact">
+              Contact
+            </Nav.Link>
+            <Button
+              as={NavLink}
+              to="/login"
+              className="jc-btn-primary ms-lg-3 mt-2 mt-lg-0"
+              size="sm"
+            >
+              Login
+            </Button>
+          </Nav>
+        </Navbar.Collapse>
+      </Container>
+    </Navbar>
   );
 }

@@ -1,23 +1,77 @@
-# Node modules
+# ---------------------------------------------------------------------------
+# Repo-wide .dockerignore. Applies to every `docker build` whose context is
+# the repo root (which is what jc_deployment/docker-compose.yml uses for all
+# of our service builds).
+# ---------------------------------------------------------------------------
+
+# --- Node ---
 **/node_modules
-npm-debug.log
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+**/.npm
+**/.yarn
+**/dist
+**/build
 
-**/package-lock.json
-**/yarn.lock
+# (Keep package-lock.json for reproducible installs via `npm ci`.)
 
-# Git & docs
+# --- Python ---
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+.venv
+venv
+env
+
+# --- Git / VCS ---
 .git
+.gitignore
+.gitattributes
+**/.git
 **/.gitignore
-**/*.md
-**/LICENSE
 
-# OS/IDE files
-.DS_Store
-*.swp
+# --- Editors / IDE ---
 .vscode
 .idea
+.claude
+**/.DS_Store
+*.swp
+*.swo
+*~
 
-# Logs & temp
-**/logs
+# --- Secrets / local config (NEVER bake into images) ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# --- Runtime data / scratch ---
+debug/
+snapshots/
 **/*.log
+vpn_rotator.log
 **/tmp
+**/logs
+backups/
+
+# --- Docs / markdown (not needed in runtime images) ---
+**/*.md
+!jc_backend/Readme.md
+**/LICENSE
+**/CHANGELOG*
+
+# --- Generated reports / PDFs at repo root ---
+report_template1.pdf
+report_template1.html

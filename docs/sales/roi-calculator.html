@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobsConfirmed - ROI Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1a1f2e;
+    --navy-soft: #242b3d;
+    --accent: #DEDA6A;
+    --accent-soft: #f4f0a3;
+    --muted: #6c7280;
+    --border: #d8dbe3;
+    --ink: #1a1f2e;
+    --soft: #f4f4f8;
+    --good: #2e8b3f;
+    --bad: #c44b4b;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 0; color: var(--ink); background: var(--soft); }
+  .topbar { background: var(--navy); padding: 16px 24px; border-bottom: 4px solid var(--accent); }
+  .topbar .brand { color: var(--accent); font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
+  .topbar .brand small { display: inline-block; margin-left: 8px; color: #fff; font-weight: 400; font-size: 12px; opacity: 0.7; }
+  .container { max-width: 1180px; margin: 28px auto; padding: 0 24px; }
+  h1 { font-size: 28px; font-weight: 800; margin: 0 0 8px; letter-spacing: -0.5px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+  .calc-grid { display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+  .card { background: #fff; border-radius: 6px; border: 1px solid var(--border); padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+  .card h2 { margin: 0 0 16px; font-size: 14px; color: var(--navy); letter-spacing: 1px; text-transform: uppercase; }
+  .card h2::before { content: ""; display: inline-block; width: 14px; height: 3px; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+  label { display: block; margin-bottom: 16px; }
+  label .lbl { display: block; font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  label .hint { display: block; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+  input[type="number"], select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+  input[type="number"]:focus, select:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(222,218,106,0.4); }
+  input[type="range"] { width: 100%; }
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input[type="number"] { width: 90px; }
+  .range-row input[type="range"] { flex: 1; }
+  .results-section { background: var(--navy); color: #fff; padding: 24px; border-radius: 6px; margin-bottom: 24px; }
+  .results-section h2 { color: var(--accent); margin: 0 0 18px; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stat { padding: 14px; background: var(--navy-soft); border-radius: 4px; border-left: 3px solid var(--accent); }
+  .stat .v { font-size: 24px; font-weight: 800; color: var(--accent); display: block; line-height: 1; }
+  .stat .l { font-size: 10px; color: #c2c8d4; text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; }
+  .breakdown { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 18px; }
+  .breakdown h3 { font-size: 13px; color: var(--navy); margin: 0 0 12px; text-transform: uppercase; letter-spacing: 1px; }
+  .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .row:last-child { border-bottom: none; }
+  .row.total { font-weight: 800; color: var(--navy); border-top: 2px solid var(--navy); margin-top: 6px; padding-top: 12px; }
+  .row.savings { color: var(--good); font-weight: 800; }
+  .row.savings.negative { color: var(--bad); }
+  .verdict { padding: 16px 20px; border-radius: 4px; margin-top: 14px; font-size: 14px; font-weight: 700; }
+  .verdict.positive { background: #e9f7ec; color: var(--good); border-left: 4px solid var(--good); }
+  .verdict.negative { background: #fceaea; color: var(--bad); border-left: 4px solid var(--bad); }
+  .footnote { font-size: 11px; color: var(--muted); margin-top: 18px; line-height: 1.6; }
+  .preset-row { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .preset { font-size: 11px; padding: 6px 10px; background: var(--soft); border: 1px solid var(--border); border-radius: 3px; cursor: pointer; color: var(--ink); font-family: inherit; font-weight: 600; }
+  .preset:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .recommended { padding: 10px 14px; background: var(--accent-soft); border-radius: 4px; font-size: 13px; margin-top: 16px; border-left: 3px solid var(--accent); }
+  .recommended strong { color: var(--navy); }
+  @media (max-width: 880px) {
+    .calc-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .breakdown { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">JOBSCONFIRMED <small>ROI Calculator for Placement Cells</small></span>
+</div>
+
+<div class="container">
+  <h1>What does JobsConfirmed save your placement office?</h1>
+  <p class="subtitle">Enter your numbers. We'll compute time recovered, monthly cost vs current spend, and the multiple you get on the investment.</p>
+
+  <div class="calc-grid">
+
+    <div class="card">
+      <h2>Your inputs</h2>
+
+      <div class="preset-row">
+        <button class="preset" data-preset="small">Small (800 students)</button>
+        <button class="preset" data-preset="medium">Mid (1,500)</button>
+        <button class="preset" data-preset="large">Large (2,000)</button>
+      </div>
+
+      <label>
+        <span class="lbl">Number of students in placement pool</span>
+        <span class="hint">Final-year + pre-final-year cohort</span>
+        <div class="range-row">
+          <input type="number" id="students" value="1500" min="100" max="10000" step="100">
+          <input type="range" id="studentsRange" value="1500" min="100" max="5000" step="100">
+        </div>
+      </label>
+
+      <label>
+        <span class="lbl">Current placement rate (%)</span>
+        <span class="hint">Percentage of eligible students placed last academic year</span>
+        <div class="range-row">
+          <input type="number" id="placement" value="55" min="0" max="100" step="1">
+          <input type="range" id="placementRange" value="55" min="0" max="100" step="1">
+        </div>
+      </label>
+
+      <label>
+        <span class="lbl">Manual outreach hours per week (placement team)</span>
+        <span class="hint">Combined hours your team spends on job sourcing, posting, referral chasing</span>
+        <div class="range-row">
+          <input type="number" id="hours" value="30" min="0" max="200" step="1">
+          <input type="range" id="hoursRange" value="30" min="0" max="120" step="1">
+        </div>
+      </label>
+
+      <label>
+        <span class="lbl">Loaded hourly cost per staff member (₹)</span>
+        <span class="hint">Salary + benefits, divided by working hours/month. Default: ₹500/hr [ESTIMATE]</span>
+        <div class="range-row">
+          <input type="number" id="rate" value="500" min="100" max="5000" step="50">
+          <input type="range" id="rateRange" value="500" min="100" max="2000" step="50">
+        </div>
+      </label>
+
+      <label>
+        <span class="lbl">Tier you're considering</span>
+        <select id="tier">
+          <option value="125000" data-cap="1000">Bronze - ₹1,25,000/mo (1,000 students)</option>
+          <option value="150000" data-cap="1500" selected>Silver - ₹1,50,000/mo (1,500 students)</option>
+          <option value="200000" data-cap="2000">Gold - ₹2,00,000/mo (2,000 students)</option>
+        </select>
+      </label>
+    </div>
+
+    <div>
+      <div class="results-section">
+        <h2>The result</h2>
+        <div class="stat-grid">
+          <div class="stat">
+            <span class="v" id="hoursSaved">96</span>
+            <div class="l">Hours saved / month</div>
+          </div>
+          <div class="stat">
+            <span class="v" id="costSaved">₹48,000</span>
+            <div class="l">Staff time recovered / mo</div>
+          </div>
+          <div class="stat">
+            <span class="v" id="upliftPlace">+8%</span>
+            <div class="l">Est. placement uplift</div>
+          </div>
+          <div class="stat">
+            <span class="v" id="roiMult">3.2x</span>
+            <div class="l">Return on investment</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Monthly breakdown</h2>
+        <div class="breakdown">
+          <div>
+            <h3>Current state</h3>
+            <div class="row"><span>Manual outreach (hrs/mo)</span><span id="monthlyHours">120</span></div>
+            <div class="row"><span>Cost of that time</span><span id="manualCost">₹60,000</span></div>
+            <div class="row"><span>Job-board / tool subscriptions</span><span id="currentTools">₹25,000</span></div>
+            <div class="row total"><span>Effective monthly outreach cost</span><span id="totalCurrent">₹85,000</span></div>
+          </div>
+          <div>
+            <h3>With JobsConfirmed</h3>
+            <div class="row"><span>Tier subscription</span><span id="tierCost">₹1,50,000</span></div>
+            <div class="row"><span>Operator time (20% of 1 FTE)</span><span id="opCost">₹16,000</span></div>
+            <div class="row"><span>LinkedIn admin accounts</span><span id="liCost">₹10,000</span></div>
+            <div class="row total"><span>Total monthly cost</span><span id="totalNew">₹1,76,000</span></div>
+            <div class="row savings" id="savingsRow"><span>Net difference / month</span><span id="netSavings">-₹91,000</span></div>
+          </div>
+        </div>
+
+        <div class="verdict" id="verdict">Loading...</div>
+
+        <div class="recommended" id="recommended"></div>
+
+        <p class="footnote">
+          <strong>Assumptions:</strong> Placement uplift estimated based on industry benchmark of 5-10% improvement from automated multi-channel referral outreach vs manual processes [ESTIMATE pending pilot validation]. Operator time assumed at 20% of one full-time placement staff salary using your hourly rate input. LinkedIn admin accounts cost assumes 4-6 dedicated accounts with manual captcha handling. Job-board tool baseline of ₹25,000/mo reflects typical Naukri / LinkedIn-Premium spend; adjust based on your actual current subscriptions. All currency in INR.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+  function syncPair(inputId, rangeId) {
+    const i = $(inputId), r = $(rangeId);
+    i.addEventListener('input', () => { r.value = i.value; recalc(); });
+    r.addEventListener('input', () => { i.value = r.value; recalc(); });
+  }
+  syncPair('students', 'studentsRange');
+  syncPair('placement', 'placementRange');
+  syncPair('hours', 'hoursRange');
+  syncPair('rate', 'rateRange');
+  $('tier').addEventListener('change', recalc);
+
+  document.querySelectorAll('.preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      if (p === 'small') {
+        $('students').value = 800; $('studentsRange').value = 800;
+        $('hours').value = 20; $('hoursRange').value = 20;
+        $('tier').value = '125000';
+      } else if (p === 'medium') {
+        $('students').value = 1500; $('studentsRange').value = 1500;
+        $('hours').value = 30; $('hoursRange').value = 30;
+        $('tier').value = '150000';
+      } else if (p === 'large') {
+        $('students').value = 2000; $('studentsRange').value = 2000;
+        $('hours').value = 45; $('hoursRange').value = 45;
+        $('tier').value = '200000';
+      }
+      recalc();
+    });
+  });
+
+  function recalc() {
+    const students = +$('students').value || 0;
+    const placement = +$('placement').value || 0;
+    const hoursWeekly = +$('hours').value || 0;
+    const rate = +$('rate').value || 0;
+    const tierCostMonthly = +$('tier').value;
+
+    // Current monthly hours and cost
+    const monthlyHours = hoursWeekly * 4.33;
+    const manualCost = monthlyHours * rate;
+    const currentTools = 25000; // baseline assumption
+    const totalCurrent = manualCost + currentTools;
+
+    // With JC
+    const opCost = (monthlyHours * 0.2) * rate; // 20% operator time
+    const liAccountsCost = 10000;
+    const totalNew = tierCostMonthly + opCost + liAccountsCost;
+
+    // Savings / cost diff
+    const netSavings = totalCurrent - totalNew;
+
+    // Time saved: 80% of manual hours recovered
+    const hoursSaved = Math.round(monthlyHours * 0.8);
+    const costSaved = hoursSaved * rate;
+
+    // Placement uplift estimate: 5-10% scaled by current placement gap
+    // Lower current placement = more headroom, higher uplift
+    const placementGap = Math.max(0, 100 - placement);
+    const upliftPct = Math.round(Math.min(10, Math.max(3, placementGap * 0.12)));
+    const additionalPlacements = Math.round(students * (upliftPct / 100));
+
+    // ROI = annual value / annual cost
+    // Annual value = time saved + value of additional placements
+    // Value per additional placement [ESTIMATE]: 1 placement = ₹50,000 incremental institutional value
+    // (covers fee retention + ranking uplift + admissions yield)
+    const additionalPlacementValue = additionalPlacements * 50000;
+    const annualValue = (costSaved * 12) + additionalPlacementValue;
+    const annualCost = totalNew * 12;
+    const roiMult = annualCost > 0 ? (annualValue / annualCost) : 0;
+
+    // Render
+    $('hoursSaved').textContent = hoursSaved;
+    $('costSaved').textContent = fmt(costSaved);
+    $('upliftPlace').textContent = '+' + upliftPct + '%';
+    $('roiMult').textContent = roiMult.toFixed(1) + 'x';
+
+    $('monthlyHours').textContent = Math.round(monthlyHours);
+    $('manualCost').textContent = fmt(manualCost);
+    $('currentTools').textContent = fmt(currentTools);
+    $('totalCurrent').textContent = fmt(totalCurrent);
+
+    $('tierCost').textContent = fmt(tierCostMonthly);
+    $('opCost').textContent = fmt(opCost);
+    $('liCost').textContent = fmt(liAccountsCost);
+    $('totalNew').textContent = fmt(totalNew);
+
+    const savingsRow = $('savingsRow');
+    const netEl = $('netSavings');
+    if (netSavings >= 0) {
+      netEl.textContent = '+' + fmt(netSavings);
+      savingsRow.classList.remove('negative');
+    } else {
+      netEl.textContent = '-' + fmt(Math.abs(netSavings));
+      savingsRow.classList.add('negative');
+    }
+
+    // Verdict
+    const verdict = $('verdict');
+    if (roiMult >= 2.5) {
+      verdict.className = 'verdict positive';
+      verdict.textContent = `Strong ROI. At ${roiMult.toFixed(1)}x return, the platform pays for itself ${roiMult.toFixed(1)}x over in time recovered + placement uplift. Estimated ${additionalPlacements} additional placements per year.`;
+    } else if (roiMult >= 1.5) {
+      verdict.className = 'verdict positive';
+      verdict.textContent = `Healthy ROI. ${roiMult.toFixed(1)}x return on investment. Estimated ${additionalPlacements} additional placements per year. Worth piloting.`;
+    } else if (roiMult >= 1.0) {
+      verdict.className = 'verdict positive';
+      verdict.textContent = `Break-even+. ${roiMult.toFixed(1)}x return. Value is mostly in additional placements (${additionalPlacements}/yr). Pilot recommended.`;
+    } else {
+      verdict.className = 'verdict negative';
+      verdict.textContent = `Below break-even at current inputs. Either outreach baseline is low (limited time to recover) or current placement rate is high (limited headroom). Consider Bronze tier or pilot pricing.`;
+    }
+
+    // Tier recommendation
+    const rec = $('recommended');
+    const tierCap = +$('tier').options[$('tier').selectedIndex].dataset.cap;
+    let recText = '';
+    if (students > tierCap) {
+      recText = `<strong>Note:</strong> Your student pool (${students}) exceeds this tier's cap (${tierCap}). Consider moving up a tier or asking us about custom pricing for >2,000 students.`;
+    } else if (students <= 1000) {
+      recText = `<strong>Recommended:</strong> Bronze tier fits your cohort. You'll have full capacity headroom.`;
+    } else if (students <= 1500) {
+      recText = `<strong>Recommended:</strong> Silver tier fits your cohort. Includes branch-scoped team roles and NIRF/NAAC export.`;
+    } else {
+      recText = `<strong>Recommended:</strong> Gold tier fits your cohort. On-prem option + dedicated success manager.`;
+    }
+    rec.innerHTML = recText;
+  }
+
+  recalc();
+</script>
+</body>
+</html>

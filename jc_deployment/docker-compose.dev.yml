@@ -1,0 +1,39 @@
+# =============================================================================
+# Dev override — re-exposes the internal data-store ports to the host so that
+# laptop tools (Mongo Compass, redis-cli, RabbitMQ UI) can connect directly.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile dev up
+#
+# Do NOT use in production. Production deploys should keep these ports off the
+# host network and rely on the nginx-fronted /minio-console/ and /rabbitmq/
+# endpoints (with basic-auth) for ops access.
+# =============================================================================
+
+services:
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  mongo:
+    ports:
+      - "127.0.0.1:27017:27017"
+
+  rabbitmq:
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+
+  minio:
+    ports:
+      - "127.0.0.1:9000:9000"
+      # 9001 is already published in the base file, listed here for clarity.
+      - "127.0.0.1:9001:9001"
+
+  web-backend:
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  web-app:
+    ports:
+      - "127.0.0.1:3000:3000"

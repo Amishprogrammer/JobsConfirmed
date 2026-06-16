@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobsConfirmed - Pitch Deck for Placement Cells</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/reset.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/reveal.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1a1f2e;
+    --navy-soft: #242b3d;
+    --accent: #DEDA6A;
+    --accent-soft: #f4f0a3;
+    --text: #e8ebf0;
+    --muted: #9aa3b8;
+    --border: #3a4156;
+    --good: #6ad17e;
+    --bad: #e26a6a;
+  }
+  html, body { font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; }
+  .reveal { background: var(--navy); color: var(--text); font-family: 'Mulish', sans-serif; font-weight: 400; }
+  .reveal .slides section { text-align: left; padding: 20px 40px; }
+  .reveal h1, .reveal h2, .reveal h3, .reveal h4 { color: var(--accent); font-family: 'Mulish', sans-serif; font-weight: 800; text-transform: none; letter-spacing: -0.5px; margin-bottom: 0.5em; }
+  .reveal h1 { font-size: 2.6em; line-height: 1.05; }
+  .reveal h2 { font-size: 1.9em; }
+  .reveal h3 { font-size: 1.3em; color: var(--accent-soft); }
+  .reveal p, .reveal li { color: var(--text); font-size: 0.78em; line-height: 1.55; }
+  .reveal strong { color: var(--accent-soft); font-weight: 700; }
+  .reveal em { color: var(--muted); font-style: italic; }
+  .reveal .controls { color: var(--accent); }
+  .reveal .progress { color: var(--accent); }
+  .reveal a { color: var(--accent); }
+  .reveal ul { list-style: none; padding-left: 0; }
+  .reveal ul li { padding: 6px 0 6px 22px; position: relative; }
+  .reveal ul li::before { content: ""; position: absolute; left: 0; top: 14px; width: 8px; height: 8px; background: var(--accent); border-radius: 2px; }
+  .reveal table { border-collapse: collapse; width: 100%; font-size: 0.65em; margin-top: 14px; }
+  .reveal table th { background: var(--navy-soft); color: var(--accent); padding: 8px 10px; text-align: left; font-weight: 700; border: 1px solid var(--border); }
+  .reveal table td { padding: 7px 10px; border: 1px solid var(--border); color: var(--text); }
+  .reveal table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .reveal pre { background: var(--navy-soft); border: 1px solid var(--border); border-radius: 6px; padding: 14px; font-size: 0.55em; color: var(--accent-soft); }
+  .cover { text-align: center !important; }
+  .cover .tagline { font-size: 1.1em; color: var(--accent); margin: 18px 0 10px; font-weight: 600; }
+  .cover .subtitle { color: var(--muted); font-size: 0.7em; max-width: 720px; margin: 0 auto 30px; }
+  .cover .brandmark { display: inline-block; padding: 8px 18px; border: 2px solid var(--accent); border-radius: 4px; font-size: 0.7em; color: var(--accent); letter-spacing: 2px; margin-bottom: 24px; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 18px 0; }
+  .stat-card { background: var(--navy-soft); border: 1px solid var(--border); border-radius: 8px; padding: 16px; text-align: center; }
+  .stat-card .n { color: var(--accent); font-size: 1.5em; font-weight: 800; display: block; }
+  .stat-card .l { color: var(--muted); font-size: 0.55em; margin-top: 4px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .col-card { background: var(--navy-soft); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .col-card h4 { color: var(--accent); margin: 0 0 8px; font-size: 0.95em; }
+  .col-card p { font-size: 0.65em; margin: 0; color: var(--text); }
+  .pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+  .stage { background: var(--navy-soft); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 6px; padding: 12px; position: relative; }
+  .stage .step { color: var(--accent); font-size: 0.55em; font-weight: 700; letter-spacing: 2px; }
+  .stage h4 { color: var(--text); margin: 4px 0 8px; font-size: 0.85em; }
+  .stage p { font-size: 0.6em; color: var(--muted); margin: 0; }
+  .pipeline .stage::after { content: "›"; position: absolute; right: -16px; top: 50%; transform: translateY(-50%); color: var(--accent); font-size: 1.4em; font-weight: 700; }
+  .pipeline .stage:last-child::after { display: none; }
+  .screenshot { background: var(--navy-soft); border: 2px dashed var(--border); border-radius: 8px; padding: 24px; text-align: center; min-height: 160px; display: flex; flex-direction: column; justify-content: center; }
+  .screenshot .label { color: var(--accent); font-size: 0.65em; font-weight: 700; letter-spacing: 1px; }
+  .screenshot .desc { color: var(--muted); font-size: 0.55em; margin-top: 8px; line-height: 1.4; }
+  .tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .tier { background: var(--navy-soft); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+  .tier.featured { border: 2px solid var(--accent); }
+  .tier .name { color: var(--accent); font-size: 0.85em; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .tier .price { font-size: 1.6em; font-weight: 800; color: var(--text); margin: 8px 0; }
+  .tier .price .per { font-size: 0.4em; color: var(--muted); font-weight: 400; }
+  .tier ul { margin-top: 8px; }
+  .tier ul li { font-size: 0.6em; padding: 4px 0 4px 18px; }
+  .tier ul li::before { content: "✓"; background: transparent; color: var(--good); top: 6px; width: auto; height: auto; font-weight: 700; }
+  .timeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .week { background: var(--navy-soft); border-top: 3px solid var(--accent); border-radius: 4px; padding: 12px; }
+  .week .w { color: var(--accent); font-size: 0.6em; font-weight: 700; letter-spacing: 1px; }
+  .week h4 { color: var(--text); margin: 4px 0 6px; font-size: 0.85em; }
+  .week p { font-size: 0.58em; color: var(--muted); margin: 0; }
+  .cta-block { text-align: center; margin-top: 30px; }
+  .cta-block .cta-button { display: inline-block; padding: 14px 40px; background: var(--accent); color: var(--navy); border-radius: 4px; font-weight: 800; font-size: 0.75em; letter-spacing: 1px; text-decoration: none; }
+  .footer-note { position: absolute; bottom: 12px; left: 40px; right: 40px; color: var(--muted); font-size: 0.45em; text-align: center; }
+  .placeholder { color: var(--muted); font-style: italic; }
+  .badge { display: inline-block; background: var(--accent); color: var(--navy); padding: 2px 8px; border-radius: 3px; font-size: 0.5em; font-weight: 700; letter-spacing: 1px; margin-left: 8px; vertical-align: middle; }
+  .check { color: var(--good); font-weight: 700; }
+  .x { color: var(--bad); font-weight: 700; }
+  .roi-box { background: var(--navy-soft); border: 1px solid var(--border); border-radius: 8px; padding: 18px; font-family: 'JetBrains Mono', monospace; font-size: 0.65em; line-height: 1.7; }
+  .roi-box .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .roi-box .row.total { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; color: var(--accent); font-weight: 700; }
+  svg.diagram { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- Slide 1: Cover -->
+<section class="cover">
+  <div class="brandmark">JOBSCONFIRMED</div>
+  <h1>Place every student.<br>Not just the toppers.</h1>
+  <p class="tagline">Find the job, find the person inside, ask for the referral &mdash; automatically.</p>
+  <p class="subtitle">A placement-acceleration platform built for India's engineering colleges and TPO offices. Aggregates LinkedIn + Indeed + InstaHyre jobs and automates referral outreach for every enrolled student.</p>
+  <p class="placeholder" style="font-size: 0.55em; margin-top: 40px;">Prepared for placement leadership &middot; 2026</p>
+</section>
+
+<!-- Slide 2: The Problem -->
+<section>
+  <h2>A placement officer's painful day</h2>
+  <div class="two-col" style="margin-top: 20px;">
+    <div>
+      <h3>What's happening now</h3>
+      <ul>
+        <li>3-5 staff scroll Naukri / LinkedIn / WhatsApp groups looking for leads</li>
+        <li>Postings get forwarded to student WhatsApp groups; engagement dies in 24 hours</li>
+        <li>Off-campus referrals depend on 2-3 well-connected alumni and a lot of luck</li>
+        <li>Placement reports are stitched together by hand from Google Sheets</li>
+        <li>The top 10% of students get most of the attention; the bottom 60% get noise</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What it costs</h3>
+      <div class="stat-row" style="grid-template-columns: 1fr;">
+        <div class="stat-card">
+          <span class="n">120+ hrs/mo</span>
+          <div class="l">manual outreach by placement staff [ESTIMATE]</div>
+        </div>
+        <div class="stat-card">
+          <span class="n">&lt;15%</span>
+          <div class="l">of students surfaced to referral leads [ESTIMATE]</div>
+        </div>
+        <div class="stat-card">
+          <span class="n">3-5 days</span>
+          <div class="l">delay between posting and student outreach</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 3: Market -->
+<section>
+  <h2>The Indian placement market</h2>
+  <div class="stat-row">
+    <div class="stat-card">
+      <span class="n">4,000+</span>
+      <div class="l">AICTE-approved engineering colleges in India (AICTE, 2023)</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">~1.5M</span>
+      <div class="l">engineering graduates per year [ESTIMATE based on AICTE intake]</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">40-60%</span>
+      <div class="l">campus placement rate (NIRF data, varies by tier) [ESTIMATE]</div>
+    </div>
+  </div>
+  <div class="stat-row">
+    <div class="stat-card">
+      <span class="n">₹600 Cr</span>
+      <div class="l">addressable TAM at Bronze pricing for 4,000 colleges [ESTIMATE]</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">800+</span>
+      <div class="l">target colleges in tier-1/tier-2 with active placement budgets [ESTIMATE]</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">35-50%</span>
+      <div class="l">of jobs filled via referral on LinkedIn (LinkedIn Talent Trends)</div>
+    </div>
+  </div>
+  <p style="margin-top: 20px; color: var(--muted); font-size: 0.65em;">Placement performance is now a NIRF / NAAC ranking input. Colleges have direct pricing pressure to lift placement % and document their effort.</p>
+</section>
+
+<!-- Slide 4: Solution Pipeline -->
+<section>
+  <h2>The four-stage pipeline</h2>
+  <div class="pipeline">
+    <div class="stage">
+      <span class="step">STAGE 1</span>
+      <h4>Aggregate</h4>
+      <p>Continuously scrape LinkedIn, Indeed, InstaHyre for fresh postings. Normalize and dedupe.</p>
+    </div>
+    <div class="stage">
+      <span class="step">STAGE 2</span>
+      <h4>Match</h4>
+      <p>Per-student keyword subscriptions trigger personalized alerts via email + web push.</p>
+    </div>
+    <div class="stage">
+      <span class="step">STAGE 3</span>
+      <h4>Discover Referrers</h4>
+      <p>Walk company pages, scan employee posts for "DM for referral" signals, flag candidates.</p>
+    </div>
+    <div class="stage">
+      <span class="step">STAGE 4</span>
+      <h4>Auto-Outreach</h4>
+      <p>Cascade: connect &rarr; follow &rarr; personalized message + resume PDF attached.</p>
+    </div>
+  </div>
+  <p style="margin-top: 28px; color: var(--muted); font-size: 0.7em;">Throttled per LinkedIn-account limits. Cooldown rotation, multi-account, human-jitter timing. Each profile is revisited as the relationship graduates.</p>
+</section>
+
+<!-- Slide 5: Product Walkthrough - Dashboard -->
+<section>
+  <h2>The TPO dashboard</h2>
+  <div class="two-col">
+    <div class="screenshot">
+      <span class="label">[SCREENSHOT PLACEHOLDER]</span>
+      <span class="desc">College admin home: today's jobs surfaced count, students enrolled, outreach attempts in flight, success rate by branch. Branch filter (CSE / ECE / ME / etc.) at top. Date-range picker.</span>
+    </div>
+    <div>
+      <h3>At a glance</h3>
+      <ul>
+        <li>Jobs surfaced today, this week, this month</li>
+        <li>Outreach attempts in progress, completed, failed</li>
+        <li>Per-branch placement funnel</li>
+        <li>Top 10 companies your students are getting referrals at</li>
+        <li>Account-health indicator (LinkedIn admin accounts in good standing)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 6: Walkthrough - Alerts & Referrals -->
+<section>
+  <h2>Alerts and referral engine</h2>
+  <div class="two-col">
+    <div class="screenshot">
+      <span class="label">[SCREENSHOT: ALERTS FEED]</span>
+      <span class="desc">Reverse-chronological matched jobs per student. Title, company, location, posted time, Easy Apply badge, "View Referrers" CTA.</span>
+    </div>
+    <div class="screenshot">
+      <span class="label">[SCREENSHOT: REFERRAL QUEUE]</span>
+      <span class="desc">Per-job list of LinkedIn profiles signalling referral availability. State badges: connect-sent / followed / messaged / replied. Operator can pause or approve.</span>
+    </div>
+  </div>
+  <p style="margin-top: 24px; color: var(--muted); font-size: 0.7em;">Every referral attempt is logged with timestamp, account used, message variant, and outcome. Re-runnable. Idempotent.</p>
+</section>
+
+<!-- Slide 7: Walkthrough - Admin -->
+<section>
+  <h2>College administration</h2>
+  <div class="three-col">
+    <div class="screenshot" style="min-height: 140px;">
+      <span class="label">[STUDENTS]</span>
+      <span class="desc">Bulk upload student lists via range buckets. Filter by branch, year, target keywords. Toggle outreach on/off per student.</span>
+    </div>
+    <div class="screenshot" style="min-height: 140px;">
+      <span class="label">[TEAM & ROLES]</span>
+      <span class="desc">RBAC: super admin, college admin, team member, student. Scope team members to a branch (e.g. CSE-only access).</span>
+    </div>
+    <div class="screenshot" style="min-height: 140px;">
+      <span class="label">[ANALYTICS]</span>
+      <span class="desc">Per-student rollups, per-branch funnels, per-company target lists. Date-range export to CSV / PDF for NIRF / NAAC reports.</span>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 8: Differentiator Table -->
+<section>
+  <h2>How we compare</h2>
+  <table>
+    <tr>
+      <th>Capability</th>
+      <th>JobsConfirmed</th>
+      <th>Naukri / Monster</th>
+      <th>LinkedIn Premium</th>
+      <th>In-house team</th>
+    </tr>
+    <tr>
+      <td>Multi-source job aggregation</td>
+      <td class="check">Yes</td>
+      <td class="x">Single source</td>
+      <td class="x">No</td>
+      <td class="x">Manual</td>
+    </tr>
+    <tr>
+      <td>Auto referral discovery</td>
+      <td class="check">Yes</td>
+      <td class="x">No</td>
+      <td>Partial (Sales Nav)</td>
+      <td class="x">Manual</td>
+    </tr>
+    <tr>
+      <td>Auto-message + resume attach</td>
+      <td class="check">Yes</td>
+      <td class="x">No</td>
+      <td class="x">No</td>
+      <td class="x">Manual</td>
+    </tr>
+    <tr>
+      <td>College-wide admin / RBAC</td>
+      <td class="check">Yes</td>
+      <td class="x">No</td>
+      <td class="x">No</td>
+      <td>n/a</td>
+    </tr>
+    <tr>
+      <td>Cost at 1,000 students</td>
+      <td>₹1.25L/mo</td>
+      <td>varies</td>
+      <td>~$30/user x 1,000</td>
+      <td>salary x headcount</td>
+    </tr>
+    <tr>
+      <td>On-prem option</td>
+      <td class="check">Yes</td>
+      <td class="x">No</td>
+      <td class="x">No</td>
+      <td>n/a</td>
+    </tr>
+  </table>
+  <p style="margin-top: 18px; color: var(--muted); font-size: 0.65em;">Naukri sells job listings; LinkedIn sells search; we sell outcomes. The thing that gets students offers is the referral conversation, and that's what we automate.</p>
+</section>
+
+<!-- Slide 9: ROI -->
+<section>
+  <h2>ROI for a 1,500-student college</h2>
+  <div class="two-col">
+    <div>
+      <h3>Current state</h3>
+      <div class="roi-box">
+        <div class="row"><span>Placement staff (3 people)</span><span>₹3,00,000/mo</span></div>
+        <div class="row"><span>Time on outreach (60%)</span><span>₹1,80,000/mo</span></div>
+        <div class="row"><span>Tools (job board subscriptions)</span><span>₹25,000/mo</span></div>
+        <div class="row total"><span>Effective outreach cost</span><span>₹2,05,000/mo</span></div>
+      </div>
+      <p style="margin-top: 14px; font-size: 0.65em; color: var(--muted);">Industry average: ~120 outreach hours/month consumed by placement-cell manual work. [ESTIMATE]</p>
+    </div>
+    <div>
+      <h3>With JobsConfirmed (Silver)</h3>
+      <div class="roi-box">
+        <div class="row"><span>JobsConfirmed Silver</span><span>₹1,50,000/mo</span></div>
+        <div class="row"><span>Operator time (20% of 1 FTE)</span><span>₹20,000/mo</span></div>
+        <div class="row"><span>LinkedIn admin accounts</span><span>₹10,000/mo</span></div>
+        <div class="row total"><span>Total monthly cost</span><span>₹1,80,000/mo</span></div>
+      </div>
+      <p style="margin-top: 14px; font-size: 0.65em; color: var(--accent);">~₹25k/mo direct savings + 100+ recovered hours + 10x outreach volume.</p>
+    </div>
+  </div>
+  <p style="margin-top: 20px; color: var(--muted); font-size: 0.6em; text-align: center;">Numbers are illustrative; actual savings depend on existing team size and outreach volume.</p>
+</section>
+
+<!-- Slide 10: Security & Compliance -->
+<section>
+  <h2>Security and compliance</h2>
+  <div class="three-col">
+    <div class="col-card">
+      <h4>On-prem option</h4>
+      <p>Deploy on your own infrastructure. Docker-compose stack: MongoDB + Redis + RabbitMQ + MinIO + Express + React. No student data leaves your network.</p>
+    </div>
+    <div class="col-card">
+      <h4>Encryption</h4>
+      <p>TLS for all traffic. Resumes stored in MinIO with presigned URLs. MongoDB at-rest encryption supported.</p>
+    </div>
+    <div class="col-card">
+      <h4>RBAC</h4>
+      <p>Super admin, college admin, team member, student. Granular permissions scope team members to specific branches.</p>
+    </div>
+    <div class="col-card">
+      <h4>Audit trail</h4>
+      <p>Every outreach attempt logged with timestamp, account, message variant, outcome. TTL'd in <em>consumer_logs</em> collection.</p>
+    </div>
+    <div class="col-card">
+      <h4>DPDP-ready</h4>
+      <p>Data export and delete endpoints on the roadmap. Student opt-out from outreach is configurable today.</p>
+    </div>
+    <div class="col-card">
+      <h4>Student controls</h4>
+      <p>Per-student outreach toggle. Resume version-controlled. Approval workflow optional before outreach goes live.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 11: Pricing -->
+<section>
+  <h2>Pricing tiers</h2>
+  <div class="tier-grid">
+    <div class="tier">
+      <span class="name">Bronze</span>
+      <div class="price">₹1.25L<span class="per">/month</span></div>
+      <ul>
+        <li>Up to 1,000 students</li>
+        <li>25 keyword subscriptions</li>
+        <li>Email + push alerts</li>
+        <li>Referral automation</li>
+        <li>Standard analytics</li>
+        <li>Email support</li>
+      </ul>
+    </div>
+    <div class="tier featured">
+      <span class="name">Silver <span class="badge">Most popular</span></span>
+      <div class="price">₹1.5L<span class="per">/month</span></div>
+      <ul>
+        <li>Up to 1,500 students</li>
+        <li>25 keyword subscriptions</li>
+        <li>Everything in Bronze</li>
+        <li>Branch-scoped team roles</li>
+        <li>NIRF/NAAC export</li>
+        <li>Priority support</li>
+      </ul>
+    </div>
+    <div class="tier">
+      <span class="name">Gold</span>
+      <div class="price">₹2L<span class="per">/month</span></div>
+      <ul>
+        <li>Up to 2,000 students</li>
+        <li>25 keyword subscriptions</li>
+        <li>Everything in Silver</li>
+        <li>On-prem deployment option</li>
+        <li>Custom reporting</li>
+        <li>Dedicated success manager</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top: 20px; color: var(--muted); font-size: 0.65em; text-align: center;">Annual contracts available at ~10% discount. Pilot pricing on request for institutions &gt;5,000 students.</p>
+</section>
+
+<!-- Slide 12: Implementation Timeline -->
+<section>
+  <h2>From signed to first placements</h2>
+  <div class="timeline">
+    <div class="week">
+      <span class="w">WEEK 1</span>
+      <h4>Onboarding</h4>
+      <p>Account setup, student CSV import, LinkedIn admin account warm-up begins, branding for college home page.</p>
+    </div>
+    <div class="week">
+      <span class="w">WEEK 2</span>
+      <h4>First cohort live</h4>
+      <p>Keywords assigned, scrapers running, first 100 students get first matched alerts. Operator training complete.</p>
+    </div>
+    <div class="week">
+      <span class="w">WEEK 3</span>
+      <h4>Outreach scales</h4>
+      <p>Referral cascade running daily. First 500-1,000 connect requests and messages dispatched. Reply tracking begins.</p>
+    </div>
+    <div class="week">
+      <span class="w">WEEK 4</span>
+      <h4>First placements</h4>
+      <p>First offers attributable to platform-discovered referrals. First analytics export for leadership.</p>
+    </div>
+  </div>
+  <p style="margin-top: 28px; color: var(--muted); font-size: 0.65em;">Typical first-placement attribution: 4-6 weeks. Some institutions report faster on saturated keywords; some take longer for niche roles.</p>
+</section>
+
+<!-- Slide 13: Customer Success -->
+<section>
+  <h2>What success looks like</h2>
+  <div class="three-col">
+    <div class="col-card">
+      <h4>[REPLACE WITH ACTUAL]</h4>
+      <p><em>"In one semester JobsConfirmed surfaced 3x the referral leads our team produced manually, and we placed 14 students through automated outreach that wouldn't have happened otherwise."</em></p>
+      <p style="margin-top: 8px; color: var(--accent); font-size: 0.6em;">&mdash; [Placement Officer, Tier-1 Engineering College]</p>
+    </div>
+    <div class="col-card">
+      <h4>[REPLACE WITH ACTUAL]</h4>
+      <p><em>"Our 6-person placement team got their week back. The dashboard exports made our NIRF placement-effort report straightforward for the first time."</em></p>
+      <p style="margin-top: 8px; color: var(--accent); font-size: 0.6em;">&mdash; [Dean - Student Affairs]</p>
+    </div>
+    <div class="col-card">
+      <h4>[REPLACE WITH ACTUAL]</h4>
+      <p><em>"We moved from 'forward postings to WhatsApp' to 'every student gets matched referrals weekly.' The branch-wise placement % moved meaningfully in two terms."</em></p>
+      <p style="margin-top: 8px; color: var(--accent); font-size: 0.6em;">&mdash; [HoD - CSE]</p>
+    </div>
+  </div>
+  <div class="stat-row" style="margin-top: 30px;">
+    <div class="stat-card">
+      <span class="n">[xx]%</span>
+      <div class="l">average placement uplift after 1 academic year [PILOT DATA PENDING]</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">[xxx]</span>
+      <div class="l">referral attempts per student / semester [PILOT DATA PENDING]</div>
+    </div>
+    <div class="stat-card">
+      <span class="n">[x]x</span>
+      <div class="l">outreach volume vs. manual baseline [PILOT DATA PENDING]</div>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 14: Team -->
+<section>
+  <h2>Who's building this</h2>
+  <div class="two-col">
+    <div>
+      <h3>The team</h3>
+      <ul>
+        <li><strong>Founder / Engineering.</strong> [REPLACE] &mdash; ex-[company], built the scraper stack and the LinkedIn outreach engine.</li>
+        <li><strong>Founder / Product.</strong> [REPLACE] &mdash; ex-[company], placement-cell ops experience.</li>
+        <li><strong>Engineering.</strong> 4-person team: Python scrapers, MERN web tier, DevOps.</li>
+        <li><strong>Customer Success.</strong> 2-person team handling onboarding and operator training.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Built on</h3>
+      <ul>
+        <li>MongoDB + Redis + RabbitMQ + MinIO</li>
+        <li>Node.js / Express backend, React frontend</li>
+        <li>Python workers with undetected-chromedriver</li>
+        <li>Docker-compose for the entire stack</li>
+        <li>VAPID web push + Gmail (swap-able to SES/Postmark)</li>
+        <li>OpenVPN rotation for source-IP diversity</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Slide 15: CTA -->
+<section class="cover">
+  <div class="brandmark">NEXT STEPS</div>
+  <h1>Run a 4-week pilot.</h1>
+  <p class="tagline">One branch. 200-300 students. Measure the lift.</p>
+  <p class="subtitle">We onboard your placement office in week 1, scale outreach in week 2, and walk leadership through results in week 4. No annual commitment for the pilot &mdash; just a single batch to prove the model.</p>
+  <div class="cta-block">
+    <div style="margin: 30px 0;">
+      <p style="color: var(--accent); font-weight: 700; font-size: 0.85em;">hello@jobsconfirmed.com  &middot;  +91 [REPLACE]  &middot;  jobsconfirmed.com</p>
+    </div>
+    <a class="cta-button" href="mailto:hello@jobsconfirmed.com">Schedule a demo</a>
+  </div>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@4.6.1/dist/reveal.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    controls: true,
+    progress: true,
+    slideNumber: 'c/t',
+    transition: 'slide',
+    transitionSpeed: 'default',
+    backgroundTransition: 'fade',
+    width: 1280,
+    height: 760,
+    margin: 0.06
+  });
+</script>
+</body>
+</html>

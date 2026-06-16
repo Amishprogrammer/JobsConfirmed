@@ -2,34 +2,71 @@ const express = require("express");
 const dotenv = require("dotenv");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const compression = require("compression");
 const connectDB = require("./config/dbClient");
 const { connectRedis } = require("./config/redisClient");
-const path = require("path");
+const buildSecurityHeaders = require("./middleware/securityHeaders");
+const sanitizeRequest = require("./middleware/sanitize");
+const { globalLimiter, authLimiter, registrationLimiter, uploadLimiter } = require("./middleware/rateLimiter");
+const { notFoundHandler, globalErrorHandler } = require("./middleware/errorHandler");
 
 dotenv.config();
+
+const REQUIRED_ENV = ["JWT_SECRET", "MONGO_URI"];
+for (const key of REQUIRED_ENV) {
+  if (!process.env[key]) {
+    console.error(`[startup] Missing required env var: ${key}`);
+    process.exit(1);
+  }
+}
+
 connectDB();
 
 const app = express();
+
+app.disable("x-powered-by");
+app.set("trust proxy", process.env.TRUST_PROXY === "true" ? 1 : false);
+
+app.use(buildSecurityHeaders());
+
+const allowedOrigins = [
+  process.env.FRONTEND_URI,
+  process.env.FRONTEND_URI_LOCALHOST,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: [process.env.FRONTEND_URI, process.env.FRONTEND_URI_LOCALHOST],
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      return cb(new Error("CORS: origin not allowed"));
+    },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "Key"],
   })
 );
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+
+app.use(compression());
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
+app.use(sanitizeRequest);
+app.use(globalLimiter);
 
 (async () => {
-  await connectRedis();
+  try {
+    await connectRedis();
+  } catch (err) {
+    console.error("[redis] connection failed:", err.message);
+  }
 })();
 
-app.use("/health", (req, res) => {
-  res.status(200).send("Services are up and running!");
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok", uptime: process.uptime() });
 });
 
 const authRoutes = require("./routes/authRoutes");
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authLimiter, authRoutes);
 
 const collegeRoutes = require("./routes/collegeRoutes");
 app.use("/api/colleges", collegeRoutes);
@@ -71,10 +108,10 @@ const metricRoutes = require("./routes/metricRoutes");
 app.use("/api/metrics", metricRoutes);
 
 const fileRoutes = require("./routes/fileRoutes");
-app.use("/api/files", fileRoutes);
+app.use("/api/files", uploadLimiter, fileRoutes);
 
 const contactRequestRoutes = require("./routes/contactRequestRoutes");
-app.use("/api/contact-requests", contactRequestRoutes);
+app.use("/api/contact-requests", registrationLimiter, contactRequestRoutes);
 
 const pushSubscriptionRoutes = require("./routes/pushSubscriptionRoutes");
 app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
@@ -88,6 +125,28 @@ app.use("/api/permissions", permissionRoutes);
 const userRoutes = require("./routes/userRoutes");
 app.use("/api/users", userRoutes);
 
-const PORT = process.env.APPLICATION_PORT || 5000;
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+try {
+  const branchRoutes = require("./routes/branchRoutes");
+  app.use("/api/branches", branchRoutes);
+} catch (_) {
+  // Branches feature is optional — only mount if file exists.
+}
 
+app.use(notFoundHandler);
+app.use(globalErrorHandler);
+
+const PORT = process.env.APPLICATION_PORT || 5000;
+const server = app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT} (NODE_ENV=${process.env.NODE_ENV || "development"})`);
+});
+
+const shutdown = (signal) => {
+  console.log(`\n[${signal}] graceful shutdown initiated…`);
+  server.close(() => {
+    console.log("[shutdown] http server closed");
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

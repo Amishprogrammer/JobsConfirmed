@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JobsConfirmed - One Pager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1a1f2e;
+    --accent: #DEDA6A;
+    --muted: #6c7280;
+    --border: #d8dbe3;
+    --ink: #1a1f2e;
+    --soft: #f4f4f8;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Mulish', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 20px; color: var(--ink); background: #e9ebf0; }
+  .page { width: 210mm; min-height: 297mm; margin: 0 auto; background: white; padding: 18mm 16mm 16mm; box-shadow: 0 4px 24px rgba(0,0,0,0.1); }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--navy); padding-bottom: 12px; margin-bottom: 22px; }
+  .logo-block { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 44px; height: 44px; background: var(--navy); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; border-radius: 4px; letter-spacing: -1px; }
+  .brand { font-size: 22px; font-weight: 800; color: var(--navy); letter-spacing: -0.5px; }
+  .brand small { display: block; font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 1px; margin-top: 2px; }
+  .header-right { text-align: right; font-size: 10px; color: var(--muted); line-height: 1.5; }
+  h1 { font-size: 26px; font-weight: 800; margin: 0 0 8px; line-height: 1.15; letter-spacing: -0.8px; }
+  h1 .accent { background: var(--accent); padding: 0 6px; }
+  .tagline { font-size: 13px; color: var(--muted); margin: 0 0 22px; }
+  .section-label { font-size: 9px; font-weight: 800; letter-spacing: 2px; color: var(--accent); text-transform: uppercase; padding: 0 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .section-label span { background: var(--navy); color: var(--accent); padding: 3px 8px; border-radius: 2px; }
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+  .vp { background: var(--soft); padding: 14px; border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .vp h3 { margin: 0 0 6px; font-size: 13px; color: var(--navy); font-weight: 800; }
+  .vp p { margin: 0; font-size: 11px; line-height: 1.5; color: #333; }
+  .roi-section { background: var(--navy); color: #fff; padding: 16px 18px; border-radius: 4px; margin-bottom: 22px; }
+  .roi-section h2 { color: var(--accent); margin: 0 0 12px; font-size: 14px; letter-spacing: 1px; }
+  .roi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .roi-stat { text-align: center; padding: 8px; }
+  .roi-stat .n { font-size: 20px; font-weight: 800; color: var(--accent); display: block; }
+  .roi-stat .l { font-size: 9px; color: #c2c8d4; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .pricing { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+  .tier { border: 1px solid var(--border); border-radius: 4px; padding: 12px; }
+  .tier.featured { border-color: var(--navy); border-width: 2px; position: relative; }
+  .tier.featured::before { content: "POPULAR"; position: absolute; top: -8px; right: 10px; background: var(--accent); color: var(--navy); font-size: 8px; font-weight: 800; padding: 2px 8px; border-radius: 2px; letter-spacing: 1px; }
+  .tier h4 { margin: 0 0 4px; font-size: 12px; color: var(--navy); letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
+  .tier .price { font-size: 20px; font-weight: 800; color: var(--navy); margin: 4px 0 4px; }
+  .tier .price small { font-size: 11px; font-weight: 400; color: var(--muted); }
+  .tier .scope { font-size: 10px; color: var(--muted); margin: 0; }
+  .feature-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 10.5px; line-height: 1.7; margin-bottom: 22px; }
+  .feature-row .item { padding: 3px 0 3px 18px; position: relative; }
+  .feature-row .item::before { content: "✓"; position: absolute; left: 0; color: var(--navy); font-weight: 800; }
+  .pipeline-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 20px; }
+  .ps { background: var(--soft); padding: 10px; border-top: 3px solid var(--accent); border-radius: 0 0 4px 4px; }
+  .ps span { font-size: 8px; color: var(--muted); font-weight: 800; letter-spacing: 1px; }
+  .ps h4 { margin: 4px 0 4px; font-size: 12px; color: var(--navy); font-weight: 800; }
+  .ps p { margin: 0; font-size: 10px; color: #444; line-height: 1.4; }
+  .contact-block { background: var(--soft); padding: 14px 18px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .contact-block .who h4 { margin: 0 0 4px; font-size: 13px; color: var(--navy); font-weight: 800; }
+  .contact-block .who p { margin: 0; font-size: 11px; color: #444; }
+  .contact-block .ctas { font-size: 10px; color: var(--navy); line-height: 1.7; text-align: right; }
+  .contact-block .ctas strong { color: var(--navy); }
+  .footnote { text-align: center; font-size: 8px; color: var(--muted); margin-top: 14px; }
+  @media print {
+    body { background: white; padding: 0; }
+    .page { box-shadow: none; margin: 0; padding: 14mm; }
+    .roi-section { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="logo-block">
+      <div class="logo">JC</div>
+      <div class="brand">JobsConfirmed<small>FOR PLACEMENT CELLS</small></div>
+    </div>
+    <div class="header-right">
+      hello@jobsconfirmed.com<br>
+      jobsconfirmed.com<br>
+      +91 [REPLACE]
+    </div>
+  </div>
+
+  <h1>Place every student. <span class="accent">Not just the toppers.</span></h1>
+  <p class="tagline">An automated placement-acceleration platform for India's engineering colleges. Aggregates jobs across LinkedIn + Indeed + InstaHyre and runs referral outreach for every enrolled student.</p>
+
+  <div class="section-label"><span>HOW IT WORKS</span></div>
+  <div class="pipeline-strip">
+    <div class="ps"><span>STAGE 1</span><h4>Aggregate</h4><p>Scrape LinkedIn, Indeed, InstaHyre. Normalize + dedupe.</p></div>
+    <div class="ps"><span>STAGE 2</span><h4>Match</h4><p>Per-student keyword alerts, email + web push.</p></div>
+    <div class="ps"><span>STAGE 3</span><h4>Discover</h4><p>Find referrers by scanning LinkedIn employee activity.</p></div>
+    <div class="ps"><span>STAGE 4</span><h4>Outreach</h4><p>Connect, follow, DM with resume attached. Automatically.</p></div>
+  </div>
+
+  <div class="section-label"><span>WHY PLACEMENT OFFICERS BUY</span></div>
+  <div class="three-col">
+    <div class="vp">
+      <h3>Recover 120+ hours/month</h3>
+      <p>Manual outreach by your placement team becomes scheduled background work. One operator runs what previously took 3-5 staff. [ESTIMATE]</p>
+    </div>
+    <div class="vp">
+      <h3>10x outreach volume</h3>
+      <p>Multi-account LinkedIn outreach scales beyond what any single team can do manually, with per-account safety throttles built in.</p>
+    </div>
+    <div class="vp">
+      <h3>NIRF/NAAC-ready data</h3>
+      <p>Every job surfaced, every alert sent, every outreach attempt is logged. Date-range export to CSV/PDF for accreditation reports.</p>
+    </div>
+  </div>
+
+  <div class="roi-section">
+    <h2>THE MATH FOR A 1,500-STUDENT COLLEGE</h2>
+    <div class="roi-grid">
+      <div class="roi-stat"><span class="n">₹1.5L</span><div class="l">Silver tier / month</div></div>
+      <div class="roi-stat"><span class="n">~120 hrs</span><div class="l">Staff time recovered / mo</div></div>
+      <div class="roi-stat"><span class="n">10x</span><div class="l">Outreach volume vs manual</div></div>
+      <div class="roi-stat"><span class="n">4-6 wks</span><div class="l">First placement attribution</div></div>
+    </div>
+  </div>
+
+  <div class="section-label"><span>WHAT'S INCLUDED</span></div>
+  <div class="feature-row">
+    <div class="item">Job aggregation: LinkedIn + Indeed + InstaHyre</div>
+    <div class="item">Per-student keyword subscriptions</div>
+    <div class="item">Email + web push notifications</div>
+    <div class="item">Auto referral discovery on LinkedIn</div>
+    <div class="item">Connect / Follow / Message + resume attach</div>
+    <div class="item">Resume storage (MinIO, presigned URLs)</div>
+    <div class="item">College admin portal with RBAC</div>
+    <div class="item">Bulk student onboarding</div>
+    <div class="item">Per-student & per-branch analytics</div>
+    <div class="item">Audit logs + outreach history</div>
+    <div class="item">On-prem deployment available (Gold)</div>
+    <div class="item">Custom college home page (CKEditor)</div>
+  </div>
+
+  <div class="section-label"><span>PRICING</span></div>
+  <div class="pricing">
+    <div class="tier">
+      <h4>Bronze</h4>
+      <div class="price">₹1.25L<small>/mo</small></div>
+      <p class="scope">Up to 1,000 students<br>25 keyword subscriptions<br>Email support</p>
+    </div>
+    <div class="tier featured">
+      <h4>Silver</h4>
+      <div class="price">₹1.5L<small>/mo</small></div>
+      <p class="scope">Up to 1,500 students<br>25 keyword subscriptions<br>Priority support</p>
+    </div>
+    <div class="tier">
+      <h4>Gold</h4>
+      <div class="price">₹2L<small>/mo</small></div>
+      <p class="scope">Up to 2,000 students<br>On-prem option<br>Dedicated success manager</p>
+    </div>
+  </div>
+
+  <div class="contact-block">
+    <div class="who">
+      <h4>Run a 4-week pilot. One branch. Measure the lift.</h4>
+      <p>We onboard in week 1, scale outreach in week 2, walk leadership through results in week 4. No annual commitment for the pilot.</p>
+    </div>
+    <div class="ctas">
+      <strong>hello@jobsconfirmed.com</strong><br>
+      <strong>+91 [REPLACE]</strong><br>
+      jobsconfirmed.com
+    </div>
+  </div>
+
+  <p class="footnote">All currency in INR. Numbers marked [ESTIMATE] are illustrative pending pilot validation. JobsConfirmed Pvt Ltd &middot; 2026</p>
+</div>
+</body>
+</html>

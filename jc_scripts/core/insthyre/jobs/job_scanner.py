@@ -1,12 +1,9 @@
-from datetime import datetime, timedelta
-from bs4 import BeautifulSoup
 import time
 import random
 from jc_scripts.core.logger import log
-from jc_scripts.core.db import get_jc_collection, safe_insert, upsert
-from jc_scripts.core.insthyre.helpers.request_helpers import (get_session_with_retries, get_random_user_agent,
-    session_get_response, session_get_response_with_post_method)
-import pytz
+from jc_scripts.core.db import get_jc_collection, safe_insert
+from jc_scripts.core.insthyre.helpers.request_helpers import (
+    get_session_with_retries, get_random_user_agent, session_get_response)
 jc_keywords = get_jc_collection('jobsconfirmed', 'keywords')
 jc_jobs =  get_jc_collection('jobsconfirmed', 'jobs')
 jc_jobs_alerts = get_jc_collection('jobsconfirmed', 'jobalerts')
@@ -57,78 +54,200 @@ def generate_full_cookie(session, ga4_property="0PQL61K7YN", ua_property="UA-456
     cookie_string = f"csrftoken={csrftoken}; {gid}; {ga4}; {ga}; {gat}"
     return cookie_string
 
-def collect_job_links_to_db(keywords):
-    # session = get_session_with_retries()
-    replaced = False
-    for years in range(0, 40):
-        if years>0:
-            random_time = random.randint(600,1200)
-            time_now = datetime.now(pytz.timezone('Asia/Kolkata')) + timedelta(seconds=random_time)
-            log.info(f"Waiting for {random_time} seconds, will start at {time_now}")
-            session.close()
-            time.sleep(random_time)
-        base_url = f"https://www.instahyre.com"
-        search_url = f"https://www.instahyre.com/api/v1/job_search?company_size=0&isLandingPage=true&offset=0&job_type=0&years={years}"
-        next_link = 'hehe'
-        session = get_session_with_retries()
-        meta_data = {}
-        while next_link:
-            instahyre_headers['user-agent'] = get_random_user_agent()
-            instahyre_headers['referer'] = meta_data.get('previous','https://www.instahyre.com/search-jobs')
-            if next_link == 'hehe':
-                response, _ = session_get_response('instahyre', session, search_url, log, headers=instahyre_headers, tout=30,json_response=True, rate=1.18)
+def _detect_block(response, raw):
+    """
+    Best-effort block / rate-limit detection on the response.
+
+    `response` is the parsed JSON (dict) when json_response=True; `raw` is the
+    raw text/bytes if available. Returns a string status or None.
+    """
+    if not response and not raw:
+        return "empty_response"
+    blob = ""
+    if isinstance(response, dict):
+        blob = (response.get("detail", "") or response.get("error", "") or "").lower()
+    if raw:
+        try:
+            blob += " " + (raw[:2000].decode("utf-8", errors="ignore")
+                           if isinstance(raw, (bytes, bytearray)) else str(raw)[:2000])
+        except Exception:
+            pass
+    blob = blob.lower()
+    for marker in ("captcha", "cloudflare", "access denied", "blocked",
+                   "rate limit", "too many requests", "forbidden"):
+        if marker in blob:
+            return f"blocked:{marker}"
+    return None
+
+
+def scrape_one_year(session, year_bucket, max_pages, base_url="https://www.instahyre.com"):
+    """
+    Scrape a single experience-year bucket. Returns dict:
+      {pages_fetched, new_jobs, new_alerts, early_exit_reason}
+
+    Aborts and returns on first sign of block (HTTP 4xx via session helper, or
+    block markers in response body).
+    """
+    stats = {"pages": 0, "new_jobs": 0, "new_alerts": 0,
+             "early_exit": None, "blocked": False}
+    search_url = (f"https://www.instahyre.com/api/v1/job_search"
+                  f"?company_size=0&isLandingPage=true&offset=0"
+                  f"&job_type=0&years={year_bucket}")
+    next_link = 'hehe'
+    meta_data = {}
+
+    while next_link and stats["pages"] < max_pages:
+        instahyre_headers['user-agent'] = get_random_user_agent()
+        instahyre_headers['referer'] = meta_data.get('previous',
+                                                     'https://www.instahyre.com/search-jobs')
+        response, _ctype = session_get_response(
+            'instahyre', session, search_url, log,
+            headers=instahyre_headers, tout=30,
+            json_response=True, rate=1.18)
+
+        instahyre_headers['Cookie'] = generate_full_cookie(session)
+        instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")
+
+        blocked = _detect_block(response, None)
+        if blocked:
+            log.error(f"[insthyre] Block signal detected: {blocked}. Aborting year={year_bucket}.")
+            stats["blocked"] = True
+            stats["early_exit"] = blocked
+            break
+
+        if not isinstance(response, dict):
+            log.warning(f"[insthyre] non-dict response for year={year_bucket}; abort")
+            stats["early_exit"] = "non_dict_response"
+            break
+
+        meta_data = response.get('meta', {}) or {}
+        job_lists = response.get('objects', []) or []
+        stats["pages"] += 1
+
+        dup_streak = 20  # count down per page; 0 means "all on this page already in DB"
+        for job_details in job_lists:
+            job_doc = {
+                'job_title': job_details.get('title'),
+                'job_link': job_details.get('public_url'),
+                'location': job_details.get('locations'),
+                'source': 'Instahyre',
+                'company': job_details.get('employer', {}).get('company_name', '').lower(),
+            }
+            job_id = safe_insert(jc_jobs, {'job_link': job_doc['job_link']}, job_doc)
+            if not job_id:
+                dup_streak -= 1
+                existing = jc_jobs.find_one({'job_link': job_doc['job_link']})
+                if not existing:
+                    log.error(f"Insthyre job vanished post-insert: {job_doc.get('job_link')}")
+                    continue
+                job_id = existing.get('_id')
             else:
-                response, _ = session_get_response('instahyre', session, search_url, log, headers=instahyre_headers, tout=30,json_response=True, rate=1.18)
-            instahyre_headers['Cookie'] = generate_full_cookie(session)
-            instahyre_headers["x-csrftoken"] = session.cookies.get("csrftoken")
-            meta_data = response.get('meta',{})
-            job_lists = response.get('objects',[])
-            # log.info(f"Jobs for exp: {years} are :{job_lists}")
-            count = 20
-            for job_details in job_lists:
-                job_doc = {}
-                job_doc['job_title'] = job_details.get('title')
-                job_doc['job_link'] = job_details.get('public_url')
-                job_doc['location'] = job_details.get('locations')
-                job_doc['source'] = 'Instahyre'
-                job_doc['company'] = job_details.get('employer',{}).get('company_name','').lower()
-                job_id = safe_insert(jc_jobs,{'job_link':job_doc.get('job_link')}, job_doc)
-                if not job_id:
-                    count -= 1
-                    existing = jc_jobs.find_one({'job_link':job_doc.get('job_link')})
-                    if not existing:
-                        log.error(f"Insthyre job vanished post-insert: {job_doc.get('job_link')}")
-                        continue
-                    job_id = existing.get('_id')
-                for key in job_details.get('keywords',[]):
-                    keyword_doc = jc_keywords.find_one({'keyword':key.lower()})
-                    if keyword_doc:
-                        job_alert_doc = {}
-                        job_alert_doc['keyword'] = keyword_doc.get('_id')
-                        job_alert_doc['job'] = job_id
-                        job_alert_doc['experience'] = int(get_experience_key(years))
-                        if safe_insert(jc_jobs_alerts, job_alert_doc,job_alert_doc):
-                            log.info(f"Job alert: {job_alert_doc}")
-                    else:
-                        keyword_doc_id = safe_insert(jc_keywords,{'keyword':key.lower()},{'keyword':key.lower()})
-                        if keyword_doc_id:
-                            job_alert_doc = {}
-                            job_alert_doc['keyword'] = keyword_doc_id
-                            job_alert_doc['job'] = job_id
-                            job_alert_doc['experience'] = int(get_experience_key(years))
-                            if safe_insert(jc_jobs_alerts, job_alert_doc,job_alert_doc):
-                                log.info(f"Job alert: {job_alert_doc}")
-            if count == 0:
-                log.info(f"All jobs for exp: {years} are already in DB, moving to next experience level.")
-                break
-            if meta_data:
-                next_link = meta_data.get('next')
-                # if years == 12 and not replaced:
-                #     replaced = True
-                #     next_link = next_link.replace('&offset=20', '&offset=780')
-                if next_link:
-                    search_url = base_url + next_link
+                stats["new_jobs"] += 1
+
+            for key in job_details.get('keywords', []):
+                kw_lower = (key or "").lower().strip()
+                if not kw_lower:
+                    continue
+                keyword_doc = jc_keywords.find_one({'keyword': kw_lower})
+                kid = keyword_doc.get('_id') if keyword_doc else safe_insert(
+                    jc_keywords, {'keyword': kw_lower}, {'keyword': kw_lower})
+                if not kid:
+                    continue
+                alert = {'keyword': kid, 'job': job_id,
+                         'experience': int(get_experience_key(year_bucket) or 0)}
+                if safe_insert(jc_jobs_alerts, alert, alert):
+                    stats["new_alerts"] += 1
+
+        if dup_streak == 0:
+            log.info(f"[insthyre] year={year_bucket} fully covered (all 20 dup on page); break")
+            stats["early_exit"] = "all_dup"
+            break
+
+        next_link = (meta_data or {}).get('next')
+        if not next_link:
+            stats["early_exit"] = "no_next_link"
+            break
+        search_url = base_url + next_link
+
+    if stats["pages"] >= max_pages and not stats["early_exit"]:
+        stats["early_exit"] = "max_pages_cap"
+
+    return stats
+
+
+def collect_job_links_to_db(year_start=0, year_end=39, max_pages_per_year=5,
+                            inter_year_sleep_range=(0, 0)):
+    """
+    Scrape a range of year buckets [year_start..year_end] inclusive, capped at
+    `max_pages_per_year` per year and with optional jittered inter-year sleep
+    (default 0 — assume cron schedules separate fires).
+
+    Aborts immediately on block detection in any year.
+    """
+    overall = {"years_scraped": 0, "new_jobs": 0, "new_alerts": 0,
+               "blocked": False, "block_year": None}
+    session = get_session_with_retries()
+    for year_bucket in range(year_start, year_end + 1):
+        if overall["years_scraped"] > 0 and inter_year_sleep_range[1] > 0:
+            wait_s = random.randint(*inter_year_sleep_range)
+            log.info(f"[insthyre] inter-year sleep {wait_s}s")
+            time.sleep(wait_s)
+
+        log.info(f"[insthyre] === scraping year_bucket={year_bucket} "
+                 f"(max_pages={max_pages_per_year}) ===")
+        s = scrape_one_year(session, year_bucket, max_pages_per_year)
+        overall["years_scraped"] += 1
+        overall["new_jobs"] += s["new_jobs"]
+        overall["new_alerts"] += s["new_alerts"]
+
+        log.info(f"[insthyre] year={year_bucket} done: pages={s['pages']} "
+                 f"new_jobs={s['new_jobs']} new_alerts={s['new_alerts']} "
+                 f"exit={s['early_exit']}")
+
+        if s["blocked"]:
+            overall["blocked"] = True
+            overall["block_year"] = year_bucket
+            log.error(f"[insthyre] ABORT — block detected at year={year_bucket}; "
+                      "leaving remaining years for next cron fire.")
+            break
+
+    try:
+        session.close()
+    except Exception:
+        pass
+
+    log.info(f"[insthyre] === RUN COMPLETE: {overall} ===")
+    return overall
+
+
+def _parser():
+    import argparse
+    p = argparse.ArgumentParser(description="Instahyre job scraper (rate-limited)")
+    p.add_argument("--years", default="0-39",
+                   help="Year bucket range, inclusive (e.g. '0-5' or '7-12'). "
+                        "Default '0-39' covers everything.")
+    p.add_argument("--max-pages-per-year", type=int, default=5,
+                   help="Hard cap on pages fetched per year (default 5)")
+    p.add_argument("--inter-year-sleep", type=int, default=0,
+                   help="Max seconds to sleep between year buckets. "
+                        "Default 0 — cron handles spacing; safer.")
+    return p
 
 
 if __name__ == "__main__":
-    collect_job_links_to_db(keywords="sales")
+    args = _parser().parse_args()
+    try:
+        start, end = (int(x) for x in args.years.split("-"))
+    except Exception:
+        log.error(f"Invalid --years {args.years!r}; expected 'N-M'")
+        raise SystemExit(2)
+    if start < 0 or end > 39 or start > end:
+        log.error(f"--years out of range: {start}-{end}")
+        raise SystemExit(2)
+
+    sleep_range = (0, args.inter_year_sleep) if args.inter_year_sleep else (0, 0)
+    collect_job_links_to_db(
+        year_start=start, year_end=end,
+        max_pages_per_year=args.max_pages_per_year,
+        inter_year_sleep_range=sleep_range,
+    )

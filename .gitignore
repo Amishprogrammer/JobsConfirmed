@@ -5,6 +5,8 @@ app.log
 app.log.*
 *.env
 .env*
+!.env.example
+!**/.env.example
 
 # virtualenvs — machine-specific, reproducible from requirements.txt
 .venv/

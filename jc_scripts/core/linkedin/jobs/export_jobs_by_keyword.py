@@ -633,6 +633,12 @@ def parse_args():
     ap.add_argument("--headless", action="store_true", default=False)
     ap.add_argument("--debug-dir", default="",
                     help="If set, dump page.html + screenshot + url.txt per search-results page here.")
+    ap.add_argument("--email-to", default="",
+                    help="Comma-separated recipient list. If set, the produced "
+                         ".xlsx is emailed to these addresses as an attachment.")
+    ap.add_argument("--email-subject", default="",
+                    help="Override email subject. Default: auto-generated from "
+                         "keyword + experience + date.")
     return ap.parse_args()
 
 
@@ -656,6 +662,38 @@ def main():
             posted_within=args.posted_within,
         )
         write_xlsx(rows, args.output, args.keyword)
+
+        # Optional: email the xlsx to one or more recipients
+        if args.email_to:
+            recipients = [e.strip() for e in args.email_to.split(",") if e.strip()]
+            if recipients:
+                from datetime import datetime
+                from jc_scripts.core.global_helpers.mailers import send_email_with_attachment
+                today = datetime.now().strftime("%Y-%m-%d")
+                exp_label = (",".join(str(x) for x in levels)) if levels else "any"
+                subject = args.email_subject or (
+                    f"LinkedIn jobs · {args.keyword} · exp {exp_label} · {today}"
+                )
+                body = (
+                    f"Daily LinkedIn jobs export.\n\n"
+                    f"  Keyword:    {args.keyword}\n"
+                    f"  Experience: {exp_label}\n"
+                    f"  Rows:       {len(rows)}\n"
+                    f"  Window:     {args.posted_within or 'any'}\n"
+                    f"  Date:       {today}\n\n"
+                    f"Sheet attached.\n"
+                )
+                out_path = os.path.expanduser(args.output)
+                ok = send_email_with_attachment(
+                    to_emails=recipients,
+                    subject=subject,
+                    body=body,
+                    attachments=[out_path],
+                )
+                if not ok:
+                    log.error(f"Email send failed for {recipients}")
+                else:
+                    log.info(f"Mailed xlsx to: {', '.join(recipients)}")
     finally:
         try:
             driver.quit()

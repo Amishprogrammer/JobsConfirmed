@@ -1,164 +1,137 @@
 import React from "react";
-import { Container, Row, Col, Card, Button } from "react-bootstrap";
+import { Container, Row, Col, Button } from "react-bootstrap";
 import { FaCheck } from "react-icons/fa";
 
-export default function PricingCards() {
-  const plansOverStudents = [
-    {
-      title: "Bronze",
-      price: "1.25 Lakh/Mo",
-      features: [
-        "Manage up to 1,000 students",
-        "Track up to 25 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(205,127,50)",
-    },
-    {
-      title: "Silver",
-      price: "1.75 Lakh/Mo",
-      features: [
-        "Manage up to 1,500 students",
-        "Track up to 25 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(192,192,192)",
-    },
-    {
-      title: "Gold",
-      price: "2.00 Lakh/Mo",
-      features: [
-        "Manage up to 2,000 students",
-        "Track up to 25 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(255,215,0)",
-    },
-  ];
+const PLANS = [
+  {
+    id: "bronze",
+    title: "Bronze",
+    price: "1.25",
+    cadence: "Lakh/mo",
+    summary: "For small placement cells getting started.",
+    features: [
+      "Up to 1,000 students",
+      "Track 25 keywords",
+      "Basic analytics dashboard",
+      "Email support",
+    ],
+    cta: { label: "Get Started", to: "/contact" },
+    featured: false,
+  },
+  {
+    id: "silver",
+    title: "Silver",
+    price: "1.50",
+    cadence: "Lakh/mo",
+    summary: "Best for established cells running active placements.",
+    features: [
+      "Up to 1,500 students",
+      "Track 25 keywords",
+      "Advanced analytics",
+      "Branch-level dashboards",
+      "Priority email support",
+    ],
+    cta: { label: "Talk to Sales", to: "/contact" },
+    featured: true,
+  },
+  {
+    id: "gold",
+    title: "Gold",
+    price: "2.00",
+    cadence: "Lakh/mo",
+    summary: "For tier-1 institutes with scale and compliance needs.",
+    features: [
+      "Up to 2,000 students",
+      "Track 25 keywords",
+      "Everything in Silver",
+      "SLA-backed support",
+      "Dedicated success manager",
+      "On-prem deployment option",
+    ],
+    cta: { label: "Request Pricing", to: "/contact" },
+    featured: false,
+  },
+];
 
-  const plansOverKeywords = [
-    {
-      title: "Bronze",
-      price: "1.25 Lakh/Mo",
-      features: [
-        "Manage up to 1,000 students",
-        "Track up to 25 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(205,127,50)",
-    },
-    {
-      title: "Silver",
-      price: "2.00 Lakh/Mo",
-      features: [
-        "Manage up to 1,000 students",
-        "Track up to 50 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(192,192,192)",
-    },
-    {
-      title: "Gold",
-      price: "2.50 Lakh/Mo",
-      features: [
-        "Manage up to 1,000 students",
-        "Track up to 75 keywords",
-        "Analytics dashboard",
-        "Specialized weekly and monthly reports",
-      ],
-      buttonText: "Get Started",
-      borderColor: "rgb(255,215,0)",
-    },
-  ];
-
+function PlanCard({ plan }) {
   return (
-    <div style={{ backgroundColor: "#282E3F" }}>
-      <Container className="px-5 py-5">
-        <h2 className="text-center mb-4 text-white">
-          Our Pricing Plans - Over #Students
-        </h2>
-        <Row className="g-4">
-          {plansOverStudents.map((plan, idx) => (
-            <Col key={idx} md={4}>
-              <Card
-                className="h-100 text-center p-3 text-white"
-                style={{
-                  border: "10px solid " + plan.borderColor, // solid border
-                  borderRadius: "0px",
-                  backgroundColor: "#282E3F",
-                }}
-              >
-                <Card.Body>
-                  <Card.Title className="mb-3">{plan.title}</Card.Title>
-                  <Card.Subtitle className="mb-3 fs-3">
-                    {plan.price}
-                  </Card.Subtitle>
-                  <ul className="list-unstyled mb-4">
-                    {plan.features.map((feature, i) => (
-                      <li key={i}><FaCheck /> {feature}</li>
-                    ))}
-                  </ul>
-                  <Button
-                    className="btn-outline-light"
-                    style={{ backgroundColor: "#282E3F" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = "#fff")}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = "#fff")}
-                  >
-                    {plan.buttonText}
-                  </Button>
-                </Card.Body>
-              </Card>
-            </Col>
-          ))}
-        </Row>
-        <h2 className="text-center mt-5 text-white">
-          Our Pricing Plans - Over #Keywords
-        </h2>
-        <Row className="g-4 mt-4">
-          {plansOverKeywords.map((plan, idx) => (
-            <Col key={idx} md={4}>
-              <Card
-                className="h-100 text-center p-3 text-white"
-                style={{
-                  border: "10px solid " + plan.borderColor, // solid border
-                  borderRadius: "0px",
-                  backgroundColor: "#282E3F",
-                }}
-              >
-                <Card.Body>
-                  <Card.Title className="mb-3">{plan.title}</Card.Title>
-                  <Card.Subtitle className="mb-3 fs-3">
-                    {plan.price}
-                  </Card.Subtitle>
-                  <ul className="list-unstyled mb-4">
-                    {plan.features.map((feature, i) => (
-                      <li key={i}><FaCheck /> {feature}</li>
-                    ))}
-                  </ul>
-                  <Button
-                    className="btn-outline-light"
-                    style={{ backgroundColor: "#282E3F" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = "#fff")}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = "#fff")}
-                  >
-                    {plan.buttonText}
-                  </Button>
-                </Card.Body>
-              </Card>
-            </Col>
-          ))}
-        </Row>
-      </Container>
+    <div className={`jc-pricing-card ${plan.featured ? "is-featured" : ""}`}>
+      {plan.featured ? (
+        <span className="jc-pricing-badge">Most popular</span>
+      ) : null}
+      <h3 className="fw-bold mb-1" style={{ color: "var(--jc-navy)" }}>
+        {plan.title}
+      </h3>
+      <p className="text-secondary mb-3" style={{ minHeight: 48 }}>
+        {plan.summary}
+      </p>
+      <div className="d-flex align-items-baseline mb-4">
+        <span
+          className="fw-bold"
+          style={{ fontSize: "2.5rem", color: "var(--jc-text)", lineHeight: 1 }}
+        >
+          ₹{plan.price}
+        </span>
+        <span className="ms-2 text-secondary">{plan.cadence}</span>
+      </div>
+      <ul className="list-unstyled mb-4">
+        {plan.features.map((f) => (
+          <li key={f} className="d-flex align-items-start mb-2">
+            <span
+              className="me-2"
+              style={{
+                color: "var(--jc-accent-dark)",
+                marginTop: 4,
+                flexShrink: 0,
+              }}
+            >
+              <FaCheck />
+            </span>
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+      <Button
+        href={plan.cta.to}
+        className={plan.featured ? "jc-btn-primary w-100" : "jc-btn-outline-dark w-100"}
+      >
+        {plan.cta.label}
+      </Button>
     </div>
+  );
+}
+
+export default function PricingCards() {
+  return (
+    <section
+      id="pricing"
+      className="jc-section-pad"
+      style={{ background: "var(--jc-neutral-soft)" }}
+    >
+      <Container>
+        <div className="text-center mb-5">
+          <span className="jc-eyebrow">Pricing</span>
+          <h2 className="jc-section-title">Plans that scale with your cell</h2>
+          <p className="jc-section-subtitle">
+            Annual contracts. Billed monthly. All plans include onboarding,
+            integrations, and audit-ready logs.
+          </p>
+        </div>
+        <Row className="g-4 align-items-stretch">
+          {PLANS.map((plan) => (
+            <Col xs={12} md={6} lg={4} key={plan.id}>
+              <PlanCard plan={plan} />
+            </Col>
+          ))}
+        </Row>
+        <p className="text-center text-secondary mt-4 mb-0 small">
+          Need something custom?{" "}
+          <a href="/contact" style={{ color: "var(--jc-navy)", fontWeight: 600 }}>
+            Reach out
+          </a>{" "}
+          and we'll tailor a plan to your cell.
+        </p>
+      </Container>
+    </section>
   );
 }
