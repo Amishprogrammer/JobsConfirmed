@@ -22,7 +22,10 @@ export async function apiFetch(url, options = {}) {
       "You have been logged out due to account changes. Please login again."
     ) {
       logoutUser(BACKEND_API_URL);
-      return;
+      // logoutUser navigates away (window.location.href = "/"). Return a
+      // never-resolving promise so callers awaiting res.json()/res.ok never
+      // dereference undefined before the redirect fires.
+      return new Promise(() => {});
     }
 
     // Return actual response so caller can do response.json()

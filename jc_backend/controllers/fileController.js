@@ -1,6 +1,7 @@
 const os = require("os");
 const { s3, uploadFile, getFile } = require("../service/uploadService");
 const Document = require("../models/Document");
+const { ensureSameCollege } = require("../middleware/ownership");
 const {  } = require("@aws-sdk/client-s3");
 
 function getLocalIP() {
@@ -29,6 +30,8 @@ exports.uploadFileHandler = async (req, res) => {
       mimeType,
       size: buffer.length,
       storageBucket: process.env.MINIO_BUCKET_NAME || "jobsconfirmed",
+      owner: req.user?.dbUser?._id,
+      college: req.user?.dbUser?.college,
     });
     await document.save();
 
@@ -47,6 +50,28 @@ exports.getFileHandler = async (req, res) => {
     if (!document) {
       return res.status(404).json({ error: "File not found" });
     }
+
+    // Object-level authorization: ensure the caller may read this document.
+    const callerId = req.user?.dbUser?._id;
+    const isAdmin = req.user?.role === "admin";
+    const isLegacy = !document.owner && !document.college; // pre-ownership docs
+    const isOwner =
+      Boolean(document.owner) &&
+      Boolean(callerId) &&
+      String(document.owner) === String(callerId);
+    const isSameCollege =
+      Boolean(document.college) && ensureSameCollege(req, document.college);
+
+    if (isLegacy) {
+      console.warn(
+        `getFileHandler: serving legacy document ${documentId} with no owner/college (access not restricted)`
+      );
+    }
+
+    if (!isAdmin && !isLegacy && !isOwner && !isSameCollege) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
     const data = await getFile(document.storageBucket, document.key);
     res.setHeader("Content-Type", document.mimeType);
     res.setHeader("Content-Disposition", `inline; filename="${document.filename}"`);

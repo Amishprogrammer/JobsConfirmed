@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import DOMPurify from "dompurify";
 import TextEditor from "./TextEditor";
 import "../assets/css/editor-style.css";
 import { apiFetch } from "../utils/APIFetcher";
@@ -61,6 +62,10 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role, colleg
     }
   };
 
+  // Sanitize server-fetched HTML before rendering (defense-in-depth against stored XSS).
+  // DOMPurify's default config preserves normal rich-text formatting tags.
+  const sanitizedContent = useMemo(() => DOMPurify.sanitize(content), [content]);
+
   if (loading) return <div>Loading...</div>;
 
   return (
@@ -101,7 +106,7 @@ export default function HomeEditor({ token, BACKEND_API_URL, email, role, colleg
       )}
 
       <div className="p-3 rounded mt-3 editor-content" style={{ backgroundColor: "#EBECF2" }}>
-        <div dangerouslySetInnerHTML={{ __html: content }} />
+        <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
       </div>
     </div>
   );

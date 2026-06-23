@@ -31,6 +31,8 @@ export default function AlertsFilter({
       platform: "",
       experience: "",
       duration: "",
+      from: "",
+      to: "",
     });
   };
 
@@ -101,8 +103,15 @@ export default function AlertsFilter({
               <Form.Label>Duration</Form.Label>
               <Form.Select
                 value={alertsFilters.duration || ""}
+                disabled={Boolean(alertsFilters.from || alertsFilters.to)}
                 onChange={(e) =>
-                  setAlertsFilters((prev) => ({ ...prev, duration: e.target.value }))
+                  // Picking a preset clears any custom range.
+                  setAlertsFilters((prev) => ({
+                    ...prev,
+                    duration: e.target.value,
+                    from: "",
+                    to: "",
+                  }))
                 }
               >
                 <option value="">Select Duration</option>
@@ -112,6 +121,56 @@ export default function AlertsFilter({
                 <option value="12hr">Last 12 hours</option>
                 <option value="24hr">Last 24 hours</option>
               </Form.Select>
+            </Form.Group>
+
+            <Form.Group className="mb-2">
+              <Form.Label>Custom range</Form.Label>
+              <div className="text-muted small mb-2">
+                Overrides the preset duration when set.
+              </div>
+              <div className="d-flex gap-2">
+                <div className="flex-fill">
+                  <Form.Label className="small mb-1">From</Form.Label>
+                  <Form.Control
+                    type="datetime-local"
+                    value={alertsFilters.from || ""}
+                    max={alertsFilters.to || undefined}
+                    onChange={(e) =>
+                      setAlertsFilters((prev) => ({
+                        ...prev,
+                        from: e.target.value,
+                        duration: "",
+                      }))
+                    }
+                  />
+                </div>
+                <div className="flex-fill">
+                  <Form.Label className="small mb-1">To</Form.Label>
+                  <Form.Control
+                    type="datetime-local"
+                    value={alertsFilters.to || ""}
+                    min={alertsFilters.from || undefined}
+                    onChange={(e) =>
+                      setAlertsFilters((prev) => ({
+                        ...prev,
+                        to: e.target.value,
+                        duration: "",
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+              {(alertsFilters.from || alertsFilters.to) && (
+                <Button
+                  variant="link"
+                  className="p-0 mt-2 text-decoration-none"
+                  onClick={() =>
+                    setAlertsFilters((prev) => ({ ...prev, from: "", to: "" }))
+                  }
+                >
+                  Clear range
+                </Button>
+              )}
             </Form.Group>
           </Form>
         </Modal.Body>

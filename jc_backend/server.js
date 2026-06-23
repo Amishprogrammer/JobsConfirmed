@@ -116,8 +116,8 @@ app.use("/api/contact-requests", registrationLimiter, contactRequestRoutes);
 const pushSubscriptionRoutes = require("./routes/pushSubscriptionRoutes");
 app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
 
-const keyRoutes = require("./routes/keyRoutes");
-app.use("/api/keys", keyRoutes);
+// NOTE: /api/keys (get-public-key) was removed — it shipped a symmetric AES key
+// to any authenticated client. LinkedIn credentials are now encrypted server-side.
 
 const permissionRoutes = require("./routes/permissionRoutes");
 app.use("/api/permissions", permissionRoutes);

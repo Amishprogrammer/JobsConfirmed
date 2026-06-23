@@ -1,9 +1,12 @@
+"use strict";
+
 const mongoose = require("mongoose");
 const Keyword = require("../models/Keyword");
 const KeywordCollegeRelation = require("../models/KeywordCollegeRelation");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const College = require("../models/College");
+const { ensureSameCollege } = require("../middleware/ownership");
 
 const getKeywordLimitForCollege = async (collegeId) => {
   const college = await College.findById(collegeId);
@@ -20,7 +23,11 @@ exports.createKeyword = async (req, res) => {
       .status(400)
       .json({ message: "Keyword and collegeId are required" });
     }
-    
+
+    if (!ensureSameCollege(req, collegeId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
     // Find if keyword already exists
     let existingKeyword = await Keyword.findOne({ keyword: keyword });
     
@@ -73,6 +80,9 @@ exports.getKeywordsByCollege = async (req, res) => {
     if (!collegeId) {
       return res.status(400).json({ message: "collegeId is required" });
     }
+    if (!ensureSameCollege(req, collegeId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     // populate keyword details in a single query
     const relations = await KeywordCollegeRelation.find({ college: collegeId })
       .populate("keyword")
@@ -97,9 +107,12 @@ exports.getSubscribedKeywordsByStudent = async (req, res) => {
     if (!collegeId) {
       return res.status(400).json({ message: "collegeId is required" });
     }
+    if (!ensureSameCollege(req, collegeId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
 
-    role = req.user.role;
-    email = req.user.email;
+    const role = req.user.role;
+    const email = req.user.email;
 
     let subscribed_keywords = [];
     if (role === "student") {
@@ -150,9 +163,12 @@ exports.getUnsubscribedKeywordsByStudent = async (req, res) => {
     if (!collegeId) {
       return res.status(400).json({ message: "collegeId is required" });
     }
+    if (!ensureSameCollege(req, collegeId)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
 
-    role = req.user.role;
-    email = req.user.email;
+    const role = req.user.role;
+    const email = req.user.email;
 
     let subscribed_keywords = [];
     if (role === "student") {
@@ -212,6 +228,9 @@ exports.deleteSubscribedKeyword = async (req, res) => {
       return res
         .status(400)
         .json({ message: "collegeId and keywordId are required" });
+    }
+    if (!ensureSameCollege(req, collegeId)) {
+      return res.status(403).json({ message: "Forbidden" });
     }
 
     const existingRelation = await KeywordCollegeRelation.findOne({

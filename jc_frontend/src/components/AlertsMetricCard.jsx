@@ -8,32 +8,44 @@ export default function AlertMetricCard({
   email,
   token,
   setAlertsFilters,
-  alertsFilters,
 }) {
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [linkedInClicked, setLinkedInClicked] = useState(false);
   const [instahyreClicked, setInstahyreClicked] = useState(false);
   const [indeedClicked, setIndeedClicked] = useState(false);
   const [todaysClicked, setTodaysClicked] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
     fetch(`${BACKEND_API_URL}/api/metrics/${keywordId}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Key: JSON.stringify({ email: email, role: role }),
       },
     })
-      .then((res) => res.json())
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Metrics request failed (${res.status})`);
+        return res.json();
+      })
       .then((data) => {
+        if (cancelled) return;
         setMetrics(data);
         setLoading(false);
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("Failed to load metrics", err);
+        setError(true);
         setLoading(false);
       });
-  }, [keywordId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [keywordId, BACKEND_API_URL, token, email, role]);
 
   if (loading) {
     return (
@@ -43,15 +55,13 @@ export default function AlertMetricCard({
     );
   }
 
-// useEffect(() => {
-//   const { platform, duration, experience } = alertsFilters || {};
-
-//   setLinkedInClicked(platform === "LinkedIn" && duration === "1hr" && !experience);
-//   setInstahyreClicked(platform === "Instahyre" && duration === "1hr" && !experience);
-//   setIndeedClicked(platform === "Indeed" && duration === "1hr" && !experience);
-//   setTodaysClicked(duration === "24hr" && !platform && !experience);
-
-// }, []);
+  if (error || !metrics) {
+    return (
+      <div className="text-center text-muted small mb-3">
+        Metrics are unavailable right now.
+      </div>
+    );
+  }
 
   const setLinkedInClickedWrapper = (value) => {
     if (indeedClicked) setIndeedClicked(false);
