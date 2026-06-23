@@ -1,9 +1,10 @@
 const express = require("express");
 const { addRelation, getRelations } =  require("../controllers/relationController.js");
+const validateAuth = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.post("/", addRelation);    // Subscribe keyword to college
-router.get("/", getRelations);    // List relations
+router.post("/", validateAuth, addRelation);    // Subscribe keyword to college
+router.get("/", validateAuth, getRelations);    // List relations
 
 module.exports = router;

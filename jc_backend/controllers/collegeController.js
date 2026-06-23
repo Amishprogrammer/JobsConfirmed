@@ -7,7 +7,67 @@ const CollegeHomeContent = require("../models/CollegeHomeContent");
 const Permission = require("../models/Permission");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const sanitizeHtml = require("sanitize-html");
 const { sendAccountVerificationEmail } = require("../service/emailService");
+const { ensureSameCollege } = require("../middleware/ownership");
+
+// Allowlist for CKEditor rich-text home content. Permits common formatting,
+// links, images, tables, and inline style on span/div (font/color), while
+// stripping scripts, styles, iframes/objects/embeds, on* handlers, and
+// javascript: URLs to block stored XSS at the source.
+const HOME_CONTENT_SANITIZE_CONFIG = {
+  allowedTags: [
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    "p", "br", "hr", "span", "div",
+    "strong", "b", "em", "i", "u", "s", "strike", "sub", "sup",
+    "ul", "ol", "li",
+    "a", "img",
+    "blockquote", "pre", "code",
+    "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col",
+    "figure", "figcaption",
+  ],
+  allowedAttributes: {
+    a: ["href", "name", "target", "rel", "title"],
+    img: ["src", "alt", "title", "width", "height"],
+    span: ["style", "class"],
+    div: ["style", "class"],
+    p: ["style", "class"],
+    td: ["style", "class", "colspan", "rowspan"],
+    th: ["style", "class", "colspan", "rowspan"],
+    table: ["style", "class", "border", "cellpadding", "cellspacing"],
+    col: ["style", "span", "width"],
+    figure: ["style", "class"],
+    "*": ["style", "class"],
+  },
+  // Restrict which CSS properties may appear in style attributes.
+  allowedStyles: {
+    "*": {
+      color: [/.*/],
+      "background-color": [/.*/],
+      "font-size": [/.*/],
+      "font-family": [/.*/],
+      "font-weight": [/.*/],
+      "font-style": [/.*/],
+      "text-align": [/.*/],
+      "text-decoration": [/.*/],
+      "line-height": [/.*/],
+      width: [/.*/],
+      height: [/.*/],
+      "border-color": [/.*/],
+      "border-width": [/.*/],
+      "border-style": [/.*/],
+    },
+  },
+  allowedSchemes: ["http", "https", "mailto", "tel"],
+  allowedSchemesByTag: {
+    img: ["http", "https", "data"],
+  },
+  // Force safe rel on links that open new tabs; drop unknown/empty tags.
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }, true),
+  },
+  disallowedTagsMode: "discard",
+};
 
 exports.getCollegeNames = async (req, res) => {
   try {
@@ -117,6 +177,9 @@ exports.registerCollege = async (req, res) => {
 exports.getHomeContent = async (req, res) => {
   try {
     const { college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const homeContent = await CollegeHomeContent.findOne({
       college: new mongoose.Types.ObjectId(college_id),
     });
@@ -138,10 +201,17 @@ exports.saveHomeContent = async (req, res) => {
     if (role !== "college") {
       return res.status(403).json({ message: "Not authorized to access this resource" });
     }
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    // Sanitize rich-text HTML before persisting to prevent stored XSS, since
+    // this content is later rendered via dangerouslySetInnerHTML on the client.
+    const safeContent = sanitizeHtml(content || "", HOME_CONTENT_SANITIZE_CONFIG);
 
     const homeContent = await CollegeHomeContent.findOneAndUpdate(
       { college: new mongoose.Types.ObjectId(college_id) },
-      { content },
+      { content: safeContent },
       { new: true, upsert: true }
     );
 

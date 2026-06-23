@@ -7,6 +7,8 @@ const documentSchema = new mongoose.Schema(
     mimeType: { type: String, required: true },
     size: { type: Number, required: true }, // in bytes
     storageBucket: { type: String, required: true }, // bucket name
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, // optional: uploader
+    college: { type: mongoose.Schema.Types.ObjectId, ref: "College" }, // optional: tenant
   },
   { timestamps: true } // adds createdAt and updatedAt
 );

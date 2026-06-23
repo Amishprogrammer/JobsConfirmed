@@ -24,35 +24,45 @@ exports.getViewedJobs = async (req, res) => {
     const limitNum = parseInt(limit, 10) || 10;
     const skip = (pageNum - 1) * limitNum;
 
-    let history = await JobClick.find({
+    // JobClick is an append-only event log (one row per click), so dedupe to one
+    // entry per jobAlert here — keeping the most recent click — and paginate that
+    // distinct set. Orphaned clicks (job/jobAlert deleted) are dropped via $unwind.
+    // The page data and the total are computed by a single $facet over the SAME
+    // joined pipeline so the count never disagrees with what is renderable.
+    const pre = [
+      { $match: { user: userId } },
+      { $sort: { clickedAt: -1 } },
+      { $group: { _id: "$jobAlert", job: { $first: "$job" }, clickedAt: { $first: "$clickedAt" } } },
+      { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "job" } },
+      { $unwind: "$job" },
+      { $lookup: { from: "jobalerts", localField: "_id", foreignField: "_id", as: "jobAlert" } },
+      { $unwind: "$jobAlert" },
+    ];
+
+    const [result] = await JobClick.aggregate([
+      ...pre,
+      {
+        $facet: {
+          data: [{ $sort: { clickedAt: -1 } }, { $skip: skip }, { $limit: limitNum }],
+          totalCount: [{ $count: "count" }],
+        },
+      },
+    ]);
+
+    const viewedJobs = result?.data || [];
+    const total = result?.totalCount?.[0]?.count || 0;
+
+    const alertIds = viewedJobs.map((a) => a._id);
+    const bookmarks = await Bookmark.find({
+      jobAlert: { $in: alertIds },
       user: userId,
-    })
-      .populate("job")
-      .populate("jobAlert")
-      .sort({ clickedAt: -1 })
-      .skip(skip)
-      .limit(limitNum)
-      .exec();
+    }).select("jobAlert");
+    const bookmarkedAlertIds = new Set(bookmarks.map((b) => b.jobAlert.toString()));
 
-    const alertIds = history.map((a) => a.jobAlert._id);
-
-    let bookmarks = await Bookmark.find({
-        jobAlert: { $in: alertIds },
-        user: userId,
-      }).select("jobAlert");
-
-    const bookmarkedAlertIds = bookmarks.map((b) => b.jobAlert.toString());
-    // Add `isBookmarked` field to each viewed job
-    history = history.map((viewedJob) => ({
-      ...viewedJob.toObject(),
-      isBookmarked: bookmarkedAlertIds.includes(
-        viewedJob.jobAlert._id.toString()
-      ),
+    const history = viewedJobs.map((viewedJob) => ({
+      ...viewedJob,
+      isBookmarked: bookmarkedAlertIds.has(viewedJob._id.toString()),
     }));
-
-    const total = await JobClick.countDocuments({
-      user: userId,
-    });
 
     res.status(200).json({
       page: pageNum,

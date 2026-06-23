@@ -10,22 +10,65 @@ const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
 const LinkedInCreds = require("../models/LinkedInCreds");
 const Permission = require("../models/Permission");
+const { ensureSameCollege } = require("../middleware/ownership");
 const crypto = require("crypto");
 
-// AES Decryption function
-function decryptAES(cipherBase64, ivBase64, base64Key, authTagBase64) {
-  if (!cipherBase64 || !ivBase64 || !base64Key || !authTagBase64) {
+// Fields a college/admin may edit on a Student via updateStudentDetails.
+// Deliberately excludes user, college, subscribed_keywords and anything that
+// could re-point ownership or escalate access.
+const STUDENT_EDITABLE_FIELDS = [
+  "name",
+  "experience_level",
+  "branch",
+  "linkedin_url",
+  "portfolio_url",
+  "graduation_year",
+  "resume_url",
+  "comments",
+  "placement_status",
+  "placement_company",
+  "placement_role",
+  "placement_package_lpa",
+  "placement_date",
+];
+
+// Server-side AES-256-GCM encryption for secrets at rest (LinkedIn credentials).
+// The key is held only on the server (never shipped to clients) and is derived
+// to a fixed 32 bytes so any sufficiently-strong env value works.
+function getCredsKey() {
+  const rawKey = process.env.LINKEDIN_CREDS_KEY || process.env.AES_ENCRYPTION_KEY;
+  if (!rawKey) throw new Error("Server encryption key (LINKEDIN_CREDS_KEY) not configured");
+  return crypto.createHash("sha256").update(String(rawKey)).digest();
+}
+
+function encryptAES(plaintext) {
+  const key = getCredsKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(String(plaintext), "utf8"),
+    cipher.final(),
+  ]);
+  return {
+    cipher: encrypted.toString("base64"),
+    iv: iv.toString("base64"),
+    authTag: cipher.getAuthTag().toString("base64"),
+  };
+}
+
+// AES Decryption — inverse of encryptAES; uses the same server-held, sha256-
+// derived key (getCredsKey) so values written by encryptAES round-trip.
+function decryptAES({ cipher, iv, authTag }) {
+  if (!cipher || !iv || !authTag) {
     throw new Error("Missing one of the required AES parameters");
   }
-  const key = Buffer.from(base64Key, "base64");
-  const iv = Buffer.from(ivBase64, "base64");
-  const cipherText = Buffer.from(cipherBase64, "base64");
-  const authTag = Buffer.from(authTagBase64, "base64");
-  
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(authTag);
-  let decrypted = decipher.update(cipherText);
-  decrypted = Buffer.concat([decrypted, decipher.final()]);
+  const key = getCredsKey();
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64"));
+  decipher.setAuthTag(Buffer.from(authTag, "base64"));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(cipher, "base64")),
+    decipher.final(),
+  ]);
   return decrypted.toString("utf8");
 }
 
@@ -169,12 +212,18 @@ exports.getPendingVerificationStudents = async (req, res) => {
 
 exports.verifyStudent = async (req, res) => {
   try {
+    if (!["college", "admin"].includes(req.user.role)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const { studentId } = req.params;
     const { isAccepted } = req.body;
 
     const student = await Student.findById(studentId);
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
+    }
+    if (!ensureSameCollege(req, student.college)) {
+      return res.status(403).json({ message: "Forbidden" });
     }
 
     const user = await User.findOne({ _id: student.user, role: "student" });
@@ -186,7 +235,9 @@ exports.verifyStudent = async (req, res) => {
       return res.status(200).json({ message: "Student already verified" });
     }
     if (!isAccepted) {
-      await user.deleteOne({ _id: student.user });
+      // Reject: remove both the user and the orphaned student profile.
+      await user.deleteOne();
+      await student.deleteOne();
       return res.json({ message: "Student registration rejected and removed" });
     } else {
       user.isVerified = true;
@@ -304,11 +355,13 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
     }
 
     let student = await Student.findById(studentId).lean();
-    student = (({ password, ...rest }) => rest)(student);
-
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
+    if (!ensureSameCollege(req, student.college)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    student = (({ password, ...rest }) => rest)(student);
 
     const sinceDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const objectIdThreshold = mongoose.Types.ObjectId.createFromTime(
@@ -320,14 +373,15 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
       _id: { $gt: objectIdThreshold },
     });
 
+    // Clicks are append-only and carry their event time in clickedAt.
     const total_job_clicks = await JobClick.countDocuments({
       user: student.user,
-      _id: { $gt: objectIdThreshold },
+      clickedAt: { $gte: sinceDate },
     });
 
     const total_profile_views = await ProfileClick.countDocuments({
       user: student.user,
-      _id: { $gt: objectIdThreshold },
+      clickedAt: { $gte: sinceDate },
     });
 
     const user = await User.findOne({ _id: student.user });
@@ -349,27 +403,31 @@ exports.getSearchedStudentsForCollege = async (req, res) => {
 
 exports.updateStudentDetails = async (req, res) => {
   try {
+    if (!["college", "admin"].includes(req.user.role)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const { studentId } = req.params;
     const student = await Student.findById(studentId);
     if (!student) {
       return res.status(404).json({ message: "Student not found" });
     }
-    const { email, permissions, ...remainingBody } = req.body;
-    Object.assign(student, remainingBody);
+    if (!ensureSameCollege(req, student.college)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    // Whitelist editable fields only — never mass-assign req.body (which could
+    // re-point `user`/`college` or inject other fields). `permissions` is
+    // intentionally NOT settable here; it is managed via the user/permission flow.
+    const { email } = req.body;
+    for (const field of STUDENT_EDITABLE_FIELDS) {
+      if (req.body[field] !== undefined) student[field] = req.body[field];
+    }
     await student.save();
+
     const user = await User.findOne({ _id: student.user });
-    if (user){
-      if(email && user.email !== email)
-        user.email = email;
-      
-      if(remainingBody.name && user.name !== remainingBody.name)
-        user.name = remainingBody.name;
-
-      if(permissions && user.permissions !== permissions){
-        user.permissions = permissions;
-        user.forceLogout = true;
-      }
-
+    if (user) {
+      if (email && user.email !== email) user.email = email;
+      if (req.body.name && user.name !== req.body.name) user.name = req.body.name;
       await user.save();
     }
     res.json({ message: "Student details updated successfully", student });
@@ -406,27 +464,14 @@ exports.saveLinkedInCredentials = async (req, res) => {
     }
     const student = await Student.findOne({ user: user._id });
 
+    // Encrypt at rest server-side. The client now sends plaintext over TLS; the
+    // symmetric key never leaves the server (the old client-side scheme required
+    // shipping the key to the browser, which exposed it to every logged-in user).
     const creds = await LinkedInCreds.findOneAndUpdate(
       { student: student._id },
-      { username, password },
+      { username: encryptAES(username), password: encryptAES(password) },
       { new: true, upsert: true }
     );
-
-    // Decrypt to verify (optional)
-    // const decryptedUsername = decryptAES(
-    //   username.cipher,
-    //   username.iv,
-    //   process.env.AES_ENCRYPTION_KEY,
-    //   username.authTag
-    // );
-    // const decryptedPassword = decryptAES(
-    //   password.cipher,
-    //   password.iv,
-    //   process.env.AES_ENCRYPTION_KEY,
-    //   password.authTag
-    // );
-    // console.log("Decrypted Username:", decryptedUsername);
-    // console.log("Decrypted Password:", decryptedPassword);
 
     res.json({
       message: "LinkedIn credentials saved successfully",

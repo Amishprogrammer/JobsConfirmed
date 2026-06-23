@@ -29,9 +29,9 @@ export default function DisplayAlerts({
     platform: "",
     experience: "",
     duration: "",
+    from: "",
+    to: "",
   });
-  const [totalAlerts, setTotalAlerts] = useState(null);
-  const [totalPages, setTotalPages] = useState(null);
 
   const observer = useRef();
 
@@ -53,8 +53,6 @@ export default function DisplayAlerts({
     setAlerts([]);
     setPage(1);
     setHasMore(true);
-    setTotalAlerts(null);
-    setTotalPages(null);
   }, [keywordId, alertsFilters]);
 
   useEffect(() => {
@@ -71,8 +69,10 @@ export default function DisplayAlerts({
           queryParams.append("experience", alertsFilters.experience);
         if (alertsFilters.duration)
           queryParams.append("duration", alertsFilters.duration);
-        if (totalAlerts !== null) queryParams.append("totalAlerts", totalAlerts);
-        if (totalPages !== null) queryParams.append("totalPages", totalPages);
+        if (alertsFilters.from)
+          queryParams.append("from", new Date(alertsFilters.from).toISOString());
+        if (alertsFilters.to)
+          queryParams.append("to", new Date(alertsFilters.to).toISOString());
 
         queryParams.append("page", page);
         queryParams.append("limit", 10);
@@ -91,8 +91,6 @@ export default function DisplayAlerts({
           setAlerts(
             (prev) => (page === 1 ? data.alerts : [...prev, ...data.alerts]) // reset for page 1
           );
-          setTotalAlerts(data.total);
-          setTotalPages(data.totalPages);
           setHasMore(page < data.totalPages);
         } else {
           console.error("Failed to fetch alerts");
@@ -193,6 +191,8 @@ export default function DisplayAlerts({
               platform: "",
               experience: "",
               duration: "",
+              from: "",
+              to: "",
             });
             onBackClick();
           }}
