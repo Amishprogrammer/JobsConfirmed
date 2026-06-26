@@ -32,6 +32,15 @@ app.use(buildSecurityHeaders());
 const allowedOrigins = [
   process.env.FRONTEND_URI,
   process.env.FRONTEND_URI_LOCALHOST,
+  // Ad-hoc share tunnels (cloudflared / ngrok). Comma-separated list of
+  // exact origins in .env, e.g.
+  //   FRONTEND_URI_TUNNELS=https://foo.trycloudflare.com,https://x.ngrok-free.app
+  // Each entry matched literally — keep the list tight (delete unused
+  // tunnels when done) to limit CSRF surface.
+  ...(process.env.FRONTEND_URI_TUNNELS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
 ].filter(Boolean);
 
 app.use(

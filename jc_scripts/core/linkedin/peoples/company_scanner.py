@@ -18,6 +18,7 @@ import gc
 
 # Selenium imports
 import undetected_chromedriver as uc
+from selenium.webdriver.chrome.webdriver import WebDriver as _ChromeWebDriver
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
@@ -27,6 +28,10 @@ from selenium.common.exceptions import (
     NoSuchElementException,
     WebDriverException
 )
+
+# See referral_messenger.py: uc.Chrome.get_wrapped post-nav probe crashes on
+# Chrome 149 + macOS. Restore vanilla Selenium get.
+uc.Chrome.get = _ChromeWebDriver.get
 
 # Project imports
 from jc_scripts.core.logger import log
@@ -59,12 +64,141 @@ from jc_scripts.core.rabbitmq import Consumer
 jc_company = get_jc_collection("jobsconfirmed", "companies")
 jc_admin_profiles = get_jc_collection("jobsconfirmed", "admin_profiles")
 jc_consumer_logs = get_jc_collection("jobsconfirmed", "consumer_logs")
+jc_consumer_state = get_jc_collection("jobsconfirmed", "consumer_state")
 
 # ========================
 # Configuration
 # ========================
 ADMIN_EMAIL = "amishsingh1210@gmail.com"
 ACCOUNT_COOLDOWN_HOURS = 8
+
+CONSUMER_NAME = "company_scanner"
+DAILY_LIMIT_ENV = "JC_COMPANY_DAILY_LIMIT"
+# Seconds the profile_scanner must have been idle (no consumer_state.updatedAt
+# bump) before we trust that the prior batch's in-flight profile is finished.
+GATE_GRACE_SECS = int(os.environ.get("JC_GATE_GRACE_SECS", "180"))
+
+
+def _resolve_company_daily_limit() -> int:
+    raw = os.environ.get(DAILY_LIMIT_ENV, "").strip()
+    if raw:
+        try:
+            n = int(raw)
+            if n > 0:
+                return n
+        except ValueError:
+            log.warning(f"{DAILY_LIMIT_ENV}={raw!r} not int; defaulting to 1")
+    return 1
+
+
+# ========================
+# Consumer State (daily-limit + gate bookkeeping)
+# ========================
+
+def init_company_consumer_state():
+    """Create the consumer_state record on first boot; sync env cap on every boot."""
+    try:
+        existing = jc_consumer_state.find_one({"consumer": CONSUMER_NAME})
+        if not existing:
+            jc_consumer_state.insert_one({
+                "consumer": CONSUMER_NAME,
+                "processed_today": 0,
+                "daily_limit": _resolve_company_daily_limit(),
+                "updatedAt": datetime.utcnow(),
+            })
+            log.info("Initialized company_scanner consumer_state")
+            return
+        if os.environ.get(DAILY_LIMIT_ENV, "").strip():
+            update_company_state({"daily_limit": _resolve_company_daily_limit()})
+    except Exception as e:
+        log.error(f"init_company_consumer_state failed: {e}")
+
+
+def get_company_state() -> dict:
+    try:
+        return jc_consumer_state.find_one({"consumer": CONSUMER_NAME}) or {}
+    except Exception as e:
+        log.error(f"get_company_state failed: {e}")
+        return {}
+
+
+def update_company_state(updates: dict):
+    try:
+        jc_consumer_state.update_one(
+            {"consumer": CONSUMER_NAME},
+            {"$set": {**updates, "updatedAt": datetime.utcnow()}},
+            upsert=True,
+        )
+    except Exception as e:
+        log.error(f"update_company_state failed: {e}")
+
+
+def increment_company_processed():
+    try:
+        jc_consumer_state.update_one(
+            {"consumer": CONSUMER_NAME},
+            {"$inc": {"processed_today": 1},
+             "$set": {"updatedAt": datetime.utcnow()}},
+        )
+    except Exception as e:
+        log.error(f"increment_company_processed failed: {e}")
+
+
+def _maybe_reset_company_daily():
+    """Reset the daily counter when a new calendar day has begun (local clock)."""
+    from datetime import date
+    state = get_company_state()
+    today = date.today().isoformat()
+    if state.get("last_reset_date") == today:
+        return
+    update_company_state({
+        "processed_today": 0,
+        "daily_limit": _resolve_company_daily_limit(),
+        "last_reset_date": today,
+    })
+    log.info(f"company_scanner daily reset; new_limit={_resolve_company_daily_limit()}")
+
+
+# ========================
+# Pre-flight Gate: only pull a new company when the prior batch is fully drained.
+# ========================
+
+def _can_pull_next_company(grace_secs: int = GATE_GRACE_SECS) -> bool:
+    """Return True iff profiles_queue is empty AND profile_scanner has been
+    idle for at least `grace_secs` (so any unacked in-flight profile has settled).
+    """
+    from jc_scripts.core.linkedin.helpers.queue_helpers import get_status_of_queue
+    try:
+        info = get_status_of_queue("profiles_queue")
+    except Exception as e:
+        if "NOT_FOUND" in str(e) or "404" in str(e):
+            log.info("profiles_queue not declared yet → treating as drained")
+            info = {"message_count": 0, "consumer_count": 0}
+        else:
+            log.error(f"GATE: queue inspect failed: {e}")
+            return False
+
+    ready = info.get("message_count", -1)
+    if ready != 0:
+        log.info(f"GATE BLOCKED: profiles_queue has {ready} ready messages")
+        return False
+
+    try:
+        ps_state = jc_consumer_state.find_one({"consumer": "profile_scanner"}) or {}
+        last_update = ps_state.get("updatedAt")
+        if last_update:
+            age = (datetime.utcnow() - last_update).total_seconds()
+            if age < grace_secs:
+                log.info(
+                    f"GATE BLOCKED: profile_scanner active {age:.0f}s ago "
+                    f"(< {grace_secs}s grace)"
+                )
+                return False
+            log.info(f"GATE OK: profile_scanner idle {age:.0f}s; ready=0")
+    except Exception as e:
+        log.warning(f"GATE: profile_scanner state read failed (treating as idle): {e}")
+
+    return True
 
 # ========================
 # Utility Functions
@@ -186,17 +320,20 @@ def get_available_admin_profile(collection, acc_type):
 
 
 def mark_profile_as_used(session_id: str, acc_type: str = 'company'):
-    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work."""
+    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work.
+
+    Preserves the admin's pre-assigned `usage_type` tag when pinned via
+    JC_ADMIN_PROFILE — overwriting it would erase the operator's deliberate
+    account-to-role mapping (e.g. profile 18 ↔ 'company_scrape').
+    """
     try:
-        upsert(
-            jc_admin_profiles,
-            {'profile': session_id},
-            {
-                'last_used': datetime.utcnow(),
-                'updatedAt': datetime.utcnow(),
-                'usage_type': acc_type,
-            }
-        )
+        updates = {
+            'last_used': datetime.utcnow(),
+            'updatedAt': datetime.utcnow(),
+        }
+        if not os.environ.get("JC_ADMIN_PROFILE"):
+            updates['usage_type'] = acc_type
+        upsert(jc_admin_profiles, {'profile': session_id}, updates)
         log.info(f"✅ Profile {session_id} marked as used (lock held)")
     except Exception as e:
         log.error(f"Failed to mark profile as used: {e}")
@@ -278,11 +415,35 @@ def process_company_message(body, **kwargs):
         # ==========================================
         # Step 4: Initialize browser
         # ==========================================
+        # Chrome 148/149 + undetected_chromedriver has a launch race where the
+        # window can die immediately ("no such window"/"invalid session id")
+        # before we navigate. Retry launch+login as a unit so a transient crash
+        # doesn't waste the single daily company slot. Mirrors referral_messenger.
         log.info(f"Initializing browser...")
-        driver, options = create_driver(session_id=session_id, headless=True)
-        use_cookies_or_login(driver, session_id, options)
-        mark_profile_as_used(session_id, 'company')
-        log.info(f"✅ Browser ready")
+        SESSION_DEAD_MARKERS = (
+            "no such window", "invalid session id", "session deleted",
+            "target window already closed", "chrome not reachable", "disconnected",
+        )
+        driver = options = None
+        max_launch_attempts = 5
+        for attempt in range(1, max_launch_attempts + 1):
+            try:
+                driver, options = create_driver(session_id=session_id, headless=True)
+                use_cookies_or_login(driver, session_id, options)
+                mark_profile_as_used(session_id, 'company')
+                log.info(f"✅ Browser ready (attempt {attempt})")
+                break
+            except Exception as le:
+                msg = str(le).lower()
+                if driver:
+                    try: driver.quit()
+                    except Exception: pass
+                    driver = None
+                if attempt < max_launch_attempts and any(m in msg for m in SESSION_DEAD_MARKERS):
+                    log.warning(f"Launch attempt {attempt} hit session race ({le}); retrying")
+                    time.sleep(3)
+                    continue
+                raise
 
         # ==========================================
         # Step 5: Collect profiles
@@ -305,6 +466,9 @@ def process_company_message(body, **kwargs):
             raise Exception(error_msg)
 
         company_id = str(company_record.get('_id', ''))
+        # Publish ALL collected profiles — company scan is intentionally
+        # uncapped. The 200/day cap is enforced downstream by people_scanner at
+        # consumption time, not at publish time.
         log.info(f"Publishing {len(profiles)} profiles...")
 
         for idx, profile_url in enumerate(profiles, 1):
@@ -369,36 +533,143 @@ def process_company_message(body, **kwargs):
             log.warning(f"release on finish failed: {_e}")
 
 # ========================
+# One-shot Mode (cron-driven)
+# ========================
+
+def run_one_shot() -> int:
+    """Pull at most one message from companies_queue, process it, exit.
+
+    Used by the daily cron at 09:30 IST. Enforces:
+      - daily_limit (default 1) via consumer_state
+      - pre-flight gate: profiles_queue empty AND profile_scanner idle ≥ grace
+    Exits 0 on every clean path (no work to do, gate blocked, success, or NACK).
+    """
+    init_company_consumer_state()
+    _maybe_reset_company_daily()
+    state = get_company_state()
+    done = int(state.get("processed_today", 0))
+    cap = int(state.get("daily_limit", 1))
+    if done >= cap:
+        log.info(f"Daily company-scan limit hit ({done}/{cap}); exiting clean")
+        return 0
+    if not _can_pull_next_company():
+        log.info("Pre-flight gate blocked the run; exiting clean")
+        return 0
+
+    import pika
+    import threading
+    host = os.environ.get("RABBITMQ_HOST", "localhost")
+    port = int(os.environ.get("RABBITMQ_PORT", "5672"))
+    log.info(f"Connecting to RabbitMQ @ {host}:{port}")
+    conn = pika.BlockingConnection(
+        pika.ConnectionParameters(host=host, port=port, heartbeat=90)
+    )
+    ch = conn.channel()
+    ch.queue_declare(queue="companies_queue", durable=True)
+
+    method, _props, body = ch.basic_get(queue="companies_queue", auto_ack=False)
+    if method is None:
+        log.info("companies_queue empty; nothing to process")
+        try:
+            conn.close()
+        except Exception:
+            pass
+        return 0
+
+    log.info(
+        f"Got message delivery_tag={method.delivery_tag}; "
+        f"processing in worker thread (main pumps heartbeats)"
+    )
+
+    # Selenium scrape can take 15-30 min. The broker will tear down a silent
+    # connection at ~heartbeat * 2 (default 60s here → 180s). Run the message
+    # handler off-thread and pump pika I/O on the main thread so heartbeat
+    # frames keep flowing — otherwise basic_ack at the end raises
+    # BrokenPipeError, the message is re-queued, and the next cron re-scrapes
+    # the same company. Same pattern as jc_scripts.core.rabbitmq.Consumer.
+    result = {"ok": False}
+
+    def _worker():
+        try:
+            result["ok"] = bool(process_company_message(body))
+        except Exception as exc:
+            log.error(f"process_company_message worker raised: {exc}")
+            result["ok"] = False
+
+    worker = threading.Thread(target=_worker, name="company-scan-worker", daemon=True)
+    worker.start()
+    while worker.is_alive():
+        try:
+            conn.process_data_events(time_limit=10)
+        except Exception as e:
+            log.warning(f"process_data_events died mid-scrape: {e}")
+            break
+    worker.join(timeout=5)
+    ok = result["ok"]
+
+    try:
+        if ok:
+            ch.basic_ack(delivery_tag=method.delivery_tag)
+            increment_company_processed()
+            log.info("Company message ACKed; counter incremented")
+        else:
+            ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+            log.warning("Company message NACKed + requeued")
+    except Exception as e:
+        log.error(f"ack/nack failed after worker exit: {e}")
+    try:
+        conn.close()
+    except Exception:
+        pass
+    return 0
+
+
+# ========================
 # Main Entry Point
 # ========================
 
 if __name__ == "__main__":
+    import argparse, sys
+    ap = argparse.ArgumentParser(description="LinkedIn Company Scanner")
+    ap.add_argument(
+        "--one-shot",
+        action="store_true",
+        help=("Pull a single message from companies_queue and exit. "
+              "Pre-flight gate skips the run if profiles_queue is not yet drained. "
+              "Used by the daily cron."),
+    )
+    args = ap.parse_args()
+
+    if args.one_shot:
+        log.info("=" * 80)
+        log.info("Company Scanner — one-shot mode")
+        log.info(f"Admin: {ADMIN_EMAIL} | Cooldown: {ACCOUNT_COOLDOWN_HOURS}h")
+        log.info(f"Pinned profile (JC_ADMIN_PROFILE): "
+                 f"{os.environ.get('JC_ADMIN_PROFILE') or '(auto)'}")
+        log.info(f"Daily limit env: {os.environ.get(DAILY_LIMIT_ENV) or '(default 1)'}")
+        log.info("=" * 80)
+        sys.exit(run_one_shot())
+
     log.info("=" * 80)
-    log.info("Starting LinkedIn Company Scanner - With rabbitmq.Consumer")
+    log.info("Starting LinkedIn Company Scanner — long-lived Consumer")
     log.info("=" * 80)
     log.info(f"Admin Email: {ADMIN_EMAIL}")
     log.info(f"Account Cooldown: {ACCOUNT_COOLDOWN_HOURS} hours")
     log.info(f"Queue: companies_queue")
-    log.info(f"Pattern: consumer = Consumer(queue_name, function)")
     log.info("=" * 80)
 
+    init_company_consumer_state()
+
     try:
-        # Create consumer with manual_ack_nack=True for explicit control
-        # Return value: True = ACK, False = NACK (will requeue)
         consumer = Consumer(
             queue_name="companies_queue",
             callable=process_company_message,
-            # auto_ack=False,        # ✅ Don't auto-ACK
-            # manual_ack_nack=True,  # Manual control of ack/nack
-            prefetch=1,            # Process one message at a time
+            prefetch=1,
             durable=True,
             heartbeat=90,
             local_args={}
         )
-
-        # Run the consumer
         consumer.run()
-
     except KeyboardInterrupt:
         log.info("Consumer interrupted by user")
     except Exception as e:
