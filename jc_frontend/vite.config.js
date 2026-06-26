@@ -24,6 +24,13 @@ export default defineConfig({
       "localhost",
       "127.0.0.1",
       "potlike-dwain-triaxial.ngrok-free.dev",
+      // Leading dot = match any subdomain under this suffix (Vite convention).
+      // Lets ad-hoc tunnels (cloudflared trycloudflare quick tunnels,
+      // ngrok-free.app) reach the dev server without re-editing this file.
+      ".trycloudflare.com",
+      ".ngrok-free.app",
+      ".ngrok-free.dev",
+      ".ngrok.app",
     ],
     proxy: {
       "/api": {

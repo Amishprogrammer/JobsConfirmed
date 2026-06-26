@@ -37,11 +37,21 @@ import undetected_chromedriver as uc
 from openpyxl import Workbook
 from selenium.common.exceptions import (
     NoSuchElementException,
+    NoSuchWindowException,
     StaleElementReferenceException,
     TimeoutException,
 )
 from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.webdriver import WebDriver as _ChromeWebDriver
 from selenium.webdriver.support import expected_conditions as EC
+
+# Chrome 149 + uc on macOS: uc.Chrome.get_wrapped does
+# `execute_script("return navigator.webdriver")` after every navigation. With
+# --headless=new the window handle can be invalidated mid-nav (stub-tab churn,
+# LinkedIn messaging redirects), causing NoSuchWindowException to bubble out of
+# every driver.get(). Cookie-cloaking is already installed via CDP in __init__,
+# so swap get back to vanilla Selenium's to skip the racy post-nav probe.
+uc.Chrome.get = _ChromeWebDriver.get
 from selenium.webdriver.support.ui import WebDriverWait
 
 
@@ -237,6 +247,23 @@ def click_next_page(driver) -> bool:
     return False
 
 
+def _build_options_export(headless: bool, binary: str | None):
+    options = uc.ChromeOptions()
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--disable-blink-features=AutomationControlled")
+    options.add_argument("--remote-debugging-port=0")
+    options.add_argument("--start-maximized")
+    # `--disable-gpu` + `--headless=new` crashes Chrome 148 on macOS — headful only.
+    if not headless:
+        options.add_argument("--disable-gpu")
+    if headless:
+        options.add_argument("--headless=new")
+    if binary:
+        options.binary_location = binary
+    return options
+
+
 def build_driver(headless: bool):
     binary = _detect_chrome_binary()
     if not binary:
@@ -245,34 +272,28 @@ def build_driver(headless: bool):
     if major:
         log.info(f"Detected Chrome major version: {major}")
 
-    options = uc.ChromeOptions()
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--remote-debugging-port=0")
-    options.add_argument("--start-maximized")
-    # Known compat: `--disable-gpu` + `--headless=new` crashes Chrome 148 on
-    # macOS. Apply it only in headful mode.
-    if not headless:
-        options.add_argument("--disable-gpu")
-    if headless:
-        options.add_argument("--headless=new")
-    if binary:
-        options.binary_location = binary
-
-    kwargs = {"options": options}
-    if binary:
-        kwargs["browser_executable_path"] = binary
-    if major:
-        kwargs["version_main"] = major
+    def _make_kwargs(include_major: bool):
+        # uc forbids reusing ChromeOptions across launches — rebuild each attempt.
+        kw = {"options": _build_options_export(headless, binary)}
+        if binary:
+            kw["browser_executable_path"] = binary
+        if major and include_major:
+            kw["version_main"] = major
+        return kw
 
     try:
-        driver = uc.Chrome(**kwargs)
+        driver = uc.Chrome(**_make_kwargs(include_major=True))
     except Exception as e:
         log.warning(f"Primary launch failed ({e}); retrying without version_main")
-        kwargs.pop("version_main", None)
-        driver = uc.Chrome(**kwargs)
+        driver = uc.Chrome(**_make_kwargs(include_major=False))
     log.info("Chrome launched")
+    # LinkedIn search/job pages occasionally take >120 s to reply on a cold
+    # Chrome. Bump the chromedriver client timeout so a slow page does not
+    # nuke the whole run.
+    try:
+        driver.command_executor._client_config.timeout = 300
+    except Exception:
+        pass
     return driver
 
 
@@ -611,7 +632,15 @@ def parse_args():
     ap = argparse.ArgumentParser(
         description="LinkedIn job exporter: cookie-login → keyword search → Excel out."
     )
-    ap.add_argument("--keyword", required=True, help="Job search keyword, e.g. 'python developer'")
+    ap.add_argument("--keyword", default="",
+                    help="Job search keyword (single), e.g. 'python developer'. "
+                         "Use --keywords for multiple in one run.")
+    ap.add_argument("--keywords", default="",
+                    help="Comma-separated keyword list, e.g. 'python,python developer'. "
+                         "When set, the script scrapes each keyword in one "
+                         "browser session, writes one xlsx per keyword, upserts "
+                         "into the jobs + jobalerts collections, and sends a "
+                         "single consolidated email.")
     ap.add_argument("--cookies", required=True,
                     help="Path to a linkedin cookie pickle (e.g. linkedin_cookies20.pkl)")
     ap.add_argument("--output", default="~/Downloads/linkedin_jobs.xlsx",
@@ -642,58 +671,162 @@ def parse_args():
     return ap.parse_args()
 
 
+def _upsert_jobs_and_alerts(rows, search_keyword, exp_levels):
+    """Upsert scraped rows into the `jobs` collection and create `jobalerts`
+    tied to `search_keyword`. Idempotent (safe_insert dedupes by job_link and
+    by full alert document). Returns (new_jobs, new_alerts) counts.
+
+    Mirrors the Insthyre/Indeed scanners' DB-write contract so the product UI
+    surfaces LinkedIn-sourced jobs the same way (jobs feed + per-keyword alert
+    rollup in metricController).
+    """
+    from jc_scripts.core.db import get_jc_collection, safe_insert
+    jc_jobs = get_jc_collection("jobsconfirmed", "jobs")
+    jc_keywords = get_jc_collection("jobsconfirmed", "keywords")
+    jc_jobs_alerts = get_jc_collection("jobsconfirmed", "jobalerts")
+
+    kw_lower = (search_keyword or "").lower().strip()
+    if not kw_lower:
+        log.warning("Empty keyword passed to _upsert_jobs_and_alerts; skipping alerts")
+        kid = None
+    else:
+        keyword_doc = jc_keywords.find_one({"keyword": kw_lower})
+        kid = (keyword_doc.get("_id") if keyword_doc
+               else safe_insert(jc_keywords, {"keyword": kw_lower},
+                                {"keyword": kw_lower}))
+
+    exp_for_alert = int(min(exp_levels)) if exp_levels else 0
+
+    new_jobs = new_alerts = 0
+    for r in rows:
+        link = r.get("url") or r.get("job_link") or ""
+        if not link:
+            continue
+        job_doc = {
+            "job_title": r.get("title"),
+            "job_link": link,
+            "location": r.get("location"),
+            "source": "LinkedIn",
+            "company": (r.get("company") or "").lower(),
+        }
+        job_id = safe_insert(jc_jobs, {"job_link": link}, job_doc)
+        if job_id:
+            new_jobs += 1
+        else:
+            existing = jc_jobs.find_one({"job_link": link})
+            job_id = existing.get("_id") if existing else None
+
+        if not job_id or not kid:
+            continue
+        alert = {"keyword": kid, "job": job_id, "experience": exp_for_alert}
+        if safe_insert(jc_jobs_alerts, alert, alert):
+            new_alerts += 1
+    return new_jobs, new_alerts
+
+
+def _per_keyword_output(base_output: str, keyword: str) -> str:
+    """Derive a per-keyword xlsx path from the user's --output template.
+
+    Honors literal `{kw}` placeholder if present; otherwise injects the slug
+    before the .xlsx extension so concurrent keywords don't overwrite each other.
+    """
+    kw_slug = keyword.replace(" ", "_").replace("/", "_")
+    base_output = os.path.expanduser(base_output)
+    if "{kw}" in base_output:
+        return base_output.replace("{kw}", kw_slug)
+    if base_output.lower().endswith(".xlsx"):
+        root, ext = os.path.splitext(base_output)
+        return f"{root}_{kw_slug}{ext}"
+    return f"{base_output}_{kw_slug}.xlsx"
+
+
 def main():
     args = parse_args()
+
+    # Accept either --keyword (single) or --keywords (comma-sep). At least one
+    # required; if both, --keywords wins.
+    if args.keywords.strip():
+        keywords = [k.strip() for k in args.keywords.split(",") if k.strip()]
+    elif args.keyword.strip():
+        keywords = [args.keyword.strip()]
+    else:
+        log.error("Provide --keyword or --keywords")
+        return
+
     levels = [int(x) for x in args.experience_levels.split(",") if x.strip().isdigit()] or []
     log.info("=" * 80)
-    log.info(f"keyword='{args.keyword}' | cookies={args.cookies} | pages={args.pages} "
-             f"| exp={levels or 'any'} | out={args.output}")
+    log.info(f"keywords={keywords} | cookies={args.cookies} | pages={args.pages} "
+             f"| exp={levels or 'any'}")
     log.info("=" * 80)
 
     driver = build_driver(headless=args.headless)
+    attachments: list = []
+    summaries: list = []  # (keyword, scraped, new_jobs, new_alerts, out_path)
     try:
         if not login_with_cookies(driver, args.cookies):
             log.error("Login failed; abort")
             return
-        rows = collect_jobs(
-            driver, args.keyword, args.geo_id, levels,
-            args.latest, args.under10, args.pages,
-            debug_dir=args.debug_dir,
-            posted_within=args.posted_within,
-        )
-        write_xlsx(rows, args.output, args.keyword)
+        for kw in keywords:
+            log.info(f"=== keyword='{kw}' ===")
+            rows = collect_jobs(
+                driver, kw, args.geo_id, levels,
+                args.latest, args.under10, args.pages,
+                debug_dir=args.debug_dir,
+                posted_within=args.posted_within,
+            )
+            out_path = _per_keyword_output(args.output, kw)
+            write_xlsx(rows, out_path, kw)
 
-        # Optional: email the xlsx to one or more recipients
-        if args.email_to:
+            new_jobs = new_alerts = 0
+            try:
+                new_jobs, new_alerts = _upsert_jobs_and_alerts(rows, kw, levels)
+                log.info(f"DB upsert: keyword='{kw}' new_jobs={new_jobs} "
+                         f"new_alerts={new_alerts}")
+            except Exception as db_e:
+                log.error(f"DB upsert failed for keyword='{kw}': {db_e}")
+
+            attachments.append(out_path)
+            summaries.append((kw, len(rows), new_jobs, new_alerts, out_path))
+
+        # Single consolidated email — one mail for all keywords run this fire.
+        if args.email_to and attachments:
             recipients = [e.strip() for e in args.email_to.split(",") if e.strip()]
             if recipients:
-                from datetime import datetime
+                from datetime import datetime as _dt
                 from jc_scripts.core.global_helpers.mailers import send_email_with_attachment
-                today = datetime.now().strftime("%Y-%m-%d")
+                today = _dt.now().strftime("%Y-%m-%d")
                 exp_label = (",".join(str(x) for x in levels)) if levels else "any"
                 subject = args.email_subject or (
-                    f"LinkedIn jobs · {args.keyword} · exp {exp_label} · {today}"
+                    f"LinkedIn jobs · {', '.join(keywords)} · exp {exp_label} · {today}"
                 )
-                body = (
-                    f"Daily LinkedIn jobs export.\n\n"
-                    f"  Keyword:    {args.keyword}\n"
-                    f"  Experience: {exp_label}\n"
-                    f"  Rows:       {len(rows)}\n"
-                    f"  Window:     {args.posted_within or 'any'}\n"
-                    f"  Date:       {today}\n\n"
-                    f"Sheet attached.\n"
-                )
-                out_path = os.path.expanduser(args.output)
+                body_lines = [
+                    "Daily LinkedIn jobs export.",
+                    "",
+                    f"  Experience: {exp_label}",
+                    f"  Window:     {args.posted_within or 'any'}",
+                    f"  Date:       {today}",
+                    "",
+                    "Per-keyword stats:",
+                ]
+                for kw, scraped, nj, na, p in summaries:
+                    body_lines.append(
+                        f"  {kw}: scraped={scraped} new_jobs={nj} new_alerts={na}"
+                    )
+                body_lines.append("")
+                body_lines.append("Sheets attached.")
+                body = "\n".join(body_lines)
+
                 ok = send_email_with_attachment(
                     to_emails=recipients,
                     subject=subject,
                     body=body,
-                    attachments=[out_path],
+                    attachments=attachments,
                 )
-                if not ok:
-                    log.error(f"Email send failed for {recipients}")
+                if ok:
+                    log.info(f"Mailed {len(attachments)} sheets to: "
+                             f"{', '.join(recipients)}")
                 else:
-                    log.info(f"Mailed xlsx to: {', '.join(recipients)}")
+                    log.error(f"Email send failed for {recipients}")
     finally:
         try:
             driver.quit()
