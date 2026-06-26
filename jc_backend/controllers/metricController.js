@@ -232,11 +232,11 @@ exports.getBranchOverview = async (req, res) => {
         { $group: { _id: "$user", count: { $sum: 1 } } },
       ]),
       JobClick.aggregate([
-        { $match: { _id: { $gt: sinceOid }, user: { $in: allUserIds } } },
+        { $match: { clickedAt: { $gte: since }, user: { $in: allUserIds } } },
         { $group: { _id: "$user", count: { $sum: 1 } } },
       ]),
       ProfileClick.aggregate([
-        { $match: { _id: { $gt: sinceOid }, user: { $in: allUserIds } } },
+        { $match: { clickedAt: { $gte: since }, user: { $in: allUserIds } } },
         { $group: { _id: "$user", count: { $sum: 1 } } },
       ]),
     ]);
@@ -279,9 +279,12 @@ exports.getBranchOverview = async (req, res) => {
         job_clicks: totalJobClicks,
         profile_clicks: totalProfileClicks,
         placement,
-        placed_count: placement.placed + placement.offered,
+        // "placed" means placed only; "offered" is reported separately so the
+        // headline placement figures are not overstated.
+        placed_count: placement.placed,
+        offered_count: placement.offered,
         placement_rate: studentCount
-          ? Math.round(((placement.placed + placement.offered) / studentCount) * 100)
+          ? Math.round((placement.placed / studentCount) * 100)
           : 0,
       };
     };
@@ -337,8 +340,8 @@ exports.getPlacementFunnel = async (req, res) => {
 
     const [activeUsers, jobClickUsers, profileClickUsers] = await Promise.all([
       LoginHistory.distinct("user", { user: { $in: userIds }, _id: { $gt: sinceOid } }),
-      JobClick.distinct("user", { user: { $in: userIds }, _id: { $gt: sinceOid } }),
-      ProfileClick.distinct("user", { user: { $in: userIds }, _id: { $gt: sinceOid } }),
+      JobClick.distinct("user", { user: { $in: userIds }, clickedAt: { $gte: since } }),
+      ProfileClick.distinct("user", { user: { $in: userIds }, clickedAt: { $gte: since } }),
     ]);
 
     const activeSet = new Set(activeUsers.map(String));
@@ -389,7 +392,6 @@ exports.getBranchComparisonSeries = async (req, res) => {
       ? req.query.metric
       : "logins";
     const since = new Date(Date.now() - duration * 24 * 60 * 60 * 1000);
-    const sinceOid = objectIdAtTime(since);
     const collegeOid = new mongoose.Types.ObjectId(collegeId);
 
     const [branches, students] = await Promise.all([
@@ -406,13 +408,16 @@ exports.getBranchComparisonSeries = async (req, res) => {
       profile_clicks: ProfileClick,
     };
     const Coll = collectionMap[metric];
+    // Clicks carry their event time in clickedAt; logins in createdAt. Window and
+    // bucket on the correct field so re-clicks land on the day they happened.
+    const timeField = metric === "logins" ? "createdAt" : "clickedAt";
 
     const raw = await Coll.aggregate([
-      { $match: { _id: { $gt: sinceOid }, user: { $in: students.map((s) => s.user) } } },
+      { $match: { [timeField]: { $gte: since }, user: { $in: students.map((s) => s.user) } } },
       {
         $group: {
           _id: {
-            date: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
+            date: { $dateToString: { format: "%Y-%m-%d", date: `$${timeField}` } },
             user: "$user",
           },
           c: { $sum: 1 },
@@ -489,8 +494,8 @@ exports.getCollegeSummary = async (req, res) => {
     const [loginsToday, logins30, jobClicks30, profileClicks30] = await Promise.all([
       LoginHistory.countDocuments({ college: collegeOid, _id: { $gt: todayOid } }),
       LoginHistory.countDocuments({ college: collegeOid, _id: { $gt: since30Oid } }),
-      JobClick.countDocuments({ user: { $in: userIds }, _id: { $gt: since30Oid } }),
-      ProfileClick.countDocuments({ user: { $in: userIds }, _id: { $gt: since30Oid } }),
+      JobClick.countDocuments({ user: { $in: userIds }, clickedAt: { $gte: since30 } }),
+      ProfileClick.countDocuments({ user: { $in: userIds }, clickedAt: { $gte: since30 } }),
     ]);
 
     res.json({
@@ -507,8 +512,9 @@ exports.getCollegeSummary = async (req, res) => {
       },
       logins_today: loginsToday,
       placement,
+      // placed only — "offered" is available in the placement breakdown above.
       placement_rate: students.length
-        ? Math.round(((placement.placed + placement.offered) / students.length) * 100)
+        ? Math.round((placement.placed / students.length) * 100)
         : 0,
     });
   } catch (err) {

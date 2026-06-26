@@ -17,50 +17,9 @@ export default function LinkedInCredentials({
   const [message, setMessage] = useState("");
   const [alertType, setAlertType] = useState("warning");
 
-// Helpers
-function uint8ToBase64(u8) {
-  return btoa(String.fromCharCode(...u8));
-}
-
-function base64ToUint8(b64) {
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-}
-
-// Encrypt in browser with AES-GCM and return cipher + iv + tag separately
-async function encryptAES(plaintext, base64Key) {
-  const enc = new TextEncoder();
-  const data = enc.encode(plaintext);
-
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
-  const keyBytes = base64ToUint8(base64Key);
-
-  const key = await window.crypto.subtle.importKey(
-    "raw",
-    keyBytes,
-    { name: "AES-GCM" },
-    false,
-    ["encrypt"]
-  );
-
-  const encryptedBuffer = await window.crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
-    key,
-    data
-  );
-
-  // AES-GCM appends auth tag at the end of ciphertext
-  const encryptedBytes = new Uint8Array(encryptedBuffer);
-  const tagLength = 16; // AES-GCM default auth tag length in bytes
-  const cipher = encryptedBytes.slice(0, encryptedBytes.length - tagLength);
-  const authTag = encryptedBytes.slice(encryptedBytes.length - tagLength);
-
-  return {
-    iv: uint8ToBase64(iv),
-    cipher: uint8ToBase64(cipher),
-    authTag: uint8ToBase64(authTag),
-  };
-}
-
+  // Credentials are sent as plaintext over HTTPS and encrypted at rest on the
+  // server. (The previous client-side AES scheme required downloading the
+  // symmetric key, which exposed it to every logged-in user.)
 
   // Fetch credentials on mount
   useEffect(() => {
@@ -124,18 +83,6 @@ async function encryptAES(plaintext, base64Key) {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await apiFetch(`${BACKEND_API_URL}/api/keys/get-public-key`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Key: JSON.stringify({ email: email, role: role }),
-        },
-      });
-      const data = await res.json();
-      const publicKey = data.key;
-
-      const encryptedUsername = await encryptAES(username, publicKey);
-      const encryptedPassword = await encryptAES(password, publicKey);
       const response = await apiFetch(
         `${BACKEND_API_URL}/api/students/linkedin/credentials`,
         {
@@ -145,10 +92,7 @@ async function encryptAES(plaintext, base64Key) {
             "Content-Type": "application/json",
             Key: JSON.stringify({ email: email, role: role }),
           },
-          body: JSON.stringify({
-            username: encryptedUsername,
-            password: encryptedPassword,
-          }),
+          body: JSON.stringify({ username, password }),
         }
       );
 

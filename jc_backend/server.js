@@ -32,6 +32,15 @@ app.use(buildSecurityHeaders());
 const allowedOrigins = [
   process.env.FRONTEND_URI,
   process.env.FRONTEND_URI_LOCALHOST,
+  // Ad-hoc share tunnels (cloudflared / ngrok). Comma-separated list of
+  // exact origins in .env, e.g.
+  //   FRONTEND_URI_TUNNELS=https://foo.trycloudflare.com,https://x.ngrok-free.app
+  // Each entry matched literally — keep the list tight (delete unused
+  // tunnels when done) to limit CSRF surface.
+  ...(process.env.FRONTEND_URI_TUNNELS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
 ].filter(Boolean);
 
 app.use(
@@ -116,8 +125,8 @@ app.use("/api/contact-requests", registrationLimiter, contactRequestRoutes);
 const pushSubscriptionRoutes = require("./routes/pushSubscriptionRoutes");
 app.use("/api/subscribe-for-notifications", pushSubscriptionRoutes);
 
-const keyRoutes = require("./routes/keyRoutes");
-app.use("/api/keys", keyRoutes);
+// NOTE: /api/keys (get-public-key) was removed — it shipped a symmetric AES key
+// to any authenticated client. LinkedIn credentials are now encrypted server-side.
 
 const permissionRoutes = require("./routes/permissionRoutes");
 app.use("/api/permissions", permissionRoutes);

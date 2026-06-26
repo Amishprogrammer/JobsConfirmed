@@ -6,6 +6,40 @@ const Bookmark = require("../models/Bookmark");
 const College = require("../models/College");
 const User = require("../models/User");
 
+const DURATION_PRESET_HOURS = {
+  "30min": 0.5,
+  "1hr": 1,
+  "6hr": 6,
+  "12hr": 12,
+  "24hr": 24,
+};
+
+// Resolve the requested time window for job-alert filtering into {gt, lt} Dates.
+// Priority: explicit [from,to] range > arbitrary minutes lookback > legacy preset.
+// Job alerts are time-ordered by _id, so callers convert these to ObjectId bounds.
+function resolveAlertTimeWindow(q) {
+  if (q.from || q.to) {
+    const from = q.from ? new Date(q.from) : null;
+    const to = q.to ? new Date(q.to) : null;
+    return {
+      gt: from && !Number.isNaN(from.getTime()) ? from : null,
+      lt: to && !Number.isNaN(to.getTime()) ? to : null,
+    };
+  }
+  const mins = parseInt(q.durationMinutes, 10);
+  if (!Number.isNaN(mins) && mins > 0) {
+    return { gt: new Date(Date.now() - mins * 60 * 1000), lt: null };
+  }
+  if (q.duration && DURATION_PRESET_HOURS[q.duration] != null) {
+    return { gt: new Date(Date.now() - DURATION_PRESET_HOURS[q.duration] * 3600 * 1000), lt: null };
+  }
+  return { gt: null, lt: null };
+}
+
+function objectIdFromDate(date) {
+  return mongoose.Types.ObjectId.createFromTime(Math.floor(date.getTime() / 1000));
+}
+
 exports.storeJobClick = async (req, res) => {
   try {
     const { job } = req.body;
@@ -14,24 +48,14 @@ exports.storeJobClick = async (req, res) => {
     const email = req.user.email;
     const user = await User.findOne({ email });
 
-    const query = {
+    // Append-only: every click is its own event so engagement metrics windowed
+    // by clickedAt are accurate. De-duplication for the "viewed jobs" history is
+    // done at read time (viewedJobController groups by jobAlert).
+    const newClick = await JobClick.create({
       jobAlert,
+      job,
       user: user._id,
-    };
-
-    const update = {
-      $set: {
-        clickedAt: new Date(),
-      },
-      $setOnInsert: {
-        job,
-      },
-    };
-
-    const newClick = await JobClick.findOneAndUpdate(query, update, {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
+      clickedAt: new Date(),
     });
 
     return res.status(201).json({ success: true, data: newClick });
@@ -92,17 +116,13 @@ exports.getJobAlerts = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const platform = req.query.platform || null;
     const experience = req.query.experience || null;
-    const duration = req.query.duration || null;
-    let total = parseInt(req.query.totalAlerts) || null;
-    let totalPages = parseInt(req.query.totalPages) || null;
 
     const role = req.user.role;
     const email = req.user.email;
-    let userId = null;
     const skip = (page - 1) * limit;
 
     const user = await User.findOne({ email, role });
-    userId = user ? user._id : null;
+    const userId = user ? user._id : null;
 
     if (!userId) {
       return res.status(404).json({
@@ -110,86 +130,75 @@ exports.getJobAlerts = async (req, res) => {
       });
     }
 
-    const query = { keyword: keywordId };
+    const match = { keyword: new mongoose.Types.ObjectId(keywordId) };
     if (experience) {
-      query.experience = Number(experience);
+      match.experience = Number(experience);
     }
 
-    if (duration) {
-      let hoursAgo;
-      switch (duration) {
-        case "30min":
-          hoursAgo = 0.5;
-          break;
-        case "1hr":
-          hoursAgo = 1;
-          break;
-        case "6hr":
-          hoursAgo = 6;
-          break;
-        case "12hr":
-          hoursAgo = 12;
-          break;
-        case "24hr":
-          hoursAgo = 24;
-          break;
-        default:
-          hoursAgo = null;
-      }
-
-      if (hoursAgo !== null) {
-        const sinceDate = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
-        query._id = {
-          $gt: mongoose.Types.ObjectId.createFromTime(
-            Math.floor(sinceDate.getTime() / 1000)
-          ),
-        };
-      }
-    }
-    if (total === null && totalPages === null) {
-      let totalQuery = await JobAlert.find(query).populate("job");
-      total = totalQuery.length;
-      if (platform) {
-        total = totalQuery.filter((a) => a.job.source === platform).length;
-      }
-      totalPages = Math.ceil(total / limit);
+    const { gt, lt } = resolveAlertTimeWindow(req.query);
+    if (gt || lt) {
+      match._id = {};
+      if (gt) match._id.$gt = objectIdFromDate(gt);
+      if (lt) match._id.$lt = objectIdFromDate(lt);
     }
 
-
-    let alerts = await JobAlert.find(query)
-      .populate("keyword")
-      .populate("job")
-      .sort({ _id: -1 })
-      .skip(skip)
-      .limit(limit);
-
+    // Build a pipeline that joins the referenced Job BEFORE paginating, so the
+    // platform filter is applied in-DB and skip/limit operate on the filtered
+    // set. (Previously platform was filtered in JS after .limit(), which dropped
+    // jobs from each page and made `total` disagree with the rendered list.)
+    const pre = [
+      { $match: match },
+      { $lookup: { from: "jobs", localField: "job", foreignField: "_id", as: "job" } },
+      { $unwind: "$job" },
+    ];
     if (platform) {
-      alerts = alerts.filter((a) => a.job.source === platform);
+      pre.push({ $match: { "job.source": platform } });
     }
 
-    const alertIds = alerts.map((a) => a._id);
+    const [result] = await JobAlert.aggregate([
+      ...pre,
+      { $sort: { _id: -1 } },
+      {
+        $facet: {
+          data: [
+            { $skip: skip },
+            { $limit: limit },
+            { $lookup: { from: "keywords", localField: "keyword", foreignField: "_id", as: "keyword" } },
+            { $unwind: { path: "$keyword", preserveNullAndEmptyArrays: true } },
+          ],
+          totalCount: [{ $count: "count" }],
+        },
+      },
+    ]);
 
-    let bookmarks = [];
-    bookmarks = await Bookmark.find({
-        user: userId,
-        jobAlert: { $in: alertIds },
-      }).select("jobAlert");
+    const alertsRaw = result?.data || [];
+    const total = result?.totalCount?.[0]?.count || 0;
+    const totalPages = Math.ceil(total / limit);
 
-    const bookmarkedAlertIds = bookmarks.map((b) => b.jobAlert.toString());
+    const alertIds = alertsRaw.map((a) => a._id);
+    const bookmarks = await Bookmark.find({
+      user: userId,
+      jobAlert: { $in: alertIds },
+    }).select("jobAlert");
+    const bookmarkedAlertIds = new Set(bookmarks.map((b) => b.jobAlert.toString()));
 
-    // Add `isBookmarked` field to each alert
-    alerts = alerts.map((alert) => ({
-      ...alert.toObject(),
-      isBookmarked: bookmarkedAlertIds.includes(alert._id.toString()),
+    const alerts = alertsRaw.map((alert) => ({
+      ...alert,
+      isBookmarked: bookmarkedAlertIds.has(alert._id.toString()),
     }));
 
     res.json({
       alerts,
       total,
       page,
-      totalPages: totalPages,
+      totalPages,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
+
+// Exported for unit testing.
+module.exports.resolveAlertTimeWindow = resolveAlertTimeWindow;
+module.exports.objectIdFromDate = objectIdFromDate;
+module.exports.DURATION_PRESET_HOURS = DURATION_PRESET_HOURS;

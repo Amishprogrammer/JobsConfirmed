@@ -10,8 +10,9 @@ const {
   deleteSubscribedKeyword
 } = require("../controllers/keywordController");
 const validateAuth = require("../middleware/authMiddleware");
+const { requireRole } = require("../middleware/authMiddleware");
 
-router.post("/add", validateAuth, createKeyword);
+router.post("/add", validateAuth, requireRole("college", "admin"), createKeyword);
 router.get("/:collegeId", validateAuth, getKeywordsByCollege);
 router.get(
   "/:collegeId/subscribed",
@@ -27,6 +28,7 @@ router.get("/search/keywordByTerm", validateAuth, searchKeywords);
 router.delete(
   "/:collegeId/subscribed/:keywordId",
   validateAuth,
+  requireRole("college", "admin"),
   deleteSubscribedKeyword
 );
 

@@ -113,8 +113,8 @@ export default function CollegeSummaryCards({ BACKEND_API_URL, token, email, rol
         <MetricCard
           icon={FaTrophy}
           label="Placement Rate"
-          value={`${summary.placement_rate}%`}
-          sub={`${summary.placement.placed} placed · ${summary.placement.offered} offered`}
+          value={`${summary.placement_rate ?? 0}%`}
+          sub={`${summary.placement?.placed ?? 0} placed · ${summary.placement?.offered ?? 0} offered`}
           accent="#DEDA6A"
         />
       </Col>
@@ -138,7 +138,7 @@ export default function CollegeSummaryCards({ BACKEND_API_URL, token, email, rol
         <MetricCard
           icon={FaUserClock}
           label="Interviewing"
-          value={summary.placement.interviewing.toLocaleString()}
+          value={(summary.placement?.interviewing ?? 0).toLocaleString()}
           accent="#fd7e14"
         />
       </Col>

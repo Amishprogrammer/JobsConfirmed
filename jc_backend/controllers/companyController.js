@@ -44,19 +44,12 @@ exports.storeProfileClick = async (req, res) => {
     const email = req.user.email;
     const user = await User.findOne({ email });
 
-    query = {
+    // Append-only: every click is its own event (see ProfileClick model) so the
+    // windowed profile-engagement metrics in metricController are accurate.
+    await ProfileClick.create({
       profile,
       user: user._id,
-    };
-
-    const update = {
-      $set: { clickedAt: new Date() },
-    };
-
-    const newClick = await ProfileClick.findOneAndUpdate(query, update, {
-      new: true,
-      upsert: true,
-      setDefaultsOnInsert: true,
+      clickedAt: new Date(),
     });
 
     res.status(201).json({ message: "Profile click recorded successfully" });

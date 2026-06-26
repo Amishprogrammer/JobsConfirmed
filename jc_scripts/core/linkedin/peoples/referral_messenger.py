@@ -30,6 +30,15 @@ from typing import Optional
 
 import pytz
 
+# Patch uc.Chrome.get once at import-time. uc's wrapped get re-probes
+# `navigator.webdriver` after every navigation, which raises
+# NoSuchWindowException on Chrome 149 + macOS when LinkedIn redirects or
+# spawns/closes a tab mid-nav. Cookie-cloaking is installed via CDP in
+# uc.Chrome.__init__, so the post-nav probe is redundant and safe to drop.
+import undetected_chromedriver as _uc
+from selenium.webdriver.chrome.webdriver import WebDriver as _ChromeWebDriver
+_uc.Chrome.get = _ChromeWebDriver.get
+
 from jc_scripts.core.logger import log
 
 

@@ -115,13 +115,17 @@ export default function BranchOverviewTable({
                     <td>
                       <div className="d-flex flex-column gap-1">
                         <small>
-                          <span className="text-success fw-semibold">{row.placed_count} placed</span>
+                          <span className="text-success fw-semibold">{row.placed_count ?? 0} placed</span>
                           {" · "}
-                          <span className="text-muted">{row.placement_rate}% rate</span>
+                          <span className="text-primary fw-semibold">
+                            {row.offered_count ?? row.placement?.offered ?? 0} offered
+                          </span>
+                          {" · "}
+                          <span className="text-muted">{row.placement_rate ?? 0}% rate</span>
                         </small>
                         <small className="text-muted">
-                          {row.placement.interviewing} interviewing ·{" "}
-                          {row.placement.seeking} seeking
+                          {row.placement?.interviewing ?? 0} interviewing ·{" "}
+                          {row.placement?.seeking ?? 0} seeking
                         </small>
                       </div>
                     </td>
@@ -149,7 +153,9 @@ export default function BranchOverviewTable({
                       {data.totals.profile_clicks.toLocaleString()}
                     </td>
                     <td className="fw-bold">
-                      {data.totals.placed_count} placed · {data.totals.placement_rate}%
+                      {data.totals.placed_count ?? 0} placed ·{" "}
+                      {data.totals.offered_count ?? data.totals.placement?.offered ?? 0} offered ·{" "}
+                      {data.totals.placement_rate ?? 0}%
                     </td>
                   </tr>
                 </tfoot>

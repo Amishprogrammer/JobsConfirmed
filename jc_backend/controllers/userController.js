@@ -8,6 +8,7 @@ const {
   sendWelcomeEmail,
 } = require("../service/emailService");
 const Permission = require("../models/Permission");
+const { ensureSameCollege } = require("../middleware/ownership");
 
 function generateTempPassword(length = 12) {
   const lower = "abcdefghjkmnopqrstuvwxyz";
@@ -127,6 +128,9 @@ exports.verifyAccount = async (req, res) => {
 exports.getUsers = async (req, res) => {
   try {
     const { college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const { role } = req.query;
     const query = { college: new mongoose.Types.ObjectId(college_id) };
     if (role) {
@@ -143,6 +147,9 @@ exports.getUsers = async (req, res) => {
 exports.toggleBlockUser = async (req, res) => {
   try {
     const { user_id, college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const user = await User.findOne({
       _id: new mongoose.Types.ObjectId(user_id),
       college: new mongoose.Types.ObjectId(college_id),
@@ -164,6 +171,9 @@ exports.toggleBlockUser = async (req, res) => {
 exports.registerUser = async (req, res) => {
   try {
     const { college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const { name, email } = req.body;
     const existingUser = await User.findOne({ email: email });
     if (existingUser) {
@@ -224,6 +234,9 @@ exports.resendInvitationEmail = async (req, res) => {
 exports.deleteUser = async (req, res) => {
   try {
     const { user_id, college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const user = await User.findOneAndDelete({
       _id: new mongoose.Types.ObjectId(user_id),
       college: new mongoose.Types.ObjectId(college_id),
@@ -241,6 +254,9 @@ exports.deleteUser = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { user_id, college_id } = req.params;
+    if (!ensureSameCollege(req, college_id)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
     const { permissions, team_scope, isBlocked } = req.body;
     const user = await User.findOne({
       _id: new mongoose.Types.ObjectId(user_id),
@@ -249,8 +265,29 @@ exports.updateUser = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+
+    const isAdmin = req.user.dbUser?.role === "admin";
+    // Never let a non-admin edit an admin account (privilege protection).
+    if (!isAdmin && user.role === "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    // This endpoint never changes role — reject any attempt to escalate it.
+    if (req.body.role !== undefined && req.body.role !== user.role) {
+      return res.status(403).json({ message: "Cannot change user role" });
+    }
+
     let mustLogout = false;
     if (Array.isArray(permissions)) {
+      // A caller may not grant permissions beyond their own set (admins exempt).
+      if (!isAdmin) {
+        const ownPermissions = new Set(req.user.dbUser?.permissions || []);
+        const disallowed = permissions.filter((p) => !ownPermissions.has(p));
+        if (disallowed.length > 0) {
+          return res.status(403).json({
+            message: "Cannot grant permissions you do not have",
+          });
+        }
+      }
       user.permissions = permissions;
       mustLogout = true;
     }
@@ -275,19 +312,34 @@ exports.updateUser = async (req, res) => {
 
 exports.changePassword = async (req, res) => {
   try {
-    const { email, role, college_id } = req.body;
-    let { password } = req.body;
-    password = Buffer.from(password, 'base64').toString('utf-8');
-    const user = await User.findOne({
-      email: email,
-      college: new mongoose.Types.ObjectId(college_id),
-      role: role,
-    });
+    // Target account is derived strictly from the authenticated identity.
+    // Body-supplied email/role/college_id are intentionally ignored to prevent
+    // changing another account's password.
+    const { currentPassword, password } = req.body;
+    if (!currentPassword || !password) {
+      return res
+        .status(400)
+        .json({ message: "Current and new passwords are required" });
+    }
+
+    // Passwords are base64-encoded by the client (matching this endpoint's
+    // existing convention and login/registration decoding).
+    const decodedCurrent = Buffer.from(currentPassword, "base64").toString(
+      "utf-8"
+    );
+    const decodedNew = Buffer.from(password, "base64").toString("utf-8");
+
+    const user = await User.findOne({ email: req.user.email });
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const isMatch = await bcrypt.compare(decodedCurrent, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+
+    const hashedPassword = await bcrypt.hash(decodedNew, 10);
     user.password = hashedPassword;
     user.forceLogout = true;
     await user.save();

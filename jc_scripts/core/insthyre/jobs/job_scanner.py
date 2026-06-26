@@ -80,19 +80,33 @@ def _detect_block(response, raw):
     return None
 
 
-def scrape_one_year(session, year_bucket, max_pages, base_url="https://www.instahyre.com"):
+def scrape_one_year(session, year_bucket, max_pages, base_url="https://www.instahyre.com",
+                    keyword=None):
     """
-    Scrape a single experience-year bucket. Returns dict:
-      {pages_fetched, new_jobs, new_alerts, early_exit_reason}
+    Scrape a single experience-year bucket OR a single keyword query.
 
-    Aborts and returns on first sign of block (HTTP 4xx via session helper, or
-    block markers in response body).
+    - year mode  (default): pass `year_bucket=N` (0..39), no `keyword`.
+    - keyword mode: pass `year_bucket=None` + `keyword="python developer"`.
+
+    In keyword mode the `years=` URL filter is omitted (Instahyre returns
+    matches across all experience levels) and an extra jobalert is inserted
+    against the search keyword itself — that way the product's "python" /
+    "python developer" alert feeds pick up new hits even if the job's own
+    keyword tags don't include the exact phrase.
+
+    Aborts and returns on first sign of block (HTTP 4xx via session helper,
+    or block markers in response body).
     """
+    from urllib.parse import quote_plus
     stats = {"pages": 0, "new_jobs": 0, "new_alerts": 0,
              "early_exit": None, "blocked": False}
-    search_url = (f"https://www.instahyre.com/api/v1/job_search"
-                  f"?company_size=0&isLandingPage=true&offset=0"
-                  f"&job_type=0&years={year_bucket}")
+    params = ["company_size=0", "isLandingPage=true", "offset=0", "job_type=0"]
+    if year_bucket is not None:
+        params.append(f"years={year_bucket}")
+    if keyword:
+        params.append(f"q={quote_plus(keyword)}")
+    search_url = (f"https://www.instahyre.com/api/v1/job_search?"
+                  + "&".join(params))
     next_link = 'hehe'
     meta_data = {}
 
@@ -144,7 +158,19 @@ def scrape_one_year(session, year_bucket, max_pages, base_url="https://www.insta
             else:
                 stats["new_jobs"] += 1
 
-            for key in job_details.get('keywords', []):
+            # Build the keyword pool: job's own tags PLUS the search query
+            # (so a "python" search produces a "python" jobalert even if the
+            # job's tags don't already include that exact token).
+            all_kws = list(job_details.get('keywords', []) or [])
+            if keyword:
+                all_kws.append(keyword)
+            # Per-job experience bucket: in year-mode use the explicit bucket;
+            # in keyword-mode we don't know per-job seniority from the listing
+            # response, so default to 0 (Instahyre's "0-2 yrs" tier).
+            exp_for_alert = (int(get_experience_key(year_bucket) or 0)
+                             if year_bucket is not None else 0)
+            seen_kw_ids = set()
+            for key in all_kws:
                 kw_lower = (key or "").lower().strip()
                 if not kw_lower:
                     continue
@@ -153,8 +179,11 @@ def scrape_one_year(session, year_bucket, max_pages, base_url="https://www.insta
                     jc_keywords, {'keyword': kw_lower}, {'keyword': kw_lower})
                 if not kid:
                     continue
+                if kid in seen_kw_ids:
+                    continue
+                seen_kw_ids.add(kid)
                 alert = {'keyword': kid, 'job': job_id,
-                         'experience': int(get_experience_key(year_bucket) or 0)}
+                         'experience': exp_for_alert}
                 if safe_insert(jc_jobs_alerts, alert, alert):
                     stats["new_alerts"] += 1
 
@@ -225,17 +254,47 @@ def _parser():
     p = argparse.ArgumentParser(description="Instahyre job scraper (rate-limited)")
     p.add_argument("--years", default="0-39",
                    help="Year bucket range, inclusive (e.g. '0-5' or '7-12'). "
-                        "Default '0-39' covers everything.")
+                        "Default '0-39' covers everything. Ignored when "
+                        "--keyword is set.")
     p.add_argument("--max-pages-per-year", type=int, default=5,
                    help="Hard cap on pages fetched per year (default 5)")
     p.add_argument("--inter-year-sleep", type=int, default=0,
                    help="Max seconds to sleep between year buckets. "
                         "Default 0 — cron handles spacing; safer.")
+    # Keyword mode (orthogonal to year buckets — daily keyword crons fire
+    # alongside the weekly year-bucket sweep).
+    p.add_argument("--keyword", default=None,
+                   help="If set, search Instahyre by this query string instead "
+                        "of year buckets (e.g. 'python developer'). Adds a "
+                        "jobalert against this keyword for every new hit.")
+    p.add_argument("--max-pages", type=int, default=20,
+                   help="Page cap for --keyword mode (default 20).")
     return p
 
 
 if __name__ == "__main__":
     args = _parser().parse_args()
+
+    # Keyword mode → single query, no year iteration.
+    if args.keyword:
+        session = get_session_with_retries()
+        log.info(f"[insthyre] === scraping keyword={args.keyword!r} "
+                 f"(max_pages={args.max_pages}) ===")
+        try:
+            s = scrape_one_year(session, year_bucket=None,
+                                max_pages=args.max_pages, keyword=args.keyword)
+        finally:
+            try:
+                session.close()
+            except Exception:
+                pass
+        log.info(f"[insthyre] === RUN COMPLETE (keyword): "
+                 f"keyword={args.keyword!r} pages={s['pages']} "
+                 f"new_jobs={s['new_jobs']} new_alerts={s['new_alerts']} "
+                 f"exit={s['early_exit']} ===")
+        raise SystemExit(0)
+
+    # Year-bucket mode (default).
     try:
         start, end = (int(x) for x in args.years.split("-"))
     except Exception:

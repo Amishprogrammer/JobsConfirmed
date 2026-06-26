@@ -56,14 +56,90 @@ jc_consumer_state = get_jc_collection("jobsconfirmed", "consumer_state")
 ADMIN_EMAIL = "amishsingh1210@gmail.com"
 ACCOUNT_COOLDOWN_HOURS = 8
 CONSUMER_NAME = "profile_scanner"
+DAILY_LIMIT_ENV = "JC_PROFILE_DAILY_LIMIT"
+DAILY_LIMIT_DEFAULT_RANGE = (40, 60)
 
-KEYWORDS = [
-    "referral", "recommendation", "recommend someone", "refer", "refer a candidate",
-    "ping me", "ask for referral", "reach out", "contact me", "get in touch", "message me", "email me",
-    "resume", " cv ", "portfolio", "work samples",
-    r"[a-zA-Z0-9\._%+-]+@[a-zA-Z0-9\.-]+\.[a-zA-Z]{2,}",
-    r"\+?\d[\d\s\.\-]{7,}\d"
+
+def _resolve_daily_limit():
+    """Return JC_PROFILE_DAILY_LIMIT (positive int) if set, else random fallback."""
+    raw = os.environ.get(DAILY_LIMIT_ENV, "").strip()
+    if raw:
+        try:
+            n = int(raw)
+            if n > 0:
+                return n
+        except ValueError:
+            log.warning(f"{DAILY_LIMIT_ENV}={raw!r} not int; using random fallback")
+    return random.randint(*DAILY_LIMIT_DEFAULT_RANGE)
+
+# Referral-signal regex sets — used by evaluate_referral_signals.
+# Rule: a profile only scores when a CONTEXT pattern co-occurs with a CONTACT
+# pattern in the same ~400 char window. Single-keyword hits (e.g. lone "refer")
+# do NOT score — they were the dominant source of false positives in the old
+# flat KEYWORDS list. Phone/email regexes also require a lead-in word, so raw
+# digit strings (timestamps, post IDs, view counts) and addresses embedded in
+# reshared marketing content no longer trigger a hit.
+
+CONTEXT_PATTERNS = [
+    r"\breferral(?:s)?\b",
+    r"\brefer (?:a |an |someone|candidate)",
+    r"\b(?:we'?re |i'?m )?hiring\b",
+    r"\bopen (?:role|req|requisition|position|opening)\b",
+    r"\bopening(?:s)?\b",
+    r"\b(?:looking|searching) for\b",
+    r"\bjoin (?:my|our|the) team\b",
+    r"\bbackfill\b",
+    r"\b(?:actively )?recruiting\b",
+    r"\bnew (?:role|opportunity) at\b",
 ]
+
+CONTACT_PATTERNS = [
+    r"\bdm me\b",
+    r"\bping me\b",
+    r"\bmessage me\b",
+    r"\bdrop (?:me )?an? (?:dm|note|message)\b",
+    r"\breach out\b",
+    r"\bemail me\b",
+    r"\bconnect with me\b",
+    r"\bcontact me (?:at|on)\b",
+    r"\bget in touch\b",
+]
+
+# Phone requires lead-in to avoid matching post IDs / timestamps / view counts.
+# Lead-in optionally followed by "at|on|via|@" then the number with at least 8
+# digits separated by space/dot/dash.
+PHONE_PATTERN = (
+    r"(?:phone|mobile|call(?: me)?|tel|whatsapp|wa|cell|reach me at)"
+    r"(?:\s+(?:at|on|via|@))?[\s:|@-]*"
+    r"\+?\d[\d\s\.\-]{7,}\d"
+)
+
+# Contextual email — preceded by an explicit "email/mail/reach me at" hint.
+# Scored higher (+3) because the address is clearly the owner's invitation.
+EMAIL_CONTEXT_PATTERN = (
+    r"(?:email|mail|reach)(?: me)?(?: at)?[\s:|-]+"
+    r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"
+)
+
+# Free-floating email — any address in the feed text. Lower-weight (+2)
+# because the address may not be the owner's, but it still opens a
+# communication channel worth flagging for triage. System mailers / boilerplate
+# addresses are filtered out via EMAIL_NOISE_RE below.
+EMAIL_FREE_PATTERN = r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"
+
+# Skip-list applied to free-floating email matches. Two kinds of noise:
+#   1. Boilerplate local-parts (noreply / donotreply / postmaster / etc.) —
+#      these are bounce / system replies, not human comm channels.
+#   2. LinkedIn's own domains — every notification email LinkedIn sends ends
+#      up as plain text in someone's feed eventually; not a referral signal.
+EMAIL_NOISE_RE = re.compile(
+    # Bounce / system mailers only. NOT filtering generics like hr@ / jobs@ /
+    # careers@ — those are exactly the inbound channels we want to flag.
+    r"^(?:noreply|no-reply|donotreply|do-not-reply|"
+    r"mailer-daemon|postmaster|abuse|admin|webmaster)@"
+    r"|@(?:linkedin\.com|email\.linkedin\.com|inmail\.com)$",
+    re.IGNORECASE,
+)
 
 # ========================
 # Global State (for current session)
@@ -120,7 +196,7 @@ def init_consumer_state():
                 "consumer": CONSUMER_NAME,
                 "processed_today": 0,
                 "current_profile": None,
-                "daily_limit": random.randint(40, 60),
+                "daily_limit": _resolve_daily_limit(),
                 "updatedAt": datetime.utcnow()
             })
             log.info(f"✅ Initialized consumer state")
@@ -158,11 +234,13 @@ def update_consumer_state(updates):
 
 
 def increment_processed_count():
-    """Increment processed count."""
+    """Increment processed count. Touch updatedAt so the company_scanner
+    gate can detect that profile work is still in progress."""
     try:
         jc_consumer_state.update_one(
             {"consumer": CONSUMER_NAME},
-            {"$inc": {"processed_today": 1}}
+            {"$inc": {"processed_today": 1},
+             "$set": {"updatedAt": datetime.utcnow()}}
         )
     except Exception as e:
         log.error(f"Failed to increment count: {e}")
@@ -207,7 +285,7 @@ def reset_daily_state():
         if last_reset == today:
             log.warning("Daily limit already hit today; refusing to reset until tomorrow")
             return False
-        new_limit = random.randint(40, 60)  # Safe band under LinkedIn ~150/day ceiling
+        new_limit = _resolve_daily_limit()
         update_consumer_state({
             "processed_today": 0,
             "current_profile": None,
@@ -311,17 +389,20 @@ def get_available_admin_profile(collection, acc_type):
 
 
 def mark_profile_as_used(session_id: str):
-    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work."""
+    """Mark profile as used. Keeps status=INACTIVE so lock stays held during browser work.
+
+    Preserves the admin's pre-assigned `usage_type` tag when running in pinned
+    mode (JC_ADMIN_PROFILE set) — otherwise overwriting it would erase the
+    operator's deliberate account-to-role mapping (e.g. profile 19 ↔ 'company').
+    """
     try:
-        upsert(
-            jc_admin_profiles,
-            {'profile': session_id},
-            {
-                'last_used': datetime.utcnow(),
-                'updatedAt': datetime.utcnow(),
-                'usage_type': 'profile',
-            }
-        )
+        updates = {
+            'last_used': datetime.utcnow(),
+            'updatedAt': datetime.utcnow(),
+        }
+        if not os.environ.get("JC_ADMIN_PROFILE"):
+            updates['usage_type'] = 'profile'
+        upsert(jc_admin_profiles, {'profile': session_id}, updates)
         log.info(f"✅ Profile {session_id} marked as used (lock held)")
     except Exception as e:
         log.error(f"Failed to mark profile: {e}")
@@ -340,61 +421,230 @@ def release_profile(session_id: str):
         log.error(f"Failed to release profile: {e}")
 
 
-def contains_keyword(text, keywords=KEYWORDS):
-    """Check if text contains any keywords."""
-    text = text.lower()
-    for kw in keywords:
-        if any(ch in kw for ch in ".+*?[]()\\|@"):
-            if re.search(kw, text, flags=re.IGNORECASE):
-                return True
-        else:
-            if re.search(rf"\b{re.escape(kw)}\b", text):
-                return True
-    return False
+def _pattern_spans(text: str, patterns) -> list:
+    """Collect (start, end, match_text) for every regex in `patterns`."""
+    out = []
+    for p in patterns:
+        for m in re.finditer(p, text, flags=re.IGNORECASE):
+            out.append((m.start(), m.end(), m.group()))
+    return out
 
 
-def find_resume_on_profile(driver, profile_url):
-    """Check if profile has resume/contact info."""
+def evaluate_referral_signals(text: str) -> dict:
+    """Score `text` 0-10 for referral potential.
+
+    Returns {score, signals, snippet}. A profile only scores when a CONTEXT
+    word co-occurs with a CONTACT word in the same ~400 char window (the
+    "two-signal AND" rule). Phone/email matches require lead-in words. Each
+    fired heuristic is named in `signals`; the strongest hit's surrounding
+    text is captured in `snippet` for operator triage.
+    """
+    if not text or not text.strip():
+        return {"score": 0, "signals": [], "snippet": ""}
+
+    score = 0
+    signals: list = []
+    snippet = ""
+
+    ctx_spans = _pattern_spans(text, CONTEXT_PATTERNS)
+    contact_spans = _pattern_spans(text, CONTACT_PATTERNS)
+
+    # Two-signal AND with proximity — primary heuristic, weighted highest.
+    for c1 in ctx_spans:
+        for c2 in contact_spans:
+            if abs(c1[0] - c2[0]) <= 400:
+                score = max(score, 5)
+                signals.append(f"context+contact[{c1[2]!r}~{c2[2]!r}]")
+                lo = max(0, min(c1[0], c2[0]) - 80)
+                hi = min(len(text), max(c1[1], c2[1]) + 80)
+                snippet = " ".join(text[lo:hi].split())
+                break
+        if score:
+            break
+
+    m = re.search(PHONE_PATTERN, text, flags=re.IGNORECASE)
+    if m:
+        score += 3
+        signals.append(f"phone+context[{m.group()!r}]")
+        if not snippet:
+            snippet = " ".join(text[max(0, m.start() - 60): m.end() + 60].split())
+
+    m = re.search(EMAIL_CONTEXT_PATTERN, text, flags=re.IGNORECASE)
+    if m:
+        score += 3
+        signals.append(f"email+context[{m.group()!r}]")
+        if not snippet:
+            snippet = " ".join(text[max(0, m.start() - 60): m.end() + 60].split())
+
+    # Free-floating email pass. Any non-noise address counts as +2 — even
+    # "john@gmail.com tagged in this post" gives the operator a usable channel.
+    # Skipped when a contextual email match already fired (avoid double-count).
+    if not any(s.startswith("email+context") for s in signals):
+        for m in re.finditer(EMAIL_FREE_PATTERN, text, flags=re.IGNORECASE):
+            addr = m.group()
+            if EMAIL_NOISE_RE.search(addr):
+                continue
+            score += 2
+            signals.append(f"email_free[{addr!r}]")
+            if not snippet:
+                snippet = " ".join(text[max(0, m.start() - 60): m.end() + 60].split())
+            break  # +2 cap per profile
+
+    return {
+        "score": min(score, 10),
+        "signals": signals,
+        "snippet": snippet[:400],
+    }
+
+
+# LinkedIn section-label h1s seen across activity / messaging / feed pages.
+# Used to filter out non-name h1s in extract_profile_name().
+_H1_SECTION_LABELS = {
+    "activity", "posts", "recent activity", "linkedin", "feed",
+    "notifications", "messaging", "search", "jobs", "my network",
+    "sign in", "join now",
+}
+
+
+def extract_profile_name(driver) -> str:
+    """Pull the displayed full name from the currently-loaded profile page.
+
+    Strategy order (works on `/in/SLUG/` main profile page; section labels on
+    sub-pages like `/recent-activity/all/` are filtered):
+      1. Topcard `<h1>` — canonical, sits next to the Connect / Message buttons.
+      2. `<meta property="og:title">` — set by LinkedIn's SSR, very stable.
+      3. Avatar link `aria-label="View Full Name's profile"` — sidebar fallback.
+      4. `document.title` parsing with notification-count + suffix stripping.
+
+    Returns "" when no strategy yields a plausible name; the caller substitutes
+    the URL slug.
+    """
+    # 1. h1 — skip known section labels.
     try:
+        for h1 in driver.find_elements(By.TAG_NAME, "h1"):
+            txt = (h1.text or "").strip()
+            if 2 <= len(txt) <= 100 and txt.lower() not in _H1_SECTION_LABELS:
+                return txt
+    except Exception:
+        pass
+
+    # 2. og:title meta — usually "Full Name | LinkedIn" or "Full Name - Title | LinkedIn"
+    try:
+        meta = driver.find_element(By.CSS_SELECTOR, 'meta[property="og:title"]')
+        content = (meta.get_attribute("content") or "").strip()
+        if content:
+            for sep in (" | ", " - ", " – "):
+                if sep in content:
+                    content = content.split(sep, 1)[0].strip()
+                    break
+            if 2 <= len(content) <= 100 and content.lower() not in _H1_SECTION_LABELS:
+                return content
+    except Exception:
+        pass
+
+    # 3. Avatar / "View profile" anchor's aria-label.
+    try:
+        for sel in (
+            "a[aria-label^='View ']",
+            "a.profile-rail-card__actor-link",
+        ):
+            for a in driver.find_elements(By.CSS_SELECTOR, sel):
+                label = (a.get_attribute("aria-label") or "").strip()
+                m = re.match(
+                    r"^View\s+(.+?)(?:'s profile|profile|\s*$)",
+                    label,
+                    flags=re.IGNORECASE,
+                )
+                if m:
+                    cand = m.group(1).strip()
+                    if 2 <= len(cand) <= 100:
+                        return cand
+    except Exception:
+        pass
+
+    # 4. Page title fallback.
+    try:
+        title = driver.title or ""
+        if "|" in title:
+            cand = title.split("|", 1)[0].strip()
+        elif " on LinkedIn:" in title:
+            cand = title.split(" on LinkedIn:", 1)[0].strip()
+        else:
+            cand = title.strip()
+        cand = re.sub(r"^\(\d+\)\s*", "", cand)
+        cand = re.sub(r"^\s*Posts?\s*[-—|]\s*", "", cand, flags=re.IGNORECASE)
+        cand = re.sub(r"^\s*Activity\s*[-—|]\s*", "", cand, flags=re.IGNORECASE)
+        if 2 <= len(cand) <= 100 and cand.lower() not in _H1_SECTION_LABELS:
+            return cand
+    except Exception:
+        pass
+
+    return ""
+
+
+def evaluate_profile_referral(driver, profile_url: str) -> dict:
+    """Two-step scan:
+      1. Load `/in/SLUG/` main profile page — extract owner's displayed name
+         from the topcard `<h1>` (where the Connect / Message buttons sit).
+         The `/recent-activity/all/` sub-page returns "Activity" as the h1
+         section label, NOT the person's name — that's why the name pass
+         must happen on the main page first.
+      2. Load `/in/SLUG/recent-activity/all/` — scroll + expand + score.
+
+    Returns {score, signals, snippet, name}. On error returns the same shape
+    with score=0 and a single "error" signal — caller can still upsert so the
+    URL is not re-queued indefinitely.
+    """
+    name = ""
+    try:
+        # Step 1: main profile page → owner's name from topcard.
+        driver.get(profile_url)
+        human_sleep(2, 4)
+        name = extract_profile_name(driver)
+        if not name:
+            log.warning(f"Could not extract name from topcard for {profile_url}")
+
+        # Step 2: activity feed → signals.
         driver.get(f"{profile_url}/recent-activity/all/")
         human_sleep()
-        
+
         try:
             for _ in range(3):
                 human_scroll(driver, steps=2)
                 human_sleep(1, 2)
-                
+
                 if random.randint(0, 1):
                     click_like_button_contains(driver)
-                
+
                 try:
                     show_more_button = WebDriverWait(driver, 3).until(
-                        EC.element_to_be_clickable((By.XPATH, "//button[span[text()='Show more results']]"))
+                        EC.element_to_be_clickable(
+                            (By.XPATH, "//button[span[text()='Show more results']]")
+                        )
                     )
-                    driver.execute_script("arguments[0].click();", show_more_button)  # ✅ Fixed: arguments[0] instead of arguments
+                    driver.execute_script("arguments[0].click();", show_more_button)
                     log.info("Clicked 'Show more results'...")
                     human_sleep(3, 5)
-                except:
+                except Exception:
                     pass
         except Exception as scroll_e:
             log.warning(f"Error during scrolling: {scroll_e}")
-        
+
         human_scroll(driver, steps=3)
-        
+
         try:
             page_text = driver.find_element(By.TAG_NAME, "main").text
-        except:
+        except Exception:
             page_text = driver.find_element(By.TAG_NAME, "body").text
-        
-        if not page_text.strip():
-            return False
-        
-        return contains_keyword(page_text.lower())
-    
+
+        result = evaluate_referral_signals(page_text)
+        result["name"] = name
+        return result
+
     except Exception as e:
-        log.error(f"Error checking profile {profile_url}: {e}")
-        save_screenshot_on_error(driver, "find_resume_error")
-        return False
+        log.error(f"Error evaluating profile {profile_url}: {e}")
+        save_screenshot_on_error(driver, "referral_eval_error")
+        return {"score": 0, "signals": ["error"], "snippet": "", "name": name}
 
 
 # ========================
@@ -417,7 +667,7 @@ def process_profile_message(body, **kwargs):
         state = get_consumer_state()
         processed_today = state.get("processed_today", 0)
         current_profile_id = state.get("current_profile", None)
-        daily_limit = state.get("daily_limit", random.randint(40, 60))
+        daily_limit = state.get("daily_limit") or _resolve_daily_limit()
 
         # ==========================================
         # Step 1: Decode message
@@ -513,21 +763,33 @@ def process_profile_message(body, **kwargs):
         # Step 5: Process profile
         # ==========================================
         random_browsing_action(driver)
-        name = profile_url.strip("/").split("/")[-1]
-        resume_found = find_resume_on_profile(driver, profile_url)
+        slug = profile_url.strip("/").split("/")[-1]
+        referral = evaluate_profile_referral(driver, profile_url)
+        name = referral.get("name") or slug
+        score = referral.get("score", 0)
 
         # ==========================================
         # Step 6: Save to database
         # ==========================================
+        # `resume_found` kept as a bool (= score > 0) for backward compatibility
+        # with referral_messenger.py, reporting.py, db_monitor.py and the
+        # Profile.js mongoose schema. New consumers should read
+        # `referral_score` (0-10) + `referral_signals` for prioritisation.
         data = {
             "name": name,
+            "slug": slug,
             "link": profile_url,
-            "resume_found": resume_found,
+            "resume_found": score > 0,
+            "referral_score": score,
+            "referral_signals": referral.get("signals", []),
+            "referral_snippet": referral.get("snippet", ""),
             "company": ObjectId(company_id) if company_id else None,
             "updatedAt": datetime.now(pytz.timezone('Asia/Kolkata')),
         }
         upsert(jc_profiles, {"link": profile_url}, data)
-        log.info(f"✅ Upserted {name}: Resume={resume_found}")
+        log.info(
+            f"✅ Upserted {name} (slug={slug}): score={score} signals={referral.get('signals', [])}"
+        )
 
         # ==========================================
         # Step 7: Increment counter (in database!)
@@ -545,6 +807,26 @@ def process_profile_message(body, **kwargs):
     except Exception as e:
         error_msg = str(e)
         log.error(f"❌ ERROR: {error_msg}")
+
+        # If the Chrome session is dead (e.g. machine slept, window crashed,
+        # devtools dropped) the global `driver` is now an unusable handle. Quit
+        # and null it so the next message rebuilds a fresh browser at Step 4 —
+        # otherwise `if not driver:` stays False, every subsequent profile hits
+        # the same dead session, and we crash-loop + email-spam the admin.
+        SESSION_DEAD_MARKERS = (
+            "invalid session id",
+            "no such window",
+            "session deleted",
+            "web view not found",
+            "not connected to devtools",
+            "disconnected",
+            "chrome not reachable",
+        )
+        if any(m in error_msg.lower() for m in SESSION_DEAD_MARKERS):
+            log.warning("Session-dead error detected; recycling driver before next message")
+            if driver:
+                safe_quit_driver(driver)
+            driver = None
 
         log_activity(profile_url or "unknown", 'FAILED', error_msg)
         send_alert_email(profile_url or "unknown", error_occurred=True, error_msg=error_msg)
@@ -571,6 +853,18 @@ if __name__ == "__main__":
     
     # Initialize state in database
     init_consumer_state()
+    # Sync daily_limit on every boot when env override is set — otherwise an
+    # old consumer_state row left over from a prior deploy keeps its stale
+    # cap (e.g. 51) until the next calendar-day reset.
+    env_limit = os.environ.get(DAILY_LIMIT_ENV, "").strip()
+    if env_limit:
+        try:
+            n = int(env_limit)
+            if n > 0:
+                update_consumer_state({"daily_limit": n})
+                log.info(f"Synced daily_limit={n} from {DAILY_LIMIT_ENV}")
+        except ValueError:
+            log.warning(f"{DAILY_LIMIT_ENV}={env_limit!r} not int; ignoring")
     state = get_consumer_state()
     log.info(f"State: Processed={state.get('processed_today')}, Limit={state.get('daily_limit')}, Profile={state.get('current_profile')}")
     log.info("=" * 80)
