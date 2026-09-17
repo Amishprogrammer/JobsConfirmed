@@ -588,30 +588,81 @@ def collect_jobs(driver, keyword: str, geo_id: str, experience_levels: list,
             human_sleep(3, 6)
     return rows
 
-def write_xlsx(rows: list[dict], path: str, keyword: str) -> None:
+def write_jobs_to_db(rows: list[dict]) -> None:
+    """Upsert scraped rows into the `jobs` collection (by job_link, same
+    upsert-by-link convention as draft_runner._upsert_adhoc_job) so this
+    cron actually feeds fresh postings to anything reading that collection
+    (e.g. the Easy Apply drafter), not just the emailed .xlsx.
+
+    Lazy, best-effort project import — this file is documented/distributed
+    as a standalone script (undetected-chromedriver/selenium/openpyxl only,
+    runnable on any machine with a cookie file); skip the DB write with a
+    warning rather than hard-crash when jc_scripts isn't on the path."""
+    try:
+        from jc_scripts.core.db import get_jc_collection
+    except ImportError:
+        log.warning("jc_scripts not importable; skipping DB write (xlsx/email still produced)")
+        return
+
+    jobs = get_jc_collection("jobsconfirmed", "jobs")
+    now = datetime.now()
+    written = 0
+    for r in rows:
+        link = r.get("url")
+        if not link:
+            continue
+        jobs.update_one(
+            {"job_link": link},
+            {
+                "$set": {
+                    "job_title": r.get("title", "N/A"),
+                    "source": "linkedin",
+                    "company": r.get("company", "N/A"),
+                    "location": r.get("location", "N/A"),
+                    "job_link": link,
+                    "updatedAt": now,
+                },
+                "$setOnInsert": {"time_posted": now, "createdAt": now},
+            },
+            upsert=True,
+        )
+        written += 1
+    log.info(f"Upserted {written}/{len(rows)} rows into jobs collection")
+
+
+def write_xlsx(rows_by_keyword: dict[str, list[dict]], path: str) -> None:
+    """One workbook, one sheet per keyword — matches the daily cron's stated
+    intent ("both keywords in one fire, one consolidated email"), which the
+    single-sheet/single-keyword version never actually supported."""
     path = os.path.expanduser(path)
     parent = os.path.dirname(path) or "."
     os.makedirs(parent, exist_ok=True)
-    wb = Workbook()
-    ws = wb.active
-    ws.title = (keyword[:25] or "jobs").replace(":", "_")
     headers = ["job_id", "title", "company", "location", "posted",
                "easy_apply", "url"]
-    ws.append(headers)
-    for r in rows:
-        ws.append([r.get(h, "") for h in headers])
-    for col_idx, h in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col_idx)
-        ws.column_dimensions[cell.column_letter].width = max(12, min(60, len(h) + 18))
+    wb = Workbook()
+    wb.remove(wb.active)
+    for keyword, rows in rows_by_keyword.items():
+        ws = wb.create_sheet(title=(keyword[:25] or "jobs").replace(":", "_"))
+        ws.append(headers)
+        for r in rows:
+            ws.append([r.get(h, "") for h in headers])
+        for col_idx, h in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col_idx)
+            ws.column_dimensions[cell.column_letter].width = max(12, min(60, len(h) + 18))
+        log.info(f"Sheet '{keyword}': {len(rows)} rows")
     wb.save(path)
-    log.info(f"Wrote {len(rows)} rows → {path}")
+    total = sum(len(r) for r in rows_by_keyword.values())
+    log.info(f"Wrote {total} rows across {len(rows_by_keyword)} keyword(s) → {path}")
 
 
 def parse_args():
     ap = argparse.ArgumentParser(
         description="LinkedIn job exporter: cookie-login → keyword search → Excel out."
     )
-    ap.add_argument("--keyword", required=True, help="Job search keyword, e.g. 'python developer'")
+    ap.add_argument("--keyword", default="", help="Single job search keyword, e.g. 'python developer'")
+    ap.add_argument("--keywords", default="",
+                    help="Comma-separated keywords to search in one session, e.g. "
+                         "'python,python developer'. Takes precedence over --keyword.")
     ap.add_argument("--cookies", required=True,
                     help="Path to a linkedin cookie pickle (e.g. linkedin_cookies20.pkl)")
     ap.add_argument("--output", default="~/Downloads/linkedin_jobs.xlsx",
@@ -644,9 +695,15 @@ def parse_args():
 
 def main():
     args = parse_args()
+    keywords = [k.strip() for k in args.keywords.split(",") if k.strip()] or (
+        [args.keyword.strip()] if args.keyword.strip() else []
+    )
+    if not keywords:
+        log.error("No keyword given (use --keyword or --keywords); abort")
+        return
     levels = [int(x) for x in args.experience_levels.split(",") if x.strip().isdigit()] or []
     log.info("=" * 80)
-    log.info(f"keyword='{args.keyword}' | cookies={args.cookies} | pages={args.pages} "
+    log.info(f"keywords={keywords} | cookies={args.cookies} | pages={args.pages} "
              f"| exp={levels or 'any'} | out={args.output}")
     log.info("=" * 80)
 
@@ -655,13 +712,20 @@ def main():
         if not login_with_cookies(driver, args.cookies):
             log.error("Login failed; abort")
             return
-        rows = collect_jobs(
-            driver, args.keyword, args.geo_id, levels,
-            args.latest, args.under10, args.pages,
-            debug_dir=args.debug_dir,
-            posted_within=args.posted_within,
-        )
-        write_xlsx(rows, args.output, args.keyword)
+
+        rows_by_keyword: dict[str, list[dict]] = {}
+        for keyword in keywords:
+            log.info(f"--- keyword: {keyword} ---")
+            rows_by_keyword[keyword] = collect_jobs(
+                driver, keyword, args.geo_id, levels,
+                args.latest, args.under10, args.pages,
+                debug_dir=args.debug_dir,
+                posted_within=args.posted_within,
+            )
+
+        write_xlsx(rows_by_keyword, args.output)
+        all_rows = [r for rows in rows_by_keyword.values() for r in rows]
+        write_jobs_to_db(all_rows)
 
         # Optional: email the xlsx to one or more recipients
         if args.email_to:
@@ -672,16 +736,18 @@ def main():
                 today = datetime.now().strftime("%Y-%m-%d")
                 exp_label = (",".join(str(x) for x in levels)) if levels else "any"
                 subject = args.email_subject or (
-                    f"LinkedIn jobs · {args.keyword} · exp {exp_label} · {today}"
+                    f"LinkedIn jobs · {', '.join(keywords)} · exp {exp_label} · {today}"
                 )
+                per_kw = "\n".join(f"    {k}: {len(v)} rows" for k, v in rows_by_keyword.items())
                 body = (
                     f"Daily LinkedIn jobs export.\n\n"
-                    f"  Keyword:    {args.keyword}\n"
+                    f"  Keywords:   {', '.join(keywords)}\n"
+                    f"{per_kw}\n"
                     f"  Experience: {exp_label}\n"
-                    f"  Rows:       {len(rows)}\n"
+                    f"  Total rows: {len(all_rows)}\n"
                     f"  Window:     {args.posted_within or 'any'}\n"
                     f"  Date:       {today}\n\n"
-                    f"Sheet attached.\n"
+                    f"Sheet per keyword attached.\n"
                 )
                 out_path = os.path.expanduser(args.output)
                 ok = send_email_with_attachment(

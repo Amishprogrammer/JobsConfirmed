@@ -37,6 +37,9 @@ const studentSchema = new mongoose.Schema(
     portfolio_url: { type: String, required: true, trim: true },
     graduation_year: { type: Number, required: true, min: 2000, max: 2100 },
     resume_url: { type: String, default: "" },
+    resume_text: { type: String, default: "" },
+    resume_text_extracted_at: { type: Date, default: null },
+    resume_text_source_url: { type: String, default: "" },
     comments: { type: String, default: "" },
     subscribed_keywords: [
       { type: mongoose.Schema.Types.ObjectId, ref: "Keyword" },

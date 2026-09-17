@@ -17,6 +17,7 @@ import {
   FaTimes,
   FaUserCircle,
   FaKey,
+  FaClipboardList,
 } from "react-icons/fa";
 const AddAlerts = lazy(() => import("./AddAlerts"));
 const DisplayKeywords = lazy(() => import("./DisplayKeywords"));
@@ -31,6 +32,7 @@ const StudentAdministration = lazy(() => import("./StudentAdministration"));
 const CollegeAdministration = lazy(() => import("./CollegeAdministration"));
 const HomeEditor = lazy(() => import("./HomeEditor"));
 const AccountSettings = lazy(() => import("./AccountSettings"));
+const ApplicationReviewQueue = lazy(() => import("./ApplicationReviewQueue"));
 
 const BACKEND_API_URL = import.meta.env.VITE_BACKEND_URI;
 const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
@@ -190,6 +192,17 @@ export default function Dashboard() {
             no_permission_callback={setActiveTab}
           />
         );
+      case "reviewQueue":
+        return (
+          <ApplicationReviewQueue
+            token={token}
+            BACKEND_API_URL={BACKEND_API_URL}
+            email={user.email}
+            role={role}
+            user_permissions={user_permissions}
+            no_permission_callback={setActiveTab}
+          />
+        );
       case "accountSettings":
         return (
           <AccountSettings
@@ -282,6 +295,14 @@ export default function Dashboard() {
             onClick={() => setActiveTab("bookmarks")}
           >
             <FaBookmark className="me-2" /> {!collapsed && "Bookmarks"}
+          </Nav.Link>
+          <Nav.Link
+            className={`text-white d-flex align-items-center ${
+              activeTab === "reviewQueue" ? "fw-bold" : ""
+            }`}
+            onClick={() => setActiveTab("reviewQueue")}
+          >
+            <FaClipboardList className="me-2" /> {!collapsed && "Review Queue"}
           </Nav.Link>
           {role === "college" && (
             <Nav.Link

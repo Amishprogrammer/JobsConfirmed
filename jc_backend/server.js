@@ -125,6 +125,12 @@ app.use("/api/permissions", permissionRoutes);
 const userRoutes = require("./routes/userRoutes");
 app.use("/api/users", userRoutes);
 
+const applicantProfileRoutes = require("./routes/applicantProfileRoutes");
+app.use("/api/applicant-profile", applicantProfileRoutes);
+
+const applicationDraftRoutes = require("./routes/applicationDraftRoutes");
+app.use("/api/application-drafts", applicationDraftRoutes);
+
 try {
   const branchRoutes = require("./routes/branchRoutes");
   app.use("/api/branches", branchRoutes);
