@@ -1,0 +1,105 @@
+# JC_ACCOUNT20_BEGIN
+# Account 20 cron — install with: crontab jc_deployment/cron_account20.cron
+# Adjust paths if your venv lives elsewhere.
+
+PYTHONPATH=/Users/amishsingh/jobsconfirmed
+JC_ADMIN_PROFILE=20
+MONGODB_URI=mongodb://localhost:27017
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+ENVIRONMENT=PRODUCTION
+PY=/opt/homebrew/bin/python3.11
+ROOT=/Users/amishsingh/jobsconfirmed
+LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+
+# Mon-Fri 12:00 IST: connect-follow batch (no messaging)
+0 12 * * 1-5 mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 20 --limit 8 --headless --mode connect-follow >> $LOGDIR/messenger_connect.log 2>&1
+
+# Mon-Fri 14:00 IST: message-only batch (with resume PDF) for already-connected 1st-degree profiles
+0 14 * * 1-5 mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.peoples.referral_messenger --profile 20 --limit 8 --headless --mode message --resume "/Users/amishsingh/Downloads/Resume (1).pdf" >> $LOGDIR/messenger_message.log 2>&1
+
+# Disabled: company_populate (on hold)
+# 0 18 * * * mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.company.company_populate >> $LOGDIR/company_populate.log 2>&1
+
+# Once/day at 04:00 IST: queue dedup (low traffic window)
+0 4 * * * mkdir -p $LOGDIR && cd $ROOT && $PY -m jc_scripts.core.linkedin.helpers.removing_duplicate_from_queue >> $LOGDIR/dedup.log 2>&1
+# JC_ACCOUNT20_END
+
+# Daily 13:00 IST: export "python developer" entry-level jobs (last 24h) via account 18 → ~/Downloads/python_developer_entry_24h_<date>.xlsx
+
+# JC_INDEED_BEGIN
+# Mon-Fri 16:00 IST: Indeed scrape for 'Python Developer' (curl_cffi via .venv)
+INDEED_VENV_PY=/Users/amishsingh/jobsconfirmed/.venv/bin/python
+INDEED_ROOT=/Users/amishsingh/jobsconfirmed
+INDEED_LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+0 16 * * 1-5 mkdir -p $INDEED_LOGDIR && cd $INDEED_ROOT && PYTHONPATH=$INDEED_ROOT $INDEED_VENV_PY -m jc_scripts.core.indeed.jobs.job_scanner --keyword "Python Developer" --max-pages 5 --rate 3 >> $INDEED_LOGDIR/indeed_python_developer.log 2>&1
+# JC_INDEED_END
+
+# JC_DIGEST_BEGIN
+# Daily 09:00 IST: send personalized job digest to every student
+# Uses .venv python (curl_cffi/ddddocr available). Logs per-day to file.
+DIGEST_VENV_PY=/Users/amishsingh/jobsconfirmed/.venv/bin/python
+DIGEST_ROOT=/Users/amishsingh/jobsconfirmed
+DIGEST_LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+0 18 * * * mkdir -p $DIGEST_LOGDIR && cd $DIGEST_ROOT && set -a && . /Users/amishsingh/jobsconfirmed/jc_backend/.env && set +a && PYTHONPATH=$DIGEST_ROOT $DIGEST_VENV_PY -m jc_scripts.core.digest.daily_digest --all --top-k 100 --window-hours 24 >> $DIGEST_LOGDIR/digest_$(date +\%Y\%m\%d).log 2>&1
+# JC_DIGEST_END
+
+# JC_INSTHYRE_BEGIN
+# Insthyre scraper — rate-limit safe. Splits 40 year-buckets across the week,
+# fires off-peak (02:00 IST), 5-8 years per night, max 5 pages per year.
+# Each fire ~30-40min wall clock. Built-in 4xx/captcha detection aborts run
+# immediately if site starts pushing back.
+INSTHYRE_VENV_PY=/Users/amishsingh/jobsconfirmed/.venv/bin/python
+INSTHYRE_ROOT=/Users/amishsingh/jobsconfirmed
+INSTHYRE_LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+
+# Sunday   02:00: years 0-4   (entry-level)
+15 12 * * 0 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 0-4 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Monday   02:00: years 5-10
+15 12 * * 1 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 5-10 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Tuesday  02:00: years 11-16
+15 12 * * 2 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 11-16 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Wednesday 02:00: years 17-22
+15 12 * * 3 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 17-22 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Thursday 02:00: years 23-28
+15 12 * * 4 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 23-28 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Friday   02:00: years 29-33
+15 12 * * 5 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 29-33 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# Saturday 02:00: years 34-39
+15 12 * * 6 mkdir -p $INSTHYRE_LOGDIR && cd $INSTHYRE_ROOT && PYTHONPATH=$INSTHYRE_ROOT $INSTHYRE_VENV_PY -m jc_scripts.core.insthyre.jobs.job_scanner --years 34-39 --max-pages-per-year 5 >> $INSTHYRE_LOGDIR/insthyre_$(date +\%Y\%m\%d).log 2>&1
+# JC_INSTHYRE_END
+
+# JC_EXPORT_MAILERS_BEGIN
+# Daily LinkedIn job exports — scrape + email .xlsx to recipients.
+# Uses .venv python (curl_cffi/openpyxl/uc available).
+EXPORT_VENV_PY=/Users/amishsingh/jobsconfirmed/.venv/bin/python
+EXPORT_ROOT=/Users/amishsingh/jobsconfirmed
+EXPORT_LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+EXPORT_COOKIES=/Users/amishsingh/jobsconfirmed/jc_scripts/cookies/linkedin_cookies18.pkl
+
+# 13:00 IST daily: Python Developer (exp 1,2) → amishsingh1210@gmail.com
+0 13 * * * mkdir -p $EXPORT_LOGDIR && cd $EXPORT_ROOT && set -a && . /Users/amishsingh/jobsconfirmed/jc_backend/.env && set +a && PYTHONPATH=$EXPORT_ROOT $EXPORT_VENV_PY $EXPORT_ROOT/jc_scripts/core/linkedin/jobs/export_jobs_by_keyword.py --keyword "Python Developer" --experience-levels 1,2 --posted-within 24h --cookies $EXPORT_COOKIES --output "$HOME/Downloads/python_developer_exp12_$(date +\%Y\%m\%d).xlsx" --pages 40 --headless --email-to "amishsingh1210@gmail.com" >> $EXPORT_LOGDIR/export_python_dev.log 2>&1
+
+# JC_EXPORT_MAILERS_END
+
+# JC_WEBAPP_SUPERVISOR_BEGIN
+# Every 30 min: ensure jc_backend (:5000) + jc_frontend (:5173) are up.
+# Script uses mkdir-based lockfile + lsof port check → no duplicate instances.
+*/30 * * * * /Users/amishsingh/jobsconfirmed/jc_deployment/webapp_supervisor.sh >> /Users/amishsingh/jobsconfirmed/debug/webapp_logs/cron.log 2>&1
+# JC_WEBAPP_SUPERVISOR_END
+
+# JC_SCANNERS_BEGIN
+# LinkedIn scanners — pinned accounts (do NOT rotate):
+#   profile 18 → company_scanner (one-shot Mon-Fri 12:30 IST, gated on drained queue)
+#   profile 19 → people_scanner   (supervised daemon, 200 profiles/day cap)
+# Rule: until prior company's profiles_queue is fully drained, no next company is scanned.
+SCAN_PY=/Users/amishsingh/jobsconfirmed/.venv/bin/python
+SCAN_ROOT=/Users/amishsingh/jobsconfirmed
+SCAN_LOGDIR=/Users/amishsingh/jobsconfirmed/debug/cron_logs
+
+# Every 30 min: ensure people_scanner daemon (acct 19, 200/day) is up
+*/30 * * * * /Users/amishsingh/jobsconfirmed/jc_deployment/scanners_supervisor.sh >> /Users/amishsingh/jobsconfirmed/debug/cron_logs/scanners_supervisor.log 2>&1
+
+# 12:30 IST Mon-Fri: company_scanner one-shot (acct 18, 1/day, pre-flight gated)
+30 12 * * 1-5 mkdir -p $SCAN_LOGDIR && cd $SCAN_ROOT && set -a && . /Users/amishsingh/jobsconfirmed/jc_backend/.env && set +a && JC_ADMIN_PROFILE=18 JC_COMPANY_DAILY_LIMIT=1 PYTHONPATH=$SCAN_ROOT MONGODB_URI=mongodb://localhost:27017 RABBITMQ_HOST=localhost RABBITMQ_PORT=5672 ENVIRONMENT=PRODUCTION $SCAN_PY -m jc_scripts.core.linkedin.peoples.company_scanner --one-shot >> $SCAN_LOGDIR/company_scanner.log 2>&1
+# JC_SCANNERS_END
