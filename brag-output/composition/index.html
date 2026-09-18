@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>JobsConfirmed — Easy Apply, Reviewed</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800&display=swap">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/TextPlugin.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      :root {
+        --navy: #282e3f;
+        --navy-soft: #353c52;
+        --accent: #deda6a;
+        --accent-dark: #c5c14e;
+        --neutral: #ebecf2;
+        --neutral-soft: #f5f6fa;
+        --text: #1a1f2e;
+        --text-muted: #5b6479;
+        --border: #d9dbe5;
+        --white: #ffffff;
+        --badge-green: #14532d;
+        --badge-gray: #374151;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--navy);
+        font-family: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      .scene {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* ---------- Scene 1 — the doc says no ---------- */
+      #s1 {
+        background: var(--neutral-soft);
+      }
+      .doc-card {
+        width: 1540px;
+        background: var(--white);
+        border-radius: 10px;
+        box-shadow: 0 24px 60px rgba(26, 31, 46, 0.16);
+        padding: 56px 72px 64px;
+      }
+      .doc-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 3px solid var(--navy);
+        padding-bottom: 22px;
+        margin-bottom: 34px;
+      }
+      .doc-brand {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .doc-chip {
+        width: 52px;
+        height: 52px;
+        border-radius: 6px;
+        background: var(--navy);
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 26px;
+      }
+      .doc-brand-text {
+        font-size: 26px;
+        font-weight: 800;
+        color: var(--navy);
+        letter-spacing: -0.02em;
+      }
+      .doc-brand-text span {
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 18px;
+        letter-spacing: 0.02em;
+        margin-left: 6px;
+      }
+      .doc-section-label {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        text-transform: uppercase;
+      }
+      .doc-body {
+        font-size: 36px;
+        line-height: 1.5;
+        color: var(--text);
+        font-weight: 600;
+      }
+      .hl-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 4px;
+      }
+      .hl-bg {
+        position: absolute;
+        inset: -4px -8px;
+        background: var(--accent);
+        border-radius: 3px;
+        transform: scaleX(var(--sweep, 0));
+        transform-origin: left center;
+        z-index: 0;
+      }
+      .hl-text {
+        position: relative;
+        z-index: 1;
+        color: var(--navy);
+        font-weight: 800;
+      }
+      .stamp-row {
+        margin-top: 40px;
+        display: inline-flex;
+        align-items: center;
+        gap: 16px;
+        background: var(--navy);
+        border-left: 6px solid var(--accent);
+        border-radius: 6px;
+        padding: 18px 28px;
+      }
+      .stamp-plus {
+        color: var(--accent);
+        font-weight: 800;
+        font-size: 28px;
+      }
+      .stamp-text {
+        color: var(--white);
+        font-size: 28px;
+        letter-spacing: -0.01em;
+      }
+      .stamp-text b {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      /* ---------- Scene 2 / 3 — the queue + drafted answer ---------- */
+      #s2,
+      #s3,
+      #s4 {
+        background: var(--neutral-soft);
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        padding: 0;
+      }
+      .queue-header {
+        width: 100%;
+        background: var(--navy);
+        color: var(--white);
+        text-align: center;
+        padding: 30px 0;
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      }
+      .queue-body {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px;
+      }
+      .job-card {
+        width: 1240px;
+        background: var(--neutral);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 34px 40px;
+        box-shadow: 0 10px 30px rgba(26, 31, 46, 0.08);
+      }
+      .job-card-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .job-title {
+        font-size: 32px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .job-meta {
+        font-size: 20px;
+        color: var(--text-muted);
+        margin-top: 6px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 8px 20px;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--white);
+        letter-spacing: 0.02em;
+      }
+      .pill-gray {
+        background: var(--badge-gray);
+      }
+      .pill-green {
+        background: var(--badge-green);
+      }
+
+      /* expanded card (scene 3) */
+      .job-card-expanded {
+        width: 1240px;
+        background: var(--neutral);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 30px 40px 40px;
+        box-shadow: 0 10px 30px rgba(26, 31, 46, 0.08);
+      }
+      .qa-block {
+        margin-top: 26px;
+      }
+      .q-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .q-chip {
+        width: 34px;
+        height: 34px;
+        border-radius: 6px;
+        background: var(--navy);
+        color: var(--accent);
+        font-weight: 800;
+        font-size: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+      .q-text {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .answer-box {
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px 26px;
+        min-height: 78px;
+        display: flex;
+        align-items: center;
+      }
+      .answer-text {
+        font-size: 25px;
+        color: var(--text);
+        line-height: 1.4;
+      }
+      .cursor-blink {
+        animation: blink 0.8s step-end infinite;
+        color: var(--text-muted);
+        font-weight: 400;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0;
+        }
+      }
+      .badge-row {
+        margin-top: 18px;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .q2-row {
+        margin-top: 30px;
+      }
+      .caption-line {
+        margin-top: 14px;
+        font-size: 21px;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+
+      /* ---------- Scene 5 — approve 3 ---------- */
+      #s5 {
+        background: var(--neutral-soft);
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        padding: 0;
+      }
+      .mini-list {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        padding: 40px 40px 140px;
+      }
+      .mini-card {
+        width: 1240px;
+        background: var(--neutral);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 22px 32px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        box-shadow: 0 8px 22px rgba(26, 31, 46, 0.07);
+      }
+      .checkbox {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 2.5px solid var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: var(--white);
+      }
+      .checkbox svg {
+        width: 20px;
+        height: 20px;
+      }
+      .mini-title {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .mini-meta {
+        font-size: 18px;
+        color: var(--text-muted);
+        margin-top: 3px;
+      }
+      .bulk-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 132px;
+        background: var(--navy);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 90px;
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25);
+      }
+      .bulk-count {
+        color: var(--white);
+        font-size: 30px;
+        font-weight: 700;
+      }
+      .approve-btn {
+        position: relative;
+        background: var(--accent);
+        color: var(--navy);
+        font-weight: 800;
+        font-size: 28px;
+        border-radius: 8px;
+        padding: 18px 40px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .cursor-dot {
+        position: absolute;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--white);
+        border: 3px solid var(--navy);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        z-index: 5;
+      }
+      .ripple {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 3px solid var(--accent-dark);
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+        pointer-events: none;
+        left: 50%;
+        top: 50%;
+      }
+
+      /* ---------- Scene 6 — outro ---------- */
+      #s6 {
+        background: var(--navy);
+      }
+      .outro-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 26px;
+      }
+      .logo-lockup {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .logo-chip {
+        width: 92px;
+        height: 92px;
+        border-radius: 14px;
+        background: var(--accent);
+        color: var(--navy);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 48px;
+      }
+      .logo-word {
+        color: var(--white);
+        font-size: 76px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .logo-underline {
+        width: 640px;
+        height: 6px;
+        background: var(--accent);
+        border-radius: 3px;
+        transform: scaleX(var(--underline, 0));
+        transform-origin: center;
+      }
+      .outro-tagline {
+        max-width: 1180px;
+        text-align: center;
+        font-size: 34px;
+        color: rgba(255, 255, 255, 0.85);
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .outro-tagline b {
+        color: var(--accent);
+        font-weight: 800;
+      }
+      .outro-closing {
+        margin-top: 6px;
+        font-size: 21px;
+        color: rgba(255, 255, 255, 0.55);
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-xt0u" id="root" data-composition-id="jc-easy-apply" data-start="0" data-width="1920" data-height="1080" data-duration="23.1">
+      <!-- ================= SCENE 1 — The doc says no ================= -->
+      <section data-hf-id="hf-0fqz" id="s1" class="clip scene" data-start="0" data-duration="3.8">
+        <div data-hf-id="hf-8vyq" id="s1-card" class="doc-card">
+          <div data-hf-id="hf-2tn9" class="doc-head">
+            <div data-hf-id="hf-4z3q" class="doc-brand">
+              <div data-hf-id="hf-dwq9" class="doc-chip">J</div>
+              <div data-hf-id="hf-abbg" class="doc-brand-text">PRODUCT.md<span data-hf-id="hf-9k9o">JobsConfirmed — Product Overview</span></div>
+            </div>
+            <div data-hf-id="hf-5sko" class="doc-section-label">Section 7.4 · What it isn't</div>
+          </div>
+          <div data-hf-id="hf-dh94" class="doc-body">
+            It's
+            <span data-hf-id="hf-rcgx" class="hl-wrap" id="s1-hl">
+              <span data-hf-id="hf-t5w7" class="hl-bg"></span>
+              <span data-hf-id="hf-yrc6" class="hl-text">not a way to apply to jobs through 'Easy Apply' automatically.</span>
+            </span>
+          </div>
+          <div data-hf-id="hf-dffi" class="stamp-row" id="s1-stamp">
+            <span data-hf-id="hf-6jw5" class="stamp-plus mono">+</span>
+            <span data-hf-id="hf-i6ui" class="stamp-text mono"><b data-hf-id="hf-cyio">easy_apply_walker.py</b> — 866 lines</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 2 — The queue ================= -->
+      <section data-hf-id="hf-4zum" id="s2" class="clip scene" data-start="3.8" data-duration="2.8">
+        <div data-hf-id="hf-k3wr" id="s2-header" class="queue-header">Application Review Queue</div>
+        <div data-hf-id="hf-hk6u" class="queue-body">
+          <div data-hf-id="hf-udb4" id="s2-card" class="job-card">
+            <div data-hf-id="hf-jwxj" class="job-card-row">
+              <div data-hf-id="hf-yeow">
+                <div data-hf-id="hf-pocx" class="job-title">Senior Frontend Engineer</div>
+                <div data-hf-id="hf-fbjq" class="job-meta">Nova Systems · 3 questions drafted</div>
+              </div>
+              <span data-hf-id="hf-01ab" class="pill pill-gray">drafted</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 3 — The drafted answer ================= -->
+      <section data-hf-id="hf-k8em" id="s3" class="clip scene" data-start="6.6" data-duration="4.4">
+        <div data-hf-id="hf-vbtw" id="s3-header" class="queue-header">Application Review Queue</div>
+        <div data-hf-id="hf-ibx6" class="queue-body">
+          <div data-hf-id="hf-ry3l" id="s3-card" class="job-card-expanded">
+            <div data-hf-id="hf-0o6v" class="job-card-row">
+              <div data-hf-id="hf-y7yw">
+                <div data-hf-id="hf-6a6d" class="job-title">Senior Frontend Engineer</div>
+                <div data-hf-id="hf-3b8a" class="job-meta">Nova Systems · 3 questions drafted</div>
+              </div>
+              <span data-hf-id="hf-iqrn" class="pill pill-gray">drafted</span>
+            </div>
+            <div data-hf-id="hf-86g2" class="qa-block">
+              <div data-hf-id="hf-v0ju" class="q-row">
+                <span data-hf-id="hf-f0k4" class="q-chip">Q</span>
+                <span data-hf-id="hf-4vtl" class="q-text">Why do you want to work here?</span>
+              </div>
+              <div data-hf-id="hf-puf2" class="answer-box">
+                <span data-hf-id="hf-qlpk" class="answer-text" id="s3-answer"></span><span data-hf-id="hf-8bsp" class="cursor-blink mono">|</span>
+              </div>
+              <div data-hf-id="hf-r8lg" class="badge-row" id="s3-badge">
+                <span data-hf-id="hf-62i9" class="pill pill-green">high confidence</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 4 — The one it won't answer ================= -->
+      <section data-hf-id="hf-6hom" id="s4" class="clip scene" data-start="11.0" data-duration="3.6">
+        <div data-hf-id="hf-7ohc" class="queue-header">Application Review Queue</div>
+        <div data-hf-id="hf-iq87" class="queue-body">
+          <div data-hf-id="hf-dxze" class="job-card-expanded">
+            <div data-hf-id="hf-09vu" class="job-card-row">
+              <div data-hf-id="hf-x11t">
+                <div data-hf-id="hf-7h3g" class="job-title">Senior Frontend Engineer</div>
+                <div data-hf-id="hf-3pjb" class="job-meta">Nova Systems · 3 questions drafted</div>
+              </div>
+              <span data-hf-id="hf-icgm" class="pill pill-gray">drafted</span>
+            </div>
+            <div data-hf-id="hf-e6p8" class="qa-block q2-row" id="s4-question">
+              <div data-hf-id="hf-ziha" class="q-row">
+                <span data-hf-id="hf-id2k" class="q-chip">Q</span>
+                <span data-hf-id="hf-mzue" class="q-text">What is your gender identity? (optional)</span>
+              </div>
+              <div data-hf-id="hf-yw3j" class="badge-row" id="s4-badge" style="justify-content: flex-start">
+                <span data-hf-id="hf-vr1f" class="pill pill-gray">left for you to fill in</span>
+              </div>
+              <div data-hf-id="hf-tel2" class="caption-line" id="s4-caption">Skips EEO questions on principle.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 5 — Approve 3 ================= -->
+      <section data-hf-id="hf-08bj" id="s5" class="clip scene" data-start="14.6" data-duration="3.9">
+        <div data-hf-id="hf-csy0" class="queue-header">Application Review Queue</div>
+        <div data-hf-id="hf-aa46" class="mini-list">
+          <div data-hf-id="hf-swk3" class="mini-card" id="s5-card-1">
+            <div data-hf-id="hf-dpv0" class="checkbox" id="s5-check-1">
+              <svg data-hf-id="hf-qbxr" id="s5-check-1-svg" viewBox="0 0 20 20" fill="none"><path data-hf-id="hf-iagn" d="M4 10.5L8 14.5L16 5.5" stroke="#14532d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </div>
+            <div data-hf-id="hf-xfcu">
+              <div data-hf-id="hf-gkp1" class="mini-title">Senior Frontend Engineer</div>
+              <div data-hf-id="hf-5a7m" class="mini-meta">Nova Systems · 3 questions drafted</div>
+            </div>
+          </div>
+          <div data-hf-id="hf-k8o8" class="mini-card" id="s5-card-2">
+            <div data-hf-id="hf-olcn" class="checkbox" id="s5-check-2">
+              <svg data-hf-id="hf-hf50" id="s5-check-2-svg" viewBox="0 0 20 20" fill="none"><path data-hf-id="hf-3gqf" d="M4 10.5L8 14.5L16 5.5" stroke="#14532d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </div>
+            <div data-hf-id="hf-w8fr">
+              <div data-hf-id="hf-qeks" class="mini-title">Platform Engineer</div>
+              <div data-hf-id="hf-84fr" class="mini-meta">Arclight Labs · 2 questions drafted</div>
+            </div>
+          </div>
+          <div data-hf-id="hf-l0c1" class="mini-card" id="s5-card-3">
+            <div data-hf-id="hf-ifmu" class="checkbox" id="s5-check-3">
+              <svg data-hf-id="hf-kf2h" id="s5-check-3-svg" viewBox="0 0 20 20" fill="none"><path data-hf-id="hf-32fe" d="M4 10.5L8 14.5L16 5.5" stroke="#14532d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </div>
+            <div data-hf-id="hf-wmqs">
+              <div data-hf-id="hf-i6ag" class="mini-title">Product Engineer</div>
+              <div data-hf-id="hf-4vev" class="mini-meta">Fernwood · 4 questions drafted</div>
+            </div>
+          </div>
+        </div>
+        <div data-hf-id="hf-p4le" class="bulk-bar" id="s5-bar">
+          <span data-hf-id="hf-prfx" class="bulk-count" id="s5-count">3 selected</span>
+          <span data-hf-id="hf-z2sj" class="approve-btn" id="s5-approve">
+            Approve 3
+            <span data-hf-id="hf-phoc" class="ripple" id="s5-ripple"></span>
+          </span>
+        </div>
+        <div data-hf-id="hf-bm0d" class="cursor-dot" id="s5-cursor"></div>
+      </section>
+
+      <!-- ================= SCENE 6 — Outro ================= -->
+      <section data-hf-id="hf-mijf" id="s6" class="clip scene" data-start="18.5" data-duration="4.6">
+        <div data-hf-id="hf-s1pc" class="outro-stage">
+          <div data-hf-id="hf-l4yf" class="logo-lockup" id="s6-logo">
+            <div data-hf-id="hf-goa2" class="logo-chip">J</div>
+            <div data-hf-id="hf-iawv" class="logo-word">JobsConfirmed</div>
+          </div>
+          <div data-hf-id="hf-g2go" class="logo-underline" id="s6-underline"></div>
+          <div data-hf-id="hf-f0tg" class="outro-tagline" id="s6-tagline">
+            Find the job. Find the person inside.
+            <b data-hf-id="hf-ue7s">Ask for the referral — automatically.</b>
+          </div>
+          <div data-hf-id="hf-wl5u" class="outro-closing" id="s6-closing">PRODUCT.md update: pending.</div>
+        </div>
+      </section>
+
+      <!-- ================= Audio ================= -->
+      <audio data-hf-id="hf-3rxg" id="bg-music" data-start="0" data-duration="23.1" data-track-index="10" src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3" data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0},{&quot;t&quot;:0.4,&quot;v&quot;:0.2},{&quot;t&quot;:18.5,&quot;v&quot;:0.2},{&quot;t&quot;:18.8,&quot;v&quot;:0.13},{&quot;t&quot;:22.9,&quot;v&quot;:0}]}]}"></audio>
+
+      <audio data-hf-id="hf-j6yb" id="sfx-stamp" data-start="1.95" data-duration="0.2" data-track-index="11" data-volume="0.55" src="assets/sfx/impact/impactSoft_medium_001.ogg"></audio>
+      <audio data-hf-id="hf-xdwx" id="sfx-card2" data-start="4.1" data-duration="0.15" data-track-index="12" data-volume="0.42" src="assets/sfx/interface/drop_001.ogg"></audio>
+
+      <audio data-hf-id="hf-hvhe" id="sfx-key1" data-start="7.05" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-004.wav"></audio>
+      <audio data-hf-id="hf-3tsb" id="sfx-key2" data-start="7.55" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-009.wav"></audio>
+      <audio data-hf-id="hf-uudp" id="sfx-key3" data-start="8.05" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-011.wav"></audio>
+      <audio data-hf-id="hf-d2pn" id="sfx-key4" data-start="8.55" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-017.wav"></audio>
+      <audio data-hf-id="hf-vab6" id="sfx-key5" data-start="9.05" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-019.wav"></audio>
+      <audio data-hf-id="hf-76c4" id="sfx-key6" data-start="9.55" data-duration="0.3" data-track-index="13" data-volume="0.3" src="assets/sfx/keyboard/keypress-026.wav"></audio>
+      <audio data-hf-id="hf-3foa" id="sfx-badge-green" data-start="9.75" data-duration="0.05" data-track-index="14" data-volume="0.5" src="assets/sfx/interface/click_002.ogg"></audio>
+
+      <audio data-hf-id="hf-3fgr" id="sfx-badge-gray" data-start="11.6" data-duration="0.4" data-track-index="15" data-volume="0.4" src="assets/sfx/ui/switch3.ogg"></audio>
+
+      <audio data-hf-id="hf-3utq" id="sfx-check1" data-start="15.5" data-duration="0.12" data-track-index="16" data-volume="0.4" src="assets/sfx/ui/click1.ogg"></audio>
+      <audio data-hf-id="hf-mjtm" id="sfx-check2" data-start="15.75" data-duration="0.1" data-track-index="17" data-volume="0.4" src="assets/sfx/ui/click2.ogg"></audio>
+      <audio data-hf-id="hf-vh1u" id="sfx-check3" data-start="16.0" data-duration="0.12" data-track-index="18" data-volume="0.4" src="assets/sfx/ui/click3.ogg"></audio>
+      <audio data-hf-id="hf-fkby" id="sfx-approve" data-start="17.45" data-duration="0.15" data-track-index="19" data-volume="0.6" src="assets/sfx/interface/click_001.ogg"></audio>
+      <audio data-hf-id="hf-4d6z" id="sfx-clear1" data-start="17.6" data-duration="0.5" data-track-index="20" data-volume="0.28" src="assets/sfx/casino/card-slide-1.ogg"></audio>
+      <audio data-hf-id="hf-jqx2" id="sfx-clear2" data-start="17.68" data-duration="0.5" data-track-index="21" data-volume="0.28" src="assets/sfx/casino/card-slide-2.ogg"></audio>
+      <audio data-hf-id="hf-8acq" id="sfx-clear3" data-start="17.76" data-duration="0.5" data-track-index="22" data-volume="0.28" src="assets/sfx/casino/card-slide-3.ogg"></audio>
+
+      <audio data-hf-id="hf-23xm" id="sfx-outro" data-start="18.6" data-duration="0.18" data-track-index="23" data-volume="0.42" src="assets/sfx/impact/impactSoft_medium_002.ogg"></audio>
+    </div>
+
+    <script>
+      gsap.registerPlugin(TextPlugin);
+
+      const S1 = 0,
+        S2 = 3.8,
+        S3 = 6.6,
+        S4 = 11.0,
+        S5 = 14.6,
+        S6 = 18.5;
+
+      const tl = gsap.timeline({ paused: true });
+
+      /* ---------------- Scene 1 ---------------- */
+      tl.fromTo("#s1-card", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, S1 + 0.0);
+      tl.fromTo("#s1-hl", { "--sweep": 0 }, { "--sweep": 1, duration: 0.6, ease: "power2.out" }, S1 + 0.35);
+      tl.fromTo(
+        "#s1-stamp",
+        { opacity: 0, scale: 0.9, y: 10 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.35, ease: "power3.out" },
+        S1 + 2.0,
+      );
+
+      /* ---------------- Scene 2 ---------------- */
+      tl.fromTo("#s2-header", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, S2 + 0.0);
+      tl.fromTo("#s2-card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, S2 + 0.3);
+
+      /* ---------------- Scene 3 ---------------- */
+      tl.fromTo("#s3-card", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, S3 + 0.0);
+      (function () {
+        const answer = "Two years automating outreach exactly like this.";
+        const cps = 18;
+        const dur = answer.length / cps;
+        tl.to(
+          "#s3-answer",
+          { text: { value: answer }, duration: dur, ease: "none" },
+          S3 + 0.4,
+        );
+      })();
+      tl.fromTo(
+        "#s3-badge",
+        { opacity: 0, scale: 0 },
+        { opacity: 1, scale: 1, duration: 0.35, ease: "power3.out" },
+        S3 + 3.15,
+      );
+
+      /* ---------------- Scene 4 ---------------- */
+      tl.fromTo("#s4-question .q-row", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, S4 + 0.0);
+      tl.fromTo(
+        "#s4-badge",
+        { opacity: 0, scale: 0 },
+        { opacity: 1, scale: 1, duration: 0.35, ease: "power3.out" },
+        S4 + 0.6,
+      );
+      tl.fromTo("#s4-caption", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, S4 + 1.3);
+
+      /* ---------------- Scene 5 ---------------- */
+      ["#s5-card-1", "#s5-card-2", "#s5-card-3"].forEach((sel, i) => {
+        tl.fromTo(sel, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, S5 + i * 0.12);
+      });
+
+      ["#s5-check-1-svg", "#s5-check-2-svg", "#s5-check-3-svg"].forEach((sel, i) => {
+        const t = S5 + 0.9 + i * 0.25;
+        tl.fromTo(sel, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "power3.out" }, t);
+      });
+
+      tl.fromTo("#s5-bar", { y: 132 }, { y: 0, duration: 0.4, ease: "power3.out" }, S5 + 1.7);
+
+      // cursor path: enters from off-stage right, lands on the Approve button.
+      tl.fromTo(
+        "#s5-cursor",
+        { x: 1860, y: 900, opacity: 0 },
+        { x: 1620, y: 968, opacity: 1, duration: 0.5, ease: "power2.inOut" },
+        S5 + 2.3,
+      );
+      tl.to("#s5-cursor", { scale: 0.85, duration: 0.08, ease: "power2.in", yoyo: true, repeat: 1 }, S5 + 2.85);
+      tl.to("#s5-approve", { scale: 0.96, duration: 0.08, ease: "power2.in", yoyo: true, repeat: 1 }, S5 + 2.85);
+      tl.set("#s5-ripple", { opacity: 1 }, S5 + 2.95);
+      tl.fromTo(
+        "#s5-ripple",
+        { scale: 0, opacity: 1 },
+        { scale: 4, opacity: 0, duration: 0.6, ease: "power2.out", immediateRender: false },
+        S5 + 2.95,
+      );
+
+      ["#s5-card-1", "#s5-card-2", "#s5-card-3"].forEach((sel, i) => {
+        tl.to(sel, { opacity: 0, x: 40, duration: 0.35, ease: "power2.in" }, S5 + 3.0 + i * 0.08);
+      });
+
+      /* ---------------- Scene 6 ---------------- */
+      tl.fromTo("#s6-logo", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, S6 + 0.1);
+      tl.fromTo("#s6-underline", { "--underline": 0 }, { "--underline": 1, duration: 0.4, ease: "power2.out" }, S6 + 0.5);
+      tl.fromTo("#s6-tagline", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, S6 + 0.9);
+      tl.fromTo("#s6-closing", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, S6 + 3.3);
+
+      window.__timelines["jc-easy-apply"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

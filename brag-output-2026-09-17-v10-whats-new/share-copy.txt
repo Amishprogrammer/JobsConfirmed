@@ -1,0 +1,1 @@
+JobsConfirmed 1.1.0 is out: closed a resume-URL security hole, shipped real Branch & Team Analytics dashboards, and hardened the on-prem Docker deploy — non-root containers, health checks, TLS by default.

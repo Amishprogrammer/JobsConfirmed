@@ -1,0 +1,1 @@
+Naukri is shelf space. JobsConfirmed is the salesperson who walks the resume to the hiring manager. Here's the actual pipeline — aggregate, match, discover the referrer, reach out — and the state every profile moves through until someone replies.

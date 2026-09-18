@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 400;
+        src: url("assets/fonts/mulish-400.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 500;
+        src: url("assets/fonts/mulish-500.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 600;
+        src: url("assets/fonts/mulish-600.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 700;
+        src: url("assets/fonts/mulish-700.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 800;
+        src: url("assets/fonts/mulish-800.ttf") format("truetype");
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #282e3f;
+        font-family: "Mulish", sans-serif;
+      }
+      #root {
+        width: 100%;
+        height: 100%;
+        position: relative;
+      }
+      .scene {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        background-color: #282e3f;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      #scene1 { z-index: 1; }
+      #scene2 { z-index: 2; opacity: 0; }
+      #scene3 { z-index: 3; opacity: 0; }
+      #scene4 { z-index: 4; opacity: 0; }
+
+      /* Scene 1 */
+      .line-clause {
+        font-weight: 400;
+        font-size: 58px;
+        color: rgba(255, 255, 255, 0.9);
+        letter-spacing: 0.3px;
+        text-align: center;
+        opacity: 0;
+      }
+      .line-clause.accent {
+        font-weight: 500;
+        color: #deda6a;
+        max-width: 1400px;
+        margin-top: 44px;
+      }
+
+      /* Scene 2 */
+      .pipeline-row {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+      .pipe-chip {
+        border: 2px solid #deda6a;
+        border-radius: 10px;
+        background: rgba(222, 218, 106, 0.08);
+        padding: 34px 40px;
+        opacity: 0;
+      }
+      .pipe-chip .label {
+        font-weight: 700;
+        font-size: 32px;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      .pipe-arrow {
+        font-weight: 400;
+        font-size: 48px;
+        color: #deda6a;
+        opacity: 0;
+      }
+      .pipeline-eyebrow {
+        font-weight: 600;
+        font-size: 26px;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #deda6a;
+        margin-bottom: 56px;
+      }
+
+      /* Scene 3 */
+      .state-row {
+        display: flex;
+        align-items: center;
+      }
+      .state-node {
+        border: 2px solid rgba(255, 255, 255, 0.7);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        padding: 26px 30px;
+        min-width: 170px;
+        text-align: center;
+        opacity: 0;
+      }
+      .state-node.replied {
+        border-color: #deda6a;
+        background: rgba(222, 218, 106, 0.12);
+      }
+      .state-node .label {
+        font-weight: 600;
+        font-size: 25px;
+        color: #ffffff;
+        line-height: 1.25;
+      }
+      .state-node.replied .label {
+        color: #deda6a;
+      }
+      .state-line {
+        width: 54px;
+        height: 3px;
+        background: #deda6a;
+        transform: scaleX(0);
+        transform-origin: left center;
+      }
+      .state-eyebrow {
+        font-weight: 600;
+        font-size: 26px;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #deda6a;
+        margin-bottom: 64px;
+      }
+
+      /* Scene 4 */
+      .logo {
+        font-weight: 800;
+        font-size: 118px;
+        color: #ffffff;
+        letter-spacing: -1px;
+        opacity: 0;
+      }
+      .logo-underline {
+        width: 220px;
+        height: 8px;
+        background: #deda6a;
+        margin-top: 18px;
+        transform: scaleX(0);
+        transform-origin: center;
+      }
+      .tagline {
+        font-weight: 500;
+        font-size: 42px;
+        color: rgba(255, 255, 255, 0.85);
+        margin-top: 46px;
+        opacity: 0;
+        letter-spacing: 0.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-wx9m" id="root" data-composition-id="main" data-start="0" data-duration="22" data-width="1920" data-height="1080">
+      <!-- Scene 1 -->
+      <div data-hf-id="hf-p9wh" id="scene1" class="scene" data-layout-allow-overlap="true">
+        <div data-hf-id="hf-65uu" id="s1-clause1" class="line-clause">“Naukri is shelf space.”</div>
+        <div data-hf-id="hf-o10m" id="s1-clause2" class="line-clause accent">
+          “JobsConfirmed is the salesperson who walks the resume to the hiring manager.”
+        </div>
+      </div>
+
+      <!-- Scene 2 -->
+      <div data-hf-id="hf-t80i" id="scene2" class="scene" data-layout-allow-overlap="true">
+        <div data-hf-id="hf-jbe0" class="pipeline-eyebrow">How a job becomes a referral</div>
+        <div data-hf-id="hf-4wzp" class="pipeline-row">
+          <div data-hf-id="hf-bkzn" id="pipe-1" class="pipe-chip"><div data-hf-id="hf-uhy9" class="label">Aggregate</div></div>
+          <div data-hf-id="hf-j0xu" id="pipe-arrow-1" class="pipe-arrow">›</div>
+          <div data-hf-id="hf-0pi0" id="pipe-2" class="pipe-chip"><div data-hf-id="hf-5p3n" class="label">Match</div></div>
+          <div data-hf-id="hf-g7cn" id="pipe-arrow-2" class="pipe-arrow">›</div>
+          <div data-hf-id="hf-3orl" id="pipe-3" class="pipe-chip"><div data-hf-id="hf-hxed" class="label">Discover Referrers</div></div>
+          <div data-hf-id="hf-4wok" id="pipe-arrow-3" class="pipe-arrow">›</div>
+          <div data-hf-id="hf-st9y" id="pipe-4" class="pipe-chip"><div data-hf-id="hf-aw1r" class="label">Auto-Outreach</div></div>
+        </div>
+      </div>
+
+      <!-- Scene 3 -->
+      <div data-hf-id="hf-x64j" id="scene3" class="scene" data-layout-allow-overlap="true">
+        <div data-hf-id="hf-7exp" class="state-eyebrow">What happens to every profile</div>
+        <div data-hf-id="hf-isas" class="state-row">
+          <div data-hf-id="hf-xu7o" id="node-1" class="state-node"><div data-hf-id="hf-uhgs" class="label">Discovered</div></div>
+          <div data-hf-id="hf-2m9c" id="line-1" class="state-line"></div>
+          <div data-hf-id="hf-6i3j" id="node-2" class="state-node"><div data-hf-id="hf-uafl" class="label">Résumé Found</div></div>
+          <div data-hf-id="hf-dhqz" id="line-2" class="state-line"></div>
+          <div data-hf-id="hf-2jzi" id="node-3" class="state-node"><div data-hf-id="hf-gdtk" class="label">Connected /<br data-hf-id="hf-x5px">Followed</div></div>
+          <div data-hf-id="hf-9jmy" id="line-3" class="state-line"></div>
+          <div data-hf-id="hf-b7vd" id="node-4" class="state-node"><div data-hf-id="hf-noel" class="label">Message Sent</div></div>
+          <div data-hf-id="hf-qrx9" id="line-4" class="state-line"></div>
+          <div data-hf-id="hf-g2dv" id="node-5" class="state-node replied"><div data-hf-id="hf-3xsv" class="label">Replied</div></div>
+        </div>
+      </div>
+
+      <!-- Scene 4 -->
+      <div data-hf-id="hf-9on0" id="scene4" class="scene" data-layout-allow-overlap="true">
+        <div data-hf-id="hf-umhz" id="s4-logo" class="logo">JobsConfirmed</div>
+        <div data-hf-id="hf-1p9u" id="s4-underline" class="logo-underline"></div>
+        <div data-hf-id="hf-motz" id="s4-tagline" class="tagline">Aggregate. Match. Refer. Place.</div>
+      </div>
+
+      <!-- Audio -->
+      <audio data-hf-id="hf-f4sk" id="bg-music" data-start="0" data-duration="22" data-track-index="10" data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0.26},{&quot;t&quot;:21,&quot;v&quot;:0.26},{&quot;t&quot;:22,&quot;v&quot;:0}]}]}" src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"></audio>
+
+      <audio data-hf-id="hf-78oy" id="sfx-clause2" data-start="1.8" data-duration="0.13" data-track-index="11" data-volume="0.35" src="assets/sfx/interface/bong_001.ogg"></audio>
+      <audio data-hf-id="hf-reht" id="sfx-outro" data-start="18.4" data-duration="0.13" data-track-index="12" data-volume="0.35" src="assets/sfx/interface/bong_001.ogg"></audio>
+
+      <audio data-hf-id="hf-cdmp" id="sfx-pipe-0" data-start="6.6" data-duration="0.06" data-track-index="13" data-volume="0.28" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-k9le" id="sfx-pipe-1" data-start="7.6" data-duration="0.06" data-track-index="14" data-volume="0.28" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-1aq6" id="sfx-pipe-2" data-start="8.5" data-duration="0.06" data-track-index="15" data-volume="0.28" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-c0em" id="sfx-pipe-3" data-start="9.4" data-duration="0.06" data-track-index="16" data-volume="0.28" src="assets/sfx/ui/rollover2.ogg"></audio>
+
+      <audio data-hf-id="hf-nk77" id="sfx-node-0" data-start="12.3" data-duration="0.06" data-track-index="17" data-volume="0.20" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-ftg5" id="sfx-node-1" data-start="12.9" data-duration="0.06" data-track-index="18" data-volume="0.20" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-dsmy" id="sfx-node-2" data-start="13.9" data-duration="0.06" data-track-index="19" data-volume="0.20" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-7czq" id="sfx-node-3" data-start="15.0" data-duration="0.06" data-track-index="20" data-volume="0.20" src="assets/sfx/ui/rollover2.ogg"></audio>
+      <audio data-hf-id="hf-z1ew" id="sfx-node-4" data-start="16.1" data-duration="0.06" data-track-index="21" data-volume="0.20" src="assets/sfx/ui/rollover2.ogg"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      var tl = gsap.timeline({ paused: true });
+
+      /* ---------- Scene 1: The line (0 - 7.3) ---------- */
+      tl.fromTo("#s1-clause1", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "sine.out" }, 0.3);
+      tl.fromTo("#s1-clause2", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "sine.out" }, 1.8);
+
+      /* Transition 1 -> 2 at T=6.6 */
+      tl.to("#scene1", { opacity: 0, duration: 0.7, ease: "sine.inOut" }, 6.6);
+      tl.fromTo("#scene2", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "sine.inOut" }, 6.6);
+
+      /* ---------- Scene 2: The pipeline (6.6 - 12.3) ---------- */
+      tl.fromTo("#pipe-1", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: "sine.out" }, 6.7);
+      tl.fromTo("#pipe-arrow-1", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "sine.out" }, 7.5);
+      tl.fromTo("#pipe-2", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "sine.out" }, 7.6);
+      tl.fromTo("#pipe-arrow-2", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "sine.out" }, 8.4);
+      tl.fromTo("#pipe-3", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "sine.out" }, 8.5);
+      tl.fromTo("#pipe-arrow-3", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "sine.out" }, 9.3);
+      tl.fromTo("#pipe-4", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "sine.out" }, 9.4);
+
+      /* Transition 2 -> 3 at T=11.6 */
+      tl.to("#scene2", { opacity: 0, duration: 0.7, ease: "sine.inOut" }, 11.6);
+      tl.fromTo("#scene3", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "sine.inOut" }, 11.6);
+
+      /* ---------- Scene 3: The state machine (11.6 - 18.3) ---------- */
+      tl.fromTo("#node-1", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.45, ease: "sine.out" }, 11.7);
+      tl.fromTo("#line-1", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "sine.inOut" }, 12.5);
+      tl.fromTo("#node-2", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.4, ease: "sine.out" }, 12.9);
+      tl.fromTo("#line-2", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "sine.inOut" }, 13.5);
+      tl.fromTo("#node-3", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.4, ease: "sine.out" }, 13.9);
+      tl.fromTo("#line-3", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "sine.inOut" }, 14.6);
+      tl.fromTo("#node-4", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.4, ease: "sine.out" }, 15.0);
+      tl.fromTo("#line-4", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "sine.inOut" }, 15.7);
+      tl.fromTo("#node-5", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.45, ease: "sine.out" }, 16.1);
+
+      /* Transition 3 -> 4 at T=17.6 */
+      tl.to("#scene3", { opacity: 0, duration: 0.7, ease: "sine.inOut" }, 17.6);
+      tl.fromTo("#scene4", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "sine.inOut" }, 17.6);
+
+      /* ---------- Scene 4: Outro (17.6 - 22) ---------- */
+      tl.fromTo("#s4-logo", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: "sine.out" }, 18.4);
+      tl.fromTo("#s4-underline", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "sine.inOut" }, 18.8);
+      tl.fromTo("#s4-tagline", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.5, ease: "sine.out" }, 19.2);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

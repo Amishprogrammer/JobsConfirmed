@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #282e3f;
+      }
+      #root {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        font-family: "Mulish", system-ui, sans-serif;
+        overflow: hidden;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .scene-navy {
+        background: #282e3f;
+      }
+      .scene-light {
+        background: #ebecf2;
+      }
+
+      /* ---------- Scene 1: the grid ---------- */
+      #s1-grid {
+        position: absolute;
+        left: 164px;
+        top: 348px;
+        width: 1592px;
+        height: 384px;
+        display: grid;
+        grid-template-columns: repeat(4, 380px);
+        grid-template-rows: repeat(2, 180px);
+        gap: 24px;
+      }
+      .tile {
+        background: #ebecf2;
+        border-radius: 14px;
+        padding: 24px 28px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      }
+      .tile-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: rgba(40, 46, 63, 0.08);
+      }
+      .tile-label {
+        font-size: 17px;
+        font-weight: 600;
+        color: #5b6479;
+        letter-spacing: 0.01em;
+      }
+      .tile-value {
+        font-size: 42px;
+        font-weight: 800;
+        color: #1a1f2e;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+      .tile-accent .tile-icon {
+        background: rgba(222, 218, 106, 0.35);
+      }
+      .tile-accent .tile-value {
+        color: #9d8716;
+      }
+
+      /* ---------- Scene 2: the funnel ---------- */
+      .s2-header {
+        position: absolute;
+        left: 164px;
+        top: 150px;
+        color: #282e3f;
+      }
+      .s2-header .title {
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      #s2-rows {
+        position: absolute;
+        left: 164px;
+        top: 320px;
+        width: 1592px;
+      }
+      .funnel-row {
+        height: 92px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 8px;
+      }
+      .funnel-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 24px;
+        font-weight: 700;
+        color: #1a1f2e;
+        font-variant-numeric: tabular-nums;
+      }
+      .funnel-track {
+        width: 1400px;
+        height: 40px;
+        background: #d9dbe5;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .funnel-fill {
+        height: 100%;
+        border-radius: 8px;
+        transform: scaleX(0);
+        transform-origin: left center;
+      }
+      .s2-footer {
+        position: absolute;
+        left: 164px;
+        bottom: 96px;
+        font-size: 22px;
+        font-weight: 600;
+        color: #5b6479;
+      }
+
+      /* ---------- Scene 3: the comparison ---------- */
+      .s3-header {
+        position: absolute;
+        left: 164px;
+        top: 150px;
+        color: #282e3f;
+      }
+      .s3-header .title {
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      #s3-legend {
+        position: absolute;
+        right: 220px;
+        top: 168px;
+        display: flex;
+        gap: 28px;
+      }
+      .legend-chip {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #1a1f2e;
+      }
+      .legend-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+      }
+      #s3-chart {
+        position: absolute;
+        left: 164px;
+        top: 320px;
+        width: 1592px;
+        height: 560px;
+      }
+
+      /* ---------- Scene 4: and there's more ---------- */
+      .s4-header {
+        position: absolute;
+        left: 164px;
+        top: 200px;
+        color: #282e3f;
+      }
+      .s4-header .title {
+        font-size: 40px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      #s4-donut {
+        position: absolute;
+        left: 300px;
+        top: 340px;
+      }
+      #s4-legend {
+        position: absolute;
+        left: 940px;
+        top: 380px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .s4-legend-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-size: 24px;
+        font-weight: 700;
+        color: #1a1f2e;
+      }
+      .s4-legend-row .pct {
+        color: #5b6479;
+        font-weight: 600;
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- Scene 5: outro ---------- */
+      #s5-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+      #s5-logo {
+        font-size: 88px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+      }
+      #s5-underline {
+        width: 220px;
+        height: 8px;
+        background: #deda6a;
+        border-radius: 4px;
+        transform: scaleX(0);
+        transform-origin: center;
+      }
+      #s5-tagline {
+        font-size: 34px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.88);
+        text-align: center;
+        max-width: 1100px;
+      }
+      #s5-footnote {
+        font-size: 19px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.5);
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-at0g" id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1920" data-height="1080">
+      <!-- SCENE 1 — The grid — 0..4 -->
+      <section data-hf-id="hf-kupx" id="s1" class="clip scene scene-navy" data-start="0" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-9btm" id="s1-grid">
+          <div data-hf-id="hf-awen" class="tile" id="t1"><div data-hf-id="hf-6yh2" class="tile-icon"></div><div data-hf-id="hf-co43" class="tile-label">Total Students</div><div data-hf-id="hf-w53t" class="tile-value">1,482</div></div>
+          <div data-hf-id="hf-28is" class="tile" id="t2"><div data-hf-id="hf-rcay" class="tile-icon"></div><div data-hf-id="hf-3b6x" class="tile-label">Verified</div><div data-hf-id="hf-igpk" class="tile-value">1,401</div></div>
+          <div data-hf-id="hf-306l" class="tile" id="t3"><div data-hf-id="hf-rqlz" class="tile-icon"></div><div data-hf-id="hf-c0ee" class="tile-label">Logins Today</div><div data-hf-id="hf-qdja" class="tile-value">312</div></div>
+          <div data-hf-id="hf-0txl" class="tile tile-accent" id="t4"><div data-hf-id="hf-s4x0" class="tile-icon"></div><div data-hf-id="hf-j21a" class="tile-label">Placement Rate</div><div data-hf-id="hf-ewub" class="tile-value">71%</div></div>
+          <div data-hf-id="hf-pq0b" class="tile" id="t5"><div data-hf-id="hf-sj81" class="tile-icon"></div><div data-hf-id="hf-dry1" class="tile-label">Job Clicks (30d)</div><div data-hf-id="hf-6fuz" class="tile-value">8,940</div></div>
+          <div data-hf-id="hf-euio" class="tile" id="t6"><div data-hf-id="hf-sxj2" class="tile-icon"></div><div data-hf-id="hf-96s3" class="tile-label">Profile Clicks (30d)</div><div data-hf-id="hf-b3vx" class="tile-value">3,215</div></div>
+          <div data-hf-id="hf-hts9" class="tile" id="t7"><div data-hf-id="hf-tbu3" class="tile-icon"></div><div data-hf-id="hf-pb8w" class="tile-label">Interviewing</div><div data-hf-id="hf-ejan" class="tile-value">96</div></div>
+          <div data-hf-id="hf-ydw6" class="tile" id="t8"><div data-hf-id="hf-tq54" class="tile-icon"></div><div data-hf-id="hf-4w5h" class="tile-label">Branches</div><div data-hf-id="hf-v54q" class="tile-value">6</div></div>
+        </div>
+      </section>
+
+      <!-- SCENE 2 — The funnel — 4..9 -->
+      <section data-hf-id="hf-yp0h" id="s2" class="clip scene scene-light" data-start="4" data-duration="5" data-track-index="0">
+        <div data-hf-id="hf-yd4b" class="s2-header"><div data-hf-id="hf-ycan" class="title">Placement Funnel</div></div>
+        <div data-hf-id="hf-ycwo" id="s2-rows">
+          <div data-hf-id="hf-im9y" class="funnel-row" id="r1">
+            <div data-hf-id="hf-mw92" class="funnel-top"><span data-hf-id="hf-bgj8">Surfaced</span><span data-hf-id="hf-y397">1,482 · 100%</span></div>
+            <div data-hf-id="hf-zzhy" class="funnel-track"><div data-hf-id="hf-yn86" class="funnel-fill" id="f1" style="width:1400px;background:#3b6fb0;"></div></div>
+          </div>
+          <div data-hf-id="hf-eo5x" class="funnel-row" id="r2">
+            <div data-hf-id="hf-udhm" class="funnel-top"><span data-hf-id="hf-i2oc">Alerted</span><span data-hf-id="hf-0ox2">1,340 · 90.4%</span></div>
+            <div data-hf-id="hf-a7ru" class="funnel-track"><div data-hf-id="hf-1h2q" class="funnel-fill" id="f2" style="width:1265px;background:#5b8fc7;"></div></div>
+          </div>
+          <div data-hf-id="hf-bowc" class="funnel-row" id="r3">
+            <div data-hf-id="hf-ursn" class="funnel-top"><span data-hf-id="hf-qmfe">Clicked</span><span data-hf-id="hf-c6wj">812 · 54.8%</span></div>
+            <div data-hf-id="hf-am2v" class="funnel-track"><div data-hf-id="hf-84uh" class="funnel-fill" id="f3" style="width:767px;background:#deda6a;"></div></div>
+          </div>
+          <div data-hf-id="hf-z6dv" class="funnel-row" id="r4">
+            <div data-hf-id="hf-v63o" class="funnel-top"><span data-hf-id="hf-1h0q">Referral Sent</span><span data-hf-id="hf-7s1f">340 · 22.9%</span></div>
+            <div data-hf-id="hf-b0dw" class="funnel-track"><div data-hf-id="hf-jkxt" class="funnel-fill" id="f4" style="width:321px;background:#b7c24b;"></div></div>
+          </div>
+          <div data-hf-id="hf-v89u" class="funnel-row" id="r5">
+            <div data-hf-id="hf-vkep" class="funnel-top"><span data-hf-id="hf-rhmo">Interviewing</span><span data-hf-id="hf-3kuz">96 · 6.5%</span></div>
+            <div data-hf-id="hf-beox" class="funnel-track"><div data-hf-id="hf-2irw" class="funnel-fill" id="f5" style="width:91px;background:#4caf6d;"></div></div>
+          </div>
+        </div>
+        <div data-hf-id="hf-4hva" class="s2-footer" id="s2-pool">Pool: 1,482 students.</div>
+      </section>
+
+      <!-- SCENE 3 — The comparison — 9..13 -->
+      <section data-hf-id="hf-f56a" id="s3" class="clip scene scene-light" data-start="9" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-dobo" class="s3-header"><div data-hf-id="hf-n3nj" class="title">Branch Comparison</div></div>
+        <div data-hf-id="hf-nmmr" id="s3-legend">
+          <div data-hf-id="hf-a2ov" class="legend-chip"><span data-hf-id="hf-xmqa" class="legend-dot" style="background:#282e3f;"></span>CSE</div>
+          <div data-hf-id="hf-f1qt" class="legend-chip"><span data-hf-id="hf-9elh" class="legend-dot" style="background:#deda6a;"></span>ECE</div>
+          <div data-hf-id="hf-mc0r" class="legend-chip"><span data-hf-id="hf-cglg" class="legend-dot" style="background:#4caf6d;"></span>MECH</div>
+        </div>
+        <svg data-hf-id="hf-nlgm" id="s3-chart" viewBox="0 0 1592 560" fill="none">
+          <line data-hf-id="hf-ysja" x1="0" y1="480" x2="1592" y2="480" stroke="#d9dbe5" stroke-width="2" />
+          <path data-hf-id="hf-v442" id="line-cse" d="M 0 400 C 260 380, 400 340, 560 320 C 760 296, 900 260, 1100 220 C 1280 186, 1440 150, 1592 120" stroke="#282e3f" stroke-width="6" stroke-linecap="round" />
+          <path data-hf-id="hf-g2qm" id="line-ece" d="M 0 440 C 260 430, 400 410, 560 380 C 760 344, 900 320, 1100 280 C 1280 246, 1440 220, 1592 190" stroke="#deda6a" stroke-width="6" stroke-linecap="round" />
+          <path data-hf-id="hf-fjh8" id="line-mech" d="M 0 460 C 260 456, 400 450, 560 436 C 760 418, 900 404, 1100 380 C 1280 360, 1440 344, 1592 320" stroke="#4caf6d" stroke-width="6" stroke-linecap="round" />
+        </svg>
+      </section>
+
+      <!-- SCENE 4 — And there's more — 13..16 -->
+      <section data-hf-id="hf-bypd" id="s4" class="clip scene scene-light" data-start="13" data-duration="3" data-track-index="0">
+        <div data-hf-id="hf-8vol" class="s4-header"><div data-hf-id="hf-r9g8" class="title">Top clicked keywords</div></div>
+        <svg data-hf-id="hf-yvq6" id="s4-donut" width="480" height="480" viewBox="0 0 200 200">
+          <circle data-hf-id="hf-7946" cx="100" cy="100" r="70" fill="none" stroke="#e3e5ec" stroke-width="30" />
+          <circle data-hf-id="hf-76wo" id="d1" cx="100" cy="100" r="70" fill="none" stroke="#282e3f" stroke-width="30" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(-90 100 100)" />
+          <circle data-hf-id="hf-5v15" id="d2" cx="100" cy="100" r="70" fill="none" stroke="#deda6a" stroke-width="30" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(10.8 100 100)" />
+          <circle data-hf-id="hf-pymh" id="d3" cx="100" cy="100" r="70" fill="none" stroke="#4caf6d" stroke-width="30" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(90 100 100)" />
+          <circle data-hf-id="hf-y6kn" id="d4" cx="100" cy="100" r="70" fill="none" stroke="#5b8fc7" stroke-width="30" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(162 100 100)" />
+          <circle data-hf-id="hf-d7an" id="d5" cx="100" cy="100" r="70" fill="none" stroke="#b7c24b" stroke-width="30" stroke-dasharray="439.8" stroke-dashoffset="439.8" transform="rotate(212.4 100 100)" />
+        </svg>
+        <div data-hf-id="hf-rc8a" id="s4-legend">
+          <div data-hf-id="hf-bmdw" class="s4-legend-row"><span data-hf-id="hf-j2c6" class="legend-dot" style="background:#282e3f;"></span>Frontend Developer <span data-hf-id="hf-tjfn" class="pct">28%</span></div>
+          <div data-hf-id="hf-w9no" class="s4-legend-row"><span data-hf-id="hf-elx5" class="legend-dot" style="background:#deda6a;"></span>Data Analyst <span data-hf-id="hf-jjet" class="pct">22%</span></div>
+          <div data-hf-id="hf-isn0" class="s4-legend-row"><span data-hf-id="hf-uq0s" class="legend-dot" style="background:#4caf6d;"></span>SDE <span data-hf-id="hf-eo4b" class="pct">20%</span></div>
+          <div data-hf-id="hf-n7gg" class="s4-legend-row"><span data-hf-id="hf-vagv" class="legend-dot" style="background:#5b8fc7;"></span>Backend Developer <span data-hf-id="hf-m5h8" class="pct">16%</span></div>
+          <div data-hf-id="hf-qei6" class="s4-legend-row"><span data-hf-id="hf-g1hk" class="legend-dot" style="background:#b7c24b;"></span>Product Manager <span data-hf-id="hf-km5m" class="pct">14%</span></div>
+        </div>
+      </section>
+
+      <!-- SCENE 5 — Outro — 16..20 -->
+      <section data-hf-id="hf-vcjk" id="s5" class="clip scene scene-navy" data-start="16" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-ilhm" id="s5-wrap">
+          <div data-hf-id="hf-vzkw" id="s5-logo">JobsConfirmed</div>
+          <div data-hf-id="hf-csz6" id="s5-underline"></div>
+          <div data-hf-id="hf-q17n" id="s5-tagline">Every number your leadership report needs. One screen.</div>
+          <div data-hf-id="hf-keie" id="s5-footnote">Sample data shown for illustration.</div>
+        </div>
+      </section>
+
+      <audio data-hf-id="hf-0cf4" id="music" data-start="0" data-duration="20" data-track-index="10" data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0.32},{&quot;t&quot;:19.3,&quot;v&quot;:0.32},{&quot;t&quot;:20,&quot;v&quot;:0}]}]}" src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3"></audio>
+
+      <audio data-hf-id="hf-362b" id="sfx-tile1" data-start="0.55" data-duration="0.15" data-track-index="11" data-volume="0.7" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio data-hf-id="hf-jl85" id="sfx-tile-accent" data-start="1.7" data-duration="0.1" data-track-index="12" data-volume="0.8" src="assets/sfx/ui/click1.ogg"></audio>
+
+      <audio data-hf-id="hf-78hu" id="sfx-bar1" data-start="4.9" data-duration="0.2" data-track-index="11" data-volume="0.65" src="assets/sfx/interface/drop_002.ogg"></audio>
+      <audio data-hf-id="hf-i882" id="sfx-bar2" data-start="5.6" data-duration="0.2" data-track-index="12" data-volume="0.65" src="assets/sfx/interface/drop_002.ogg"></audio>
+      <audio data-hf-id="hf-n32i" id="sfx-bar3" data-start="6.3" data-duration="0.2" data-track-index="13" data-volume="0.65" src="assets/sfx/interface/drop_002.ogg"></audio>
+      <audio data-hf-id="hf-38bu" id="sfx-bar4" data-start="7.0" data-duration="0.2" data-track-index="14" data-volume="0.65" src="assets/sfx/interface/drop_002.ogg"></audio>
+      <audio data-hf-id="hf-hb8p" id="sfx-bar5" data-start="7.7" data-duration="0.2" data-track-index="15" data-volume="0.65" src="assets/sfx/interface/drop_002.ogg"></audio>
+
+      <audio data-hf-id="hf-y01n" id="sfx-chart-whoosh" data-start="9.2" data-duration="0.2" data-track-index="11" data-volume="0.55" src="assets/sfx/interface/drop_003.ogg"></audio>
+
+      <audio data-hf-id="hf-ouwe" id="sfx-donut-settle" data-start="14.8" data-duration="0.1" data-track-index="11" data-volume="0.7" src="assets/sfx/ui/click2.ogg"></audio>
+
+      <audio data-hf-id="hf-8oyw" id="sfx-outro" data-start="16.1" data-duration="1.5" data-track-index="11" data-volume="0.75" src="assets/sfx/impact/impactBell_heavy_000.ogg"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      /* ---- Scene 1: the grid (0..4) ---- */
+      const tiles = ["#t1", "#t2", "#t3", "#t4", "#t5", "#t6", "#t7", "#t8"];
+      tiles.forEach((sel, i) => {
+        tl.fromTo(sel, { opacity: 0, y: 22, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.3 + i * 0.13);
+      });
+      tl.fromTo("#t4 .tile-value", { scale: 1 }, { scale: 1.08, duration: 0.22, ease: "power1.out", yoyo: true, repeat: 1 }, 1.75);
+
+      /* ---- Scene 2: the funnel (4..9), local t = composition t - 4 ---- */
+      const rows = ["#r1", "#r2", "#r3", "#r4", "#r5"];
+      const fills = ["#f1", "#f2", "#f3", "#f4", "#f5"];
+      const rowStarts = [4.3, 5.0, 5.7, 6.4, 7.1];
+      rows.forEach((sel, i) => {
+        tl.fromTo(sel, { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" }, rowStarts[i]);
+      });
+      fills.forEach((sel, i) => {
+        tl.fromTo(sel, { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: "power2.out" }, rowStarts[i] + 0.05);
+      });
+      tl.fromTo("#s2-pool", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 7.8);
+
+      /* ---- Scene 3: the comparison (9..13) ---- */
+      tl.set(["#line-cse", "#line-ece", "#line-mech"], { strokeDasharray: 2000, strokeDashoffset: 2000 }, 9.0);
+      tl.to(["#line-cse", "#line-ece", "#line-mech"], { strokeDashoffset: 0, duration: 1.1, ease: "power2.inOut" }, 9.2);
+      tl.fromTo("#s3-legend .legend-chip", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.3, stagger: 0.08 }, 9.1);
+
+      /* ---- Scene 4: and there's more (13..16) ---- */
+      const donutSegs = ["#d1", "#d2", "#d3", "#d4", "#d5"];
+      const donutOffsets = [439.8 * (1 - 0.28), 439.8 * (1 - 0.22), 439.8 * (1 - 0.20), 439.8 * (1 - 0.16), 439.8 * (1 - 0.14)];
+      donutSegs.forEach((sel, i) => {
+        tl.to(sel, { strokeDashoffset: donutOffsets[i], duration: 0.35, ease: "power1.out" }, 13.2 + i * 0.18);
+      });
+      tl.fromTo("#s4-legend .s4-legend-row", { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.3, stagger: 0.12 }, 13.3);
+
+      /* ---- Scene 5: outro (16..20) ---- */
+      tl.fromTo("#s5-logo", { opacity: 0, y: 16, scale: 0.95 }, { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power2.out" }, 16.1);
+      tl.fromTo("#s5-underline", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, 16.65);
+      tl.fromTo("#s5-tagline", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5 }, 16.9);
+      tl.fromTo("#s5-footnote", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 17.5);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

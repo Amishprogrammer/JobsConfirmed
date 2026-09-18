@@ -1,0 +1,3 @@
+We built the Easy Apply automation our own PRODUCT.md says is "intentionally out-of-scope."
+A local LLM drafts every answer, refuses to guess your EEO questions on principle, and a human just clicks Approve.
+JobsConfirmed. PRODUCT.md update: pending.

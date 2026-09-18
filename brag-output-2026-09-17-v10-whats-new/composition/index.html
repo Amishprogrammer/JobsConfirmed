@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 400;
+        src: url("assets/fonts/mulish-400.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 500;
+        src: url("assets/fonts/mulish-500.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 600;
+        src: url("assets/fonts/mulish-600.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 700;
+        src: url("assets/fonts/mulish-700.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Mulish";
+        font-style: normal;
+        font-weight: 800;
+        src: url("assets/fonts/mulish-800.ttf") format("truetype");
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #282e3f;
+      }
+      #root {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        font-family: "Mulish", system-ui, sans-serif;
+        overflow: hidden;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .scene-navy {
+        background: #282e3f;
+      }
+      .scene-light {
+        background: #ebecf2;
+      }
+
+      /* ---------- Scene 1: Release stamp ---------- */
+      #s1-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+      #s1-eyebrow {
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: rgba(255, 255, 255, 0.55);
+      }
+      #s1-stamp {
+        font-size: 88px;
+        font-weight: 800;
+        color: #deda6a;
+        letter-spacing: -0.01em;
+      }
+      #s1-rule {
+        width: 120px;
+        height: 5px;
+        border-radius: 3px;
+        background: #deda6a;
+        transform: scaleX(0);
+        transform-origin: center;
+      }
+
+      /* ---------- Shared feature-beat template (Scenes 2-4) ---------- */
+      .feature-scene {
+        flex-direction: column;
+        gap: 44px;
+      }
+      .feature-visual {
+        width: 640px;
+        height: 200px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .feature-detail {
+        max-width: 1280px;
+        text-align: center;
+        font-size: 34px;
+        font-weight: 600;
+        color: #1a1f2e;
+        line-height: 1.45;
+      }
+      .icon-box {
+        width: 160px;
+        height: 160px;
+        border-radius: 32px;
+        background: rgba(222, 218, 106, 0.28);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* ---------- Scene 3: mini dashboard preview ---------- */
+      #s3-dash {
+        width: 640px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      #s3-tiles {
+        display: flex;
+        gap: 16px;
+      }
+      .mini-tile {
+        flex: 1;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 14px 18px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .mini-tile .ml {
+        font-size: 13px;
+        font-weight: 600;
+        color: #5b6479;
+      }
+      .mini-tile .mv {
+        font-size: 26px;
+        font-weight: 800;
+        color: #1a1f2e;
+        font-variant-numeric: tabular-nums;
+      }
+      .mini-tile.accent .mv {
+        color: #9d8716;
+      }
+      #s3-funnel {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 14px 18px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .mini-funnel-row {
+        height: 16px;
+        border-radius: 8px;
+        background: #d9dbe5;
+        overflow: hidden;
+      }
+      .mini-funnel-fill {
+        height: 100%;
+        border-radius: 8px;
+        background: linear-gradient(90deg, #4a7dc9, #deda6a);
+        transform: scaleX(0);
+        transform-origin: left center;
+      }
+
+      /* ---------- Scene 5: Outro ---------- */
+      #s5-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 22px;
+      }
+      #s5-logo {
+        font-size: 78px;
+        font-weight: 800;
+        color: #ffffff;
+        letter-spacing: -0.01em;
+      }
+      #s5-underline {
+        width: 140px;
+        height: 6px;
+        border-radius: 3px;
+        background: #deda6a;
+        transform: scaleX(0);
+        transform-origin: center;
+      }
+      #s5-tagline {
+        font-size: 32px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.85);
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-wx9m" id="root" data-composition-id="main" data-start="0" data-duration="22" data-width="1920" data-height="1080">
+      <!-- Scene 1: Release 1.1.0 -->
+      <section data-hf-id="hf-gsid" id="s1" class="clip scene scene-navy" data-start="0" data-duration="3.5" data-track-index="0">
+        <div data-hf-id="hf-n612" id="s1-wrap">
+          <div data-hf-id="hf-zd9f" id="s1-eyebrow">CHANGELOG</div>
+          <div data-hf-id="hf-2afm" id="s1-stamp">Release 1.1.0.</div>
+          <div data-hf-id="hf-7r4g" id="s1-rule"></div>
+        </div>
+      </section>
+
+      <!-- Scene 2: Security -->
+      <section data-hf-id="hf-g3ek" id="s2" class="clip scene scene-light feature-scene" data-start="3.5" data-duration="5" data-track-index="0">
+        <div data-hf-id="hf-vpiv" id="s2-visual" class="feature-visual">
+          <div data-hf-id="hf-mb27" class="icon-box">
+            <svg data-hf-id="hf-zfr6" width="76" height="76" viewBox="0 0 76 76" fill="none">
+              <rect data-hf-id="hf-fl2g" x="18" y="34" width="40" height="32" rx="8" fill="#9d8716" />
+              <path data-hf-id="hf-a9ri" d="M26 34V24a12 12 0 0 1 24 0v10" stroke="#9d8716" stroke-width="6" fill="none" />
+              <circle data-hf-id="hf-82vj" cx="38" cy="50" r="5" fill="#ebecf2" />
+            </svg>
+          </div>
+        </div>
+        <div data-hf-id="hf-iu8y" id="s2-detail" class="feature-detail">Closed a public resume-URL leak.<br data-hf-id="hf-x5px">Added RBAC, rate-limiting, and account lockout.</div>
+      </section>
+
+      <!-- Scene 3: Dashboards -->
+      <section data-hf-id="hf-40l4" id="s3" class="clip scene scene-light feature-scene" data-start="8.5" data-duration="5" data-track-index="0">
+        <div data-hf-id="hf-hjwo" id="s3-visual" class="feature-visual">
+          <div data-hf-id="hf-trro" id="s3-dash">
+            <div data-hf-id="hf-bh7r" id="s3-tiles">
+              <div data-hf-id="hf-dyam" class="mini-tile"><span data-hf-id="hf-p3ru" class="ml">Branches</span><span data-hf-id="hf-6wk2" class="mv">6</span></div>
+              <div data-hf-id="hf-ciu0" class="mini-tile accent"><span data-hf-id="hf-fkh1" class="ml">Placement Rate</span><span data-hf-id="hf-ctzv" class="mv">71%</span></div>
+              <div data-hf-id="hf-pww2" class="mini-tile"><span data-hf-id="hf-orc5" class="ml">Logins Today</span><span data-hf-id="hf-73we" class="mv">312</span></div>
+            </div>
+            <div data-hf-id="hf-60cs" id="s3-funnel">
+              <div data-hf-id="hf-ayt1" class="mini-funnel-row"><div data-hf-id="hf-d4ws" class="mini-funnel-fill" id="s3-fill-1"></div></div>
+              <div data-hf-id="hf-yhnt" class="mini-funnel-row"><div data-hf-id="hf-lssn" class="mini-funnel-fill" id="s3-fill-2"></div></div>
+            </div>
+          </div>
+        </div>
+        <div data-hf-id="hf-t1ju" id="s3-detail" class="feature-detail">New: Branch &amp; Team Analytics.<br data-hf-id="hf-rsrt">Real placement-funnel modeling.</div>
+      </section>
+
+      <!-- Scene 4: On-prem -->
+      <section data-hf-id="hf-qktj" id="s4" class="clip scene scene-light feature-scene" data-start="13.5" data-duration="4.5" data-track-index="0">
+        <div data-hf-id="hf-7g2d" id="s4-visual" class="feature-visual">
+          <div data-hf-id="hf-ly0v" class="icon-box">
+            <svg data-hf-id="hf-nso6" width="76" height="76" viewBox="0 0 76 76" fill="none">
+              <rect data-hf-id="hf-1idm" x="14" y="14" width="48" height="14" rx="4" fill="#9d8716" />
+              <rect data-hf-id="hf-mys8" x="14" y="31" width="48" height="14" rx="4" fill="#9d8716" opacity="0.7" />
+              <rect data-hf-id="hf-rv0g" x="14" y="48" width="48" height="14" rx="4" fill="#9d8716" opacity="0.45" />
+            </svg>
+          </div>
+        </div>
+        <div data-hf-id="hf-j10u" id="s4-detail" class="feature-detail">Docker, hardened. Non-root containers.<br data-hf-id="hf-szow">Health checks. TLS by default.</div>
+      </section>
+
+      <!-- Scene 5: Outro -->
+      <section data-hf-id="hf-uh7e" id="s5" class="clip scene scene-navy" data-start="18" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-ilhm" id="s5-wrap">
+          <div data-hf-id="hf-qang" id="s5-logo">JobsConfirmed 1.1.0</div>
+          <div data-hf-id="hf-csz6" id="s5-underline"></div>
+          <div data-hf-id="hf-4hxa" id="s5-tagline">Out now.</div>
+        </div>
+      </section>
+
+      <audio data-hf-id="hf-23m1" id="music" data-start="0" data-duration="22" data-track-index="10" data-volume="0.32" data-automation="{&quot;version&quot;:1,&quot;lanes&quot;:[{&quot;target&quot;:&quot;volume&quot;,&quot;points&quot;:[{&quot;t&quot;:0,&quot;v&quot;:0.32},{&quot;t&quot;:21,&quot;v&quot;:0.32},{&quot;t&quot;:22,&quot;v&quot;:0}]}]}" src="assets/music/happy-beats-business-moves-vol-1-by-ende-dot-app.mp3"></audio>
+
+      <audio data-hf-id="hf-i3wy" id="sfx-stamp" data-start="0.3" data-duration="0.118" data-track-index="11" data-volume="0.75" src="assets/sfx/impact/impactSoft_medium_000.ogg"></audio>
+
+      <audio data-hf-id="hf-iupw" id="sfx-icon-2" data-start="3.8" data-duration="0.11" data-track-index="12" data-volume="0.7" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio data-hf-id="hf-bobh" id="sfx-detail-2" data-start="4.5" data-duration="0.19" data-track-index="13" data-volume="0.35" src="assets/sfx/interface/drop_002.ogg"></audio>
+
+      <audio data-hf-id="hf-hdm4" id="sfx-icon-3" data-start="8.8" data-duration="0.11" data-track-index="14" data-volume="0.7" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio data-hf-id="hf-j1a1" id="sfx-detail-3" data-start="9.5" data-duration="0.19" data-track-index="15" data-volume="0.35" src="assets/sfx/interface/drop_002.ogg"></audio>
+
+      <audio data-hf-id="hf-kfxp" id="sfx-icon-4" data-start="13.8" data-duration="0.11" data-track-index="16" data-volume="0.7" src="assets/sfx/interface/drop_001.ogg"></audio>
+      <audio data-hf-id="hf-n8sq" id="sfx-detail-4" data-start="14.5" data-duration="0.19" data-track-index="17" data-volume="0.35" src="assets/sfx/interface/drop_002.ogg"></audio>
+
+      <audio data-hf-id="hf-bf9k" id="sfx-outro" data-start="18.3" data-duration="0.118" data-track-index="18" data-volume="0.75" src="assets/sfx/impact/impactSoft_medium_000.ogg"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // ---------- Scene 1 ----------
+      tl.fromTo("#s1-eyebrow", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.1);
+      tl.fromTo("#s1-stamp", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 0.3);
+      tl.fromTo("#s1-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, 0.8);
+
+      // ---------- Shared feature-beat template: identical params for Scenes 2, 3, 4 ----------
+      const FEATURE_ICON_FROM = { opacity: 0, scale: 0.6 };
+      const FEATURE_ICON_TO = { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" };
+      const FEATURE_DETAIL_FROM = { opacity: 0, y: 20 };
+      const FEATURE_DETAIL_TO = { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" };
+
+      // Scene 2 — starts at 3.5
+      tl.fromTo("#s2-visual", FEATURE_ICON_FROM, FEATURE_ICON_TO, 3.5 + 0.3);
+      tl.fromTo("#s2-detail", FEATURE_DETAIL_FROM, FEATURE_DETAIL_TO, 3.5 + 1.0);
+
+      // Scene 3 — starts at 8.5 (dashboard preview uses the SAME icon-slot tween)
+      tl.fromTo("#s3-visual", FEATURE_ICON_FROM, FEATURE_ICON_TO, 8.5 + 0.3);
+      tl.fromTo("#s3-detail", FEATURE_DETAIL_FROM, FEATURE_DETAIL_TO, 8.5 + 1.0);
+      tl.fromTo("#s3-fill-1", { scaleX: 0 }, { scaleX: 0.82, duration: 0.5, ease: "power2.out" }, 8.5 + 0.5);
+      tl.fromTo("#s3-fill-2", { scaleX: 0 }, { scaleX: 0.55, duration: 0.5, ease: "power2.out" }, 8.5 + 0.65);
+
+      // Scene 4 — starts at 13.5
+      tl.fromTo("#s4-visual", FEATURE_ICON_FROM, FEATURE_ICON_TO, 13.5 + 0.3);
+      tl.fromTo("#s4-detail", FEATURE_DETAIL_FROM, FEATURE_DETAIL_TO, 13.5 + 1.0);
+
+      // ---------- Scene 5: Outro ----------
+      tl.fromTo("#s5-logo", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 18 + 0.3);
+      tl.fromTo("#s5-underline", { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, 18 + 0.75);
+      tl.fromTo("#s5-tagline", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 18 + 1.2);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

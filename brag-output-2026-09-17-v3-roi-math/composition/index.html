@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>JobsConfirmed — The ROI Math</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #282e3f;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Montserrat", sans-serif;
+      }
+      .clip {
+        overflow: hidden;
+      }
+      .navy {
+        background: #282e3f;
+      }
+      .light {
+        background: #ebecf2;
+      }
+      .fill-center {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .mono {
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* ---------- Scene 1: The inputs ---------- */
+      #s1-card {
+        width: 1180px;
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 30px 70px rgba(20, 22, 33, 0.18);
+        overflow: hidden;
+      }
+      #s1-header {
+        background: #282e3f;
+        color: #ffffff;
+        font-size: 34px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        padding: 34px 56px;
+      }
+      #s1-body {
+        padding: 44px 56px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+      }
+      .field-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        border-bottom: 2px solid #d9dbe5;
+        padding-bottom: 22px;
+        opacity: 0;
+      }
+      .field-label {
+        font-size: 32px;
+        font-weight: 500;
+        color: #5b6479;
+      }
+      .field-value {
+        font-size: 44px;
+        font-weight: 700;
+        color: #1a1f2e;
+      }
+
+      /* ---------- Scene 2: Calculating ---------- */
+      #s2-tier {
+        opacity: 0;
+        background: #deda6a;
+        color: #282e3f;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 14px 46px;
+        border-radius: 999px;
+        margin-bottom: 64px;
+      }
+      #s2-word {
+        opacity: 0;
+        color: #ffffff;
+        font-size: 92px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      /* ---------- Scene 3: The outputs ---------- */
+      .output-line {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        padding: 0 160px;
+      }
+      .output-text {
+        color: #ffffff;
+        font-size: 96px;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.15;
+      }
+      .output-num {
+        color: #deda6a;
+        font-weight: 700;
+      }
+
+      /* ---------- Scene 4: The verdict ---------- */
+      #s4-line {
+        opacity: 0;
+        color: #ffffff;
+        font-size: 68px;
+        font-weight: 600;
+        text-align: center;
+        max-width: 1500px;
+        line-height: 1.3;
+      }
+      #s4-line .mono {
+        color: #deda6a;
+        font-weight: 700;
+      }
+
+      /* ---------- Scene 5: Outro ---------- */
+      #s5-logo {
+        opacity: 0;
+        color: #ffffff;
+        font-size: 108px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      #s5-underline {
+        width: 0px;
+        height: 8px;
+        background: #deda6a;
+        margin: 22px 0 40px;
+      }
+      #s5-tagline {
+        opacity: 0;
+        color: #deda6a;
+        font-size: 40px;
+        font-weight: 600;
+        text-align: center;
+        letter-spacing: 0.01em;
+      }
+      #s5-tagline .mono {
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-4n3e" id="root" data-composition-id="roi-math" data-start="0" data-width="1920" data-height="1080" data-duration="19">
+      <!-- Scene 1 — The inputs — 0 to 3.5 -->
+      <section data-hf-id="hf-fvk9" id="s1" class="clip light fill-center" data-start="0" data-duration="3.5">
+        <div data-hf-id="hf-kgys" id="s1-card">
+          <div data-hf-id="hf-tgk7" id="s1-header">ROI Calculator</div>
+          <div data-hf-id="hf-gw92" id="s1-body">
+            <div data-hf-id="hf-vav6" class="field-row" id="f1">
+              <span data-hf-id="hf-sn1u" class="field-label">Students</span>
+              <span data-hf-id="hf-8tmg" class="field-value mono">1,500</span>
+            </div>
+            <div data-hf-id="hf-p55d" class="field-row" id="f2">
+              <span data-hf-id="hf-qs0g" class="field-label">Current placement</span>
+              <span data-hf-id="hf-ykup" class="field-value mono">55%</span>
+            </div>
+            <div data-hf-id="hf-odhk" class="field-row" id="f3">
+              <span data-hf-id="hf-mnjl" class="field-label">Outreach hours / week</span>
+              <span data-hf-id="hf-emnv" class="field-value mono">30</span>
+            </div>
+            <div data-hf-id="hf-kfdj" class="field-row" id="f4">
+              <span data-hf-id="hf-kgci" class="field-label">Staff cost / hour</span>
+              <span data-hf-id="hf-glju" class="field-value mono">₹500</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 2 — Calculating — 3.5 to 5.5 -->
+      <section data-hf-id="hf-2dhg" id="s2" class="clip navy fill-center" data-start="3.5" data-duration="2">
+        <div data-hf-id="hf-hohm" id="s2-tier">Silver</div>
+        <div data-hf-id="hf-nhnc" id="s2-word">Calculating.</div>
+      </section>
+
+      <!-- Scene 3 — The outputs — 5.5 to 11.5 -->
+      <section data-hf-id="hf-p6je" id="s3" class="clip navy" data-start="5.5" data-duration="6">
+        <div data-hf-id="hf-mdeg" class="output-line" id="o1">
+          <div data-hf-id="hf-i9g0" class="output-text"><span data-hf-id="hf-t93x" class="output-num mono">96</span> hrs/month saved.</div>
+        </div>
+        <div data-hf-id="hf-v1ab" class="output-line" id="o2">
+          <div data-hf-id="hf-u0ap" class="output-text">
+            <span data-hf-id="hf-f6lt" class="output-num mono">₹48,000</span>/month recovered.
+          </div>
+        </div>
+        <div data-hf-id="hf-r36a" class="output-line" id="o3">
+          <div data-hf-id="hf-2ena" class="output-text"><span data-hf-id="hf-nh1o" class="output-num mono">+8%</span> placement uplift.</div>
+        </div>
+        <div data-hf-id="hf-8bgl" class="output-line" id="o4">
+          <div data-hf-id="hf-otg9" class="output-text"><span data-hf-id="hf-2iv4" class="output-num mono">3.2×</span> ROI.</div>
+        </div>
+      </section>
+
+      <!-- Scene 4 — The verdict — 11.5 to 15.0 -->
+      <section data-hf-id="hf-o18f" id="s4" class="clip navy fill-center" data-start="11.5" data-duration="3.5">
+        <div data-hf-id="hf-adxs" id="s4-line">
+          <span data-hf-id="hf-j7c8" class="mono">1,500</span> students. Silver tier.
+          <span data-hf-id="hf-3vw6" class="mono">3.2×</span> return.
+        </div>
+      </section>
+
+      <!-- Scene 5 — Outro — 15.0 to 19.0 -->
+      <section data-hf-id="hf-brmt" id="s5" class="clip navy fill-center" data-start="15" data-duration="4">
+        <div data-hf-id="hf-vzkw" id="s5-logo">JobsConfirmed</div>
+        <div data-hf-id="hf-csz6" id="s5-underline"></div>
+        <div data-hf-id="hf-q5v3" id="s5-tagline">
+          <span data-hf-id="hf-jrmi" class="mono">3.2×</span> ROI. Silver tier. Worked example.
+        </div>
+      </section>
+
+      <!-- Audio -->
+      <audio data-hf-id="hf-4ilq" id="bgm" src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3" data-start="0" data-duration="19" data-track-index="10" data-volume="0.20"></audio>
+
+      <audio data-hf-id="hf-rz5f" id="sfx-k1" src="assets/sfx/keyboard/keypress-001.wav" data-start="0.3" data-duration="0.25" data-track-index="11" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-etab" id="sfx-k2" src="assets/sfx/keyboard/keypress-007.wav" data-start="0.85" data-duration="0.25" data-track-index="12" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-qa2k" id="sfx-k3" src="assets/sfx/keyboard/keypress-013.wav" data-start="1.4" data-duration="0.25" data-track-index="13" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-uj42" id="sfx-k4" src="assets/sfx/keyboard/keypress-019.wav" data-start="1.95" data-duration="0.25" data-track-index="14" data-volume="0.55"></audio>
+
+      <audio data-hf-id="hf-as8c" id="sfx-switch" src="assets/sfx/interface/switch_001.ogg" data-start="3.6" data-duration="0.5" data-track-index="15" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-k61k" id="sfx-calc" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="4.0" data-duration="0.19" data-track-index="16" data-volume="0.65"></audio>
+
+      <audio data-hf-id="hf-xfos" id="sfx-o1" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="5.5" data-duration="0.19" data-track-index="17" data-volume="0.65"></audio>
+      <audio data-hf-id="hf-07lv" id="sfx-o2" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="7.0" data-duration="0.19" data-track-index="18" data-volume="0.65"></audio>
+      <audio data-hf-id="hf-bc77" id="sfx-o3" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="8.5" data-duration="0.19" data-track-index="19" data-volume="0.65"></audio>
+      <audio data-hf-id="hf-es9a" id="sfx-o4" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="10.0" data-duration="0.19" data-track-index="20" data-volume="0.65"></audio>
+
+      <audio data-hf-id="hf-zd7c" id="sfx-outro" src="assets/sfx/interface/bong_001.ogg" data-start="15.3" data-duration="0.13" data-track-index="21" data-volume="0.7"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // ---------- Scene 1: fields snap-fill ----------
+      const fieldTimes = [0.3, 0.85, 1.4, 1.95];
+      ["#f1", "#f2", "#f3", "#f4"].forEach((sel, i) => {
+        tl.fromTo(
+          sel,
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" },
+          fieldTimes[i]
+        );
+      });
+
+      // ---------- Scene 2: tier flip + stamp ----------
+      tl.fromTo(
+        "#s2-tier",
+        { opacity: 0, scale: 0.85 },
+        { opacity: 1, scale: 1, duration: 0.3, ease: "power2.out" },
+        3.6
+      );
+      tl.fromTo(
+        "#s2-word",
+        { opacity: 0, scale: 1.15 },
+        { opacity: 1, scale: 1, duration: 0.35, ease: "power3.out" },
+        4.0
+      );
+
+      // ---------- Scene 3: four flat, identical output slams ----------
+      const outputs = ["#o1", "#o2", "#o3", "#o4"];
+      const outputTimes = [5.5, 7.0, 8.5, 10.0];
+      outputs.forEach((sel, i) => {
+        // hide the previous line the instant this one starts (hard cut, no crossfade)
+        if (i > 0) {
+          tl.set(outputs[i - 1], { opacity: 0 }, outputTimes[i]);
+        }
+        tl.fromTo(
+          sel,
+          { opacity: 0, scale: 1.08 },
+          { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out" },
+          outputTimes[i]
+        );
+      });
+      // hide the last output line just before Scene 4 begins
+      tl.set("#o4", { opacity: 0 }, 11.5);
+
+      // ---------- Scene 4: verdict, near-silent hold ----------
+      tl.fromTo(
+        "#s4-line",
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        11.7
+      );
+
+      // ---------- Scene 5: outro logo + underline + tagline ----------
+      tl.fromTo(
+        "#s5-logo",
+        { opacity: 0, y: 16 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" },
+        15.1
+      );
+      tl.fromTo("#s5-underline", { width: "0px" }, { width: "220px", duration: 0.35, ease: "power2.out" }, 15.5);
+      tl.fromTo(
+        "#s5-tagline",
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" },
+        15.6
+      );
+
+      // ---------- Music: flat -> slight lift -> near-silent -> outro rise -> fade ----------
+      tl.to("#bgm", { volume: 0.24, duration: 0.3 }, 5.5);
+      tl.to("#bgm", { volume: 0.05, duration: 0.3 }, 11.3);
+      tl.to("#bgm", { volume: 0.15, duration: 0.2 }, 15.0);
+      tl.to("#bgm", { volume: 0, duration: 1.0 }, 18.0);
+
+      window.__timelines["roi-math"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

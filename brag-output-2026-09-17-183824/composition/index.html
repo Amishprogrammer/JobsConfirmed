@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>JobsConfirmed — Three Engines, Machine Speed</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --navy: #282e3f;
+        --navy-soft: #353c52;
+        --accent: #deda6a;
+        --accent-dark: #c5c14e;
+        --neutral: #ebecf2;
+        --neutral-soft: #f5f6fa;
+        --text: #1a1f2e;
+        --text-muted: #5b6479;
+        --border: #d9dbe5;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--navy);
+        font-family: "Mulish", system-ui, sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      .scene {
+        overflow: hidden;
+      }
+      .full-bleed {
+        position: absolute;
+        inset: 0;
+      }
+
+      /* ---------- Scene 1: Hook ---------- */
+      #hookBg {
+        position: absolute;
+        inset: 0;
+        background-color: var(--navy);
+      }
+      .hook-word {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        font-weight: 900;
+        font-size: 180px;
+        letter-spacing: -0.02em;
+      }
+      #hw1,
+      #hw3 {
+        color: var(--accent);
+      }
+      #hw2 {
+        color: var(--navy);
+      }
+
+      /* ---------- Scene 2: Fetch ---------- */
+      #s2bg {
+        background-color: var(--neutral);
+      }
+      .fetch-wrap {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 22px;
+        padding: 90px 260px;
+      }
+      .fetch-list {
+        width: 1000px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .job-row {
+        width: 100%;
+        height: 92px;
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 32px;
+        opacity: 0;
+      }
+      .job-row .title {
+        font-size: 30px;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .job-row .company {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+      .job-row .tag {
+        background: var(--navy);
+        color: var(--accent);
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 8px 16px;
+        border-radius: 999px;
+      }
+      .fetch-counter {
+        position: absolute;
+        top: 90px;
+        right: 130px;
+        text-align: right;
+      }
+      .fetch-counter .n {
+        font-size: 96px;
+        font-weight: 900;
+        color: var(--navy);
+        line-height: 1;
+      }
+      .fetch-counter .l {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-muted);
+        margin-top: 6px;
+      }
+
+      /* ---------- Scene 3: Apply ---------- */
+      #s3bg {
+        background-color: var(--neutral);
+      }
+      .apply-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .apply-card {
+        width: 940px;
+        height: 460px;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(20, 24, 38, 0.18);
+        position: relative;
+        overflow: hidden;
+        opacity: 0;
+      }
+      .apply-header {
+        height: 76px;
+        background: var(--navy);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        font-weight: 800;
+      }
+      .apply-body {
+        padding: 44px 56px;
+      }
+      .apply-question {
+        font-size: 38px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 22px;
+      }
+      .apply-answer-row {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+      .apply-answer {
+        font-size: 46px;
+        font-weight: 800;
+        color: var(--navy);
+        opacity: 0;
+      }
+      .apply-badge {
+        background: var(--accent);
+        color: var(--navy);
+        font-size: 24px;
+        font-weight: 800;
+        padding: 10px 22px;
+        border-radius: 999px;
+        opacity: 0;
+      }
+      .apply-approve {
+        position: absolute;
+        right: 56px;
+        bottom: 44px;
+        background: var(--accent);
+        border-radius: 10px;
+        overflow: visible;
+      }
+      .apply-approve-label {
+        position: relative;
+        z-index: 2;
+        color: var(--navy);
+        font-size: 28px;
+        font-weight: 800;
+        padding: 18px 40px;
+        display: block;
+      }
+      .apply-ripple {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: 10px;
+        background: #ffffff;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* ---------- Scene 4: Refer ---------- */
+      #s4bg {
+        background-color: var(--neutral);
+      }
+      .post-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .post-card {
+        width: 900px;
+        height: 280px;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(20, 24, 38, 0.18);
+        padding: 40px 48px;
+        opacity: 0;
+      }
+      .post-avatar-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-bottom: 26px;
+      }
+      .post-avatar {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: var(--navy);
+        color: var(--accent);
+        font-size: 28px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .post-name {
+        font-size: 26px;
+        font-weight: 800;
+        color: var(--text);
+      }
+      .post-role {
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+      .post-text {
+        font-size: 30px;
+        font-weight: 600;
+        color: var(--text);
+        line-height: 1.4;
+      }
+      .post-highlight {
+        position: relative;
+        display: inline-block;
+        padding: 0 6px;
+      }
+      .post-highlight .sweep {
+        position: absolute;
+        inset: 0;
+        background: var(--accent);
+        border-radius: 4px;
+        transform: scaleX(0);
+        transform-origin: left center;
+        z-index: 0;
+      }
+      .post-highlight .word {
+        position: relative;
+        z-index: 1;
+        color: var(--text);
+        font-weight: 800;
+      }
+      .cascade-stage {
+        position: absolute;
+        inset: 0;
+        background: var(--navy);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        opacity: 0;
+      }
+      .cascade-line {
+        font-size: 128px;
+        font-weight: 900;
+        color: var(--accent);
+        letter-spacing: -0.01em;
+        opacity: 0;
+      }
+
+      /* ---------- Scene 5: Payoff ---------- */
+      #s5bg {
+        background-color: var(--navy);
+      }
+      .payoff-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 42px;
+      }
+      .payoff-line {
+        font-size: 108px;
+        font-weight: 900;
+        color: #ffffff;
+        opacity: 0;
+        text-align: center;
+      }
+      .payoff-line .num {
+        color: var(--accent);
+      }
+
+      /* ---------- Scene 6: Result ---------- */
+      #s6bg {
+        background-color: var(--navy);
+      }
+      .result-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 90px;
+      }
+      .result-stat {
+        text-align: center;
+      }
+      .result-stat .n {
+        font-size: 88px;
+        font-weight: 900;
+        color: var(--accent);
+        line-height: 1;
+      }
+      .result-stat .l {
+        font-size: 22px;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.78);
+        margin-top: 10px;
+      }
+
+      /* ---------- Scene 7: Outro ---------- */
+      #s7bg {
+        background-color: var(--navy);
+      }
+      .outro-stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+      }
+      .outro-logo {
+        font-size: 138px;
+        font-weight: 900;
+        color: #ffffff;
+        letter-spacing: -0.01em;
+        opacity: 0;
+      }
+      .outro-underline {
+        width: 320px;
+        height: 8px;
+        background: var(--accent);
+        border-radius: 4px;
+        transform: scaleX(0);
+        transform-origin: center;
+      }
+      .outro-tagline {
+        font-size: 42px;
+        font-weight: 700;
+        color: var(--accent);
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-3uxp" id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080" data-duration="21">
+      <!-- Scene 1: Hook -->
+      <section data-hf-id="hf-x69m" id="s1" class="clip scene" data-start="0" data-duration="2.6" data-track-index="0">
+        <div data-hf-id="hf-z76q" id="hookBg" class="full-bleed"></div>
+        <div data-hf-id="hf-tst6" id="hw1" class="hook-word">FETCH.</div>
+        <div data-hf-id="hf-fq41" id="hw2" class="hook-word">APPLY.</div>
+        <div data-hf-id="hf-y32q" id="hw3" class="hook-word">REFER.</div>
+      </section>
+
+      <!-- Scene 2: Fetch -->
+      <section data-hf-id="hf-3ola" id="s2" class="clip scene" data-start="2.6" data-duration="3" data-track-index="0">
+        <div data-hf-id="hf-zfik" id="s2bg" class="full-bleed"></div>
+        <div data-hf-id="hf-8llx" class="fetch-wrap">
+          <div data-hf-id="hf-nbb1" class="fetch-list">
+            <div data-hf-id="hf-wcv6" class="job-row" id="job1">
+              <div data-hf-id="hf-yeow">
+                <div data-hf-id="hf-kgk8" class="title">SDE Intern — Backend</div>
+                <div data-hf-id="hf-rzhd" class="company">TCS Digital</div>
+              </div>
+              <div data-hf-id="hf-ifiy" class="tag">LinkedIn</div>
+            </div>
+            <div data-hf-id="hf-ser5" class="job-row" id="job2">
+              <div data-hf-id="hf-y7yw">
+                <div data-hf-id="hf-7ons" class="title">Data Analyst</div>
+                <div data-hf-id="hf-eiel" class="company">Deloitte</div>
+              </div>
+              <div data-hf-id="hf-zvdx" class="tag">Indeed</div>
+            </div>
+            <div data-hf-id="hf-rn3c" class="job-row" id="job3">
+              <div data-hf-id="hf-x11t">
+                <div data-hf-id="hf-0sjv" class="title">Frontend Engineer</div>
+                <div data-hf-id="hf-gyen" class="company">Razorpay</div>
+              </div>
+              <div data-hf-id="hf-klo9" class="tag">InstaHyre</div>
+            </div>
+          </div>
+        </div>
+        <div data-hf-id="hf-eqtf" class="fetch-counter">
+          <div data-hf-id="hf-eepv" class="n" id="fetchCount">0</div>
+          <div data-hf-id="hf-b63s" class="l">jobs found</div>
+        </div>
+      </section>
+
+      <!-- Scene 3: Apply -->
+      <section data-hf-id="hf-ef3u" id="s3" class="clip scene" data-start="5.6" data-duration="3" data-track-index="0">
+        <div data-hf-id="hf-hhe1" id="s3bg" class="full-bleed"></div>
+        <div data-hf-id="hf-lhtp" class="apply-stage">
+          <div data-hf-id="hf-xdd1" class="apply-card" id="applyCard">
+            <div data-hf-id="hf-497b" class="apply-header">Application Review Queue</div>
+            <div data-hf-id="hf-xkh5" class="apply-body">
+              <div data-hf-id="hf-rbnr" class="apply-question">Notice period?</div>
+              <div data-hf-id="hf-ze90" class="apply-answer-row">
+                <div data-hf-id="hf-eatq" class="apply-answer" id="applyAnswer">15 days</div>
+                <div data-hf-id="hf-uay7" class="apply-badge" id="applyBadge">high confidence</div>
+              </div>
+            </div>
+            <div data-hf-id="hf-rodl" class="apply-approve" id="applyApprove">
+              <span data-hf-id="hf-xhib" class="apply-approve-label">Approve</span>
+              <div data-hf-id="hf-ujsp" class="apply-ripple" id="applyRipple"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: Refer -->
+      <section data-hf-id="hf-wot6" id="s4" class="clip scene" data-start="8.6" data-duration="3.6" data-track-index="0">
+        <div data-hf-id="hf-dnc2" id="s4bg" class="full-bleed"></div>
+        <div data-hf-id="hf-podr" class="post-stage">
+          <div data-hf-id="hf-dqvf" class="post-card" id="postCard">
+            <div data-hf-id="hf-kc0r" class="post-avatar-row">
+              <div data-hf-id="hf-pi5u" class="post-avatar">R</div>
+              <div data-hf-id="hf-xfcu">
+                <div data-hf-id="hf-6efv" class="post-name">Rahul M.</div>
+                <div data-hf-id="hf-j234" class="post-role">Senior SWE @ Acme</div>
+              </div>
+            </div>
+            <div data-hf-id="hf-t28q" class="post-text">
+              Team is hiring —
+              <span data-hf-id="hf-zivo" class="post-highlight">
+                <span data-hf-id="hf-9rkx" class="sweep" id="highlightSweep"></span>
+                <span data-hf-id="hf-dtio" class="word">DM me for referral</span>
+              </span>
+              if interested.
+            </div>
+          </div>
+        </div>
+        <div data-hf-id="hf-6fgt" class="cascade-stage" id="cascadeStage">
+          <div data-hf-id="hf-mlzn" class="cascade-line" id="cl1">CONNECT.</div>
+          <div data-hf-id="hf-0eex" class="cascade-line" id="cl2">FOLLOW.</div>
+          <div data-hf-id="hf-xouy" class="cascade-line" id="cl3">MESSAGE.</div>
+        </div>
+      </section>
+
+      <!-- Scene 5: Payoff -->
+      <section data-hf-id="hf-e3my" id="s5" class="clip scene" data-start="12.2" data-duration="3.2" data-track-index="0">
+        <div data-hf-id="hf-401b" id="s5bg" class="full-bleed"></div>
+        <div data-hf-id="hf-kqas" class="payoff-stage">
+          <div data-hf-id="hf-3iwu" class="payoff-line" id="pl1"><span data-hf-id="hf-qzt7" class="num">10×</span> OUTREACH.</div>
+          <div data-hf-id="hf-6hi4" class="payoff-line" id="pl2"><span data-hf-id="hf-ezek" class="num">60%</span> LESS WORKLOAD.</div>
+          <div data-hf-id="hf-uyhk" class="payoff-line" id="pl3"><span data-hf-id="hf-vk3d" class="num">3×</span> MORE REFERRALS.</div>
+        </div>
+      </section>
+
+      <!-- Scene 6: Result -->
+      <section data-hf-id="hf-36gb" id="s6" class="clip scene" data-start="15.4" data-duration="2.4" data-track-index="0">
+        <div data-hf-id="hf-lxmw" id="s6bg" class="full-bleed"></div>
+        <div data-hf-id="hf-3a8u" class="result-stage">
+          <div data-hf-id="hf-y7ci" class="result-stat">
+            <div data-hf-id="hf-fycx" class="n" id="r1">0</div>
+            <div data-hf-id="hf-w8ld" class="l">jobs surfaced</div>
+          </div>
+          <div data-hf-id="hf-61di" class="result-stat">
+            <div data-hf-id="hf-mkg0" class="n" id="r2">0</div>
+            <div data-hf-id="hf-8w5w" class="l">referrals sent</div>
+          </div>
+          <div data-hf-id="hf-6foj" class="result-stat">
+            <div data-hf-id="hf-00mj" class="n" id="r3">0</div>
+            <div data-hf-id="hf-597d" class="l">applications drafted</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 7: Outro -->
+      <section data-hf-id="hf-g5ap" id="s7" class="clip scene" data-start="17.8" data-duration="3.2" data-track-index="0">
+        <div data-hf-id="hf-a28l" id="s7bg" class="full-bleed"></div>
+        <div data-hf-id="hf-s1pc" class="outro-stage">
+          <div data-hf-id="hf-xhoo" class="outro-logo" id="outroLogo">JobsConfirmed</div>
+          <div data-hf-id="hf-142n" class="outro-underline" id="outroUnderline"></div>
+          <div data-hf-id="hf-1r2e" class="outro-tagline" id="outroTagline">Aggregate. Match. Refer. Place.</div>
+        </div>
+      </section>
+
+      <!-- Audio: music bed -->
+      <audio data-hf-id="hf-w2gg" id="bgm" src="assets/music/happy-beats-business-moves-vol-10-by-ende-dot-app.mp3" data-start="0" data-duration="21" data-track-index="10" data-volume="0.35"></audio>
+
+      <!-- Audio: Scene 1 hook hits -->
+      <audio data-hf-id="hf-3gh3" id="sfx-hw1" src="assets/sfx/impact/impactPunch_heavy_000.ogg" data-start="0" data-duration="0.65" data-track-index="11" data-volume="0.75"></audio>
+      <audio data-hf-id="hf-9c93" id="sfx-hw2" src="assets/sfx/impact/impactPunch_heavy_001.ogg" data-start="0.85" data-duration="0.54" data-track-index="12" data-volume="0.75"></audio>
+      <audio data-hf-id="hf-kwia" id="sfx-hw3" src="assets/sfx/impact/impactPunch_heavy_002.ogg" data-start="1.7" data-duration="0.46" data-track-index="13" data-volume="0.75"></audio>
+
+      <!-- Audio: Scene 2 fetch -->
+      <audio data-hf-id="hf-p8yf" id="sfx-job1" src="assets/sfx/casino/card-slide-1.ogg" data-start="2.75" data-duration="0.6" data-track-index="14" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-clcs" id="sfx-job2" src="assets/sfx/casino/card-slide-2.ogg" data-start="3.15" data-duration="0.58" data-track-index="15" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-bpx4" id="sfx-job3" src="assets/sfx/casino/card-slide-3.ogg" data-start="3.55" data-duration="0.6" data-track-index="16" data-volume="0.55"></audio>
+      <audio data-hf-id="hf-n9xe" id="sfx-counter" src="assets/sfx/interface/drop_002.ogg" data-start="4.4" data-duration="0.19" data-track-index="17" data-volume="0.6"></audio>
+
+      <!-- Audio: Scene 3 apply -->
+      <audio data-hf-id="hf-54q0" id="sfx-key1" src="assets/sfx/keyboard/keypress-001.wav" data-start="5.95" data-duration="0.12" data-track-index="18" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-q8pm" id="sfx-key2" src="assets/sfx/keyboard/keypress-002.wav" data-start="6.02" data-duration="0.12" data-track-index="19" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-eg1h" id="sfx-key3" src="assets/sfx/keyboard/keypress-003.wav" data-start="6.09" data-duration="0.12" data-track-index="20" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-h29v" id="sfx-badge" src="assets/sfx/interface/select_008.ogg" data-start="6.2" data-duration="0.05" data-track-index="21" data-volume="0.7"></audio>
+      <audio data-hf-id="hf-m868" id="sfx-approve" src="assets/sfx/interface/click_003.ogg" data-start="7.0" data-duration="0.02" data-track-index="22" data-volume="0.75"></audio>
+
+      <!-- Audio: Scene 4 refer -->
+      <audio data-hf-id="hf-7ynr" id="sfx-highlight" src="assets/sfx/interface/glitch_002.ogg" data-start="9.1" data-duration="0.03" data-track-index="23" data-volume="0.65"></audio>
+      <audio data-hf-id="hf-h4ei" id="sfx-cascade1" src="assets/sfx/impact/impactMetal_heavy_000.ogg" data-start="9.7" data-duration="0.17" data-track-index="24" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-2mpp" id="sfx-cascade2" src="assets/sfx/impact/impactMetal_heavy_002.ogg" data-start="10.35" data-duration="0.12" data-track-index="25" data-volume="0.72"></audio>
+      <audio data-hf-id="hf-502k" id="sfx-cascade3" src="assets/sfx/impact/impactMetal_heavy_004.ogg" data-start="11.0" data-duration="0.14" data-track-index="26" data-volume="0.85"></audio>
+
+      <!-- Audio: Scene 5 payoff -->
+      <audio data-hf-id="hf-bmo1" id="sfx-metric1" src="assets/sfx/impact/impactPunch_heavy_002.ogg" data-start="12.2" data-duration="0.46" data-track-index="27" data-volume="0.75"></audio>
+      <audio data-hf-id="hf-1xmx" id="sfx-metric2" src="assets/sfx/impact/impactPunch_heavy_003.ogg" data-start="13.25" data-duration="0.47" data-track-index="28" data-volume="0.82"></audio>
+      <audio data-hf-id="hf-hrk4" id="sfx-metric3" src="assets/sfx/impact/impactPunch_heavy_004.ogg" data-start="14.3" data-duration="0.5" data-track-index="29" data-volume="0.9"></audio>
+
+      <!-- Audio: Scene 6 result -->
+      <audio data-hf-id="hf-xqg0" id="sfx-result" src="assets/sfx/interface/drop_001.ogg" data-start="15.5" data-duration="0.11" data-track-index="30" data-volume="0.55"></audio>
+
+      <!-- Audio: Scene 7 outro -->
+      <audio data-hf-id="hf-gqa0" id="sfx-outro" src="assets/sfx/impact/impactBell_heavy_000.ogg" data-start="17.9" data-duration="1.48" data-track-index="31" data-volume="0.8"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Global scene start offsets
+      const S1 = 0,
+        S2 = 2.6,
+        S3 = 5.6,
+        S4 = 8.6,
+        S5 = 12.2,
+        S6 = 15.4,
+        S7 = 17.8;
+
+      /* ---------------- Scene 1: Hook ---------------- */
+      tl.fromTo("#hw1", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power4.out" }, S1 + 0.0);
+      tl.set("#hw1", { opacity: 0 }, S1 + 0.85);
+      tl.set("#hookBg", { backgroundColor: "#deda6a" }, S1 + 0.85);
+      tl.fromTo("#hw2", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power4.out" }, S1 + 0.85);
+      tl.set("#hw2", { opacity: 0 }, S1 + 1.7);
+      tl.set("#hookBg", { backgroundColor: "#282e3f" }, S1 + 1.7);
+      tl.fromTo("#hw3", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power4.out" }, S1 + 1.7);
+
+      /* ---------------- Scene 2: Fetch ---------------- */
+      tl.fromTo("#job1", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.28, ease: "power4.out" }, S2 + 0.15);
+      tl.fromTo("#job2", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.28, ease: "power4.out" }, S2 + 0.55);
+      tl.fromTo("#job3", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.28, ease: "power4.out" }, S2 + 0.95);
+
+      const fetchDriver = { v: 0 };
+      const fetchEl = document.getElementById("fetchCount");
+      tl.to(
+        fetchDriver,
+        {
+          v: 247,
+          duration: 1.6,
+          ease: "power1.out",
+          onUpdate: () => {
+            fetchEl.textContent = Math.round(fetchDriver.v).toString();
+          },
+        },
+        S2 + 0.2,
+      );
+
+      /* ---------------- Scene 3: Apply ---------------- */
+      tl.fromTo("#applyCard", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out" }, S3 + 0.0);
+      tl.fromTo("#applyAnswer", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.18, ease: "power3.out" }, S3 + 0.35);
+      tl.fromTo("#applyBadge", { opacity: 0, scale: 0 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power3.out" }, S3 + 0.6);
+      tl.to("#applyApprove", { scale: 0.94, duration: 0.08, ease: "power2.out" }, S3 + 1.4);
+      tl.to("#applyApprove", { scale: 1, duration: 0.14, ease: "power2.out" }, S3 + 1.48);
+      tl.fromTo("#applyRipple", { opacity: 0.35, scale: 1 }, { opacity: 0, scale: 1.7, duration: 0.4, ease: "power2.out" }, S3 + 1.4);
+
+      /* ---------------- Scene 4: Refer ---------------- */
+      tl.fromTo("#postCard", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power3.out" }, S4 + 0.0);
+      tl.fromTo("#highlightSweep", { scaleX: 0 }, { scaleX: 1, duration: 0.32, ease: "power2.out" }, S4 + 0.5);
+      tl.set("#postCard", { opacity: 0 }, S4 + 1.0);
+      tl.set("#cascadeStage", { opacity: 1 }, S4 + 1.0);
+      tl.fromTo("#cl1", { opacity: 0, scale: 1.35, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.28, ease: "power4.out" }, S4 + 1.1);
+      tl.fromTo("#cl2", { opacity: 0, x: -260 }, { opacity: 1, x: 0, duration: 0.26, ease: "expo.out" }, S4 + 1.75);
+      tl.fromTo("#cl3", { opacity: 0, y: 60, rotation: 5 }, { opacity: 1, y: 0, rotation: 0, duration: 0.3, ease: "circ.out" }, S4 + 2.4);
+
+      /* ---------------- Scene 5: Payoff ---------------- */
+      tl.fromTo("#pl1", { opacity: 0, scale: 1.35, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.3, ease: "power4.out" }, S5 + 0.0);
+      tl.fromTo("#pl2", { opacity: 0, x: -260 }, { opacity: 1, x: 0, duration: 0.28, ease: "expo.out" }, S5 + 1.05);
+      tl.fromTo("#pl3", { opacity: 0, y: 60, rotation: 5 }, { opacity: 1, y: 0, rotation: 0, duration: 0.32, ease: "circ.out" }, S5 + 2.1);
+
+      /* ---------------- Scene 6: Result ---------------- */
+      function countUp(id, target, start, dur) {
+        const driver = { v: 0 };
+        const el = document.getElementById(id);
+        tl.to(
+          driver,
+          {
+            v: target,
+            duration: dur,
+            ease: "power1.out",
+            onUpdate: () => {
+              el.textContent = Math.round(driver.v).toLocaleString();
+            },
+          },
+          start,
+        );
+      }
+      countUp("r1", 1240, S6 + 0.0, 1.3);
+      countUp("r2", 380, S6 + 0.1, 1.3);
+      countUp("r3", 96, S6 + 0.2, 1.3);
+
+      /* ---------------- Scene 7: Outro ---------------- */
+      tl.fromTo("#outroLogo", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.32, ease: "power3.out" }, S7 + 0.1);
+      tl.fromTo("#outroUnderline", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power2.out" }, S7 + 0.45);
+      tl.fromTo("#outroTagline", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, S7 + 0.9);
+
+      /* ---------------- Music fade-out ---------------- */
+      tl.fromTo("#bgm", { volume: 0.35 }, { volume: 0, duration: 1, ease: "power1.in" }, 20.0);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+FETCH. APPLY. REFER. JobsConfirmed runs all three on cron — scraping LinkedIn/Indeed/InstaHyre, drafting Easy Apply answers with a local LLM, and firing the Connect→Follow→Message referral cascade — faster than any placement team could by hand.

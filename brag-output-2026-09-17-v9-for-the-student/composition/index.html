@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1080, height=1920">
+    <title>JobsConfirmed — For the Student</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com">
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #282e3f;
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Mulish", sans-serif;
+        color: #ffffff;
+      }
+      .clip {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      /* ---------- Scene 1 : 11:47 PM ---------- */
+      #scene1 {
+        background: #282e3f;
+      }
+      .s1-glow {
+        position: absolute;
+        top: 46%;
+        left: 50%;
+        width: 900px;
+        height: 900px;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(circle, rgba(222, 218, 106, 0.16) 0%, rgba(40, 46, 63, 0) 62%);
+        border-radius: 50%;
+      }
+      .s1-text {
+        position: relative;
+        text-align: center;
+        padding: 0 90px;
+      }
+      .s1-time {
+        font-size: 78px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: #ffffff;
+      }
+      .s1-sub {
+        margin-top: 18px;
+        font-size: 44px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.72);
+      }
+
+      /* ---------- Scene 2 : the same message, again ---------- */
+      #scene2 {
+        background: #282e3f;
+      }
+      .msg-wrap {
+        position: relative;
+        width: 860px;
+        height: 1000px;
+      }
+      .msg-bubble {
+        position: absolute;
+        width: 780px;
+        left: 40px;
+        background: #f4f4f8;
+        color: #1a1f2e;
+        border-radius: 22px;
+        padding: 26px 32px;
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.35;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      }
+      .msg-bubble.b1 { top: 40px; }
+      .msg-bubble.b2 { top: 210px; left: 68px; }
+      .msg-bubble.b3 { top: 380px; left: 20px; }
+      .msg-bubble.b4 { top: 550px; left: 76px; }
+      .msg-bubble.b5 { top: 720px; left: 30px; }
+      .strike-line {
+        position: absolute;
+        top: 470px;
+        left: -40px;
+        width: 960px;
+        height: 14px;
+        background: #deda6a;
+        border-radius: 8px;
+        transform: rotate(-7deg) scaleX(0);
+        transform-origin: left center;
+      }
+
+      /* ---------- Scene 3 : the notification ---------- */
+      #scene3 {
+        background: #282e3f;
+      }
+      .notif {
+        position: absolute;
+        top: 220px;
+        left: 60px;
+        right: 60px;
+        display: flex;
+        align-items: flex-start;
+        gap: 22px;
+        background: #f4f4f8;
+        border-radius: 26px;
+        padding: 30px 32px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      }
+      .notif-icon {
+        flex: 0 0 76px;
+        width: 76px;
+        height: 76px;
+        border-radius: 18px;
+        background: #282e3f;
+        color: #deda6a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 28px;
+        letter-spacing: -0.02em;
+      }
+      .notif-body {
+        flex: 1;
+        color: #1a1f2e;
+      }
+      .notif-title {
+        font-size: 30px;
+        font-weight: 800;
+      }
+      .notif-text {
+        margin-top: 8px;
+        font-size: 27px;
+        font-weight: 600;
+        color: #3a4256;
+        line-height: 1.35;
+      }
+
+      /* ---------- Scene 4 : the tiles ---------- */
+      #scene4 {
+        background: #ebecf2;
+      }
+      .tiles-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 28px;
+        width: 860px;
+      }
+      .tile {
+        background: #ffffff;
+        border: 3px solid #d9dbe5;
+        border-radius: 22px;
+        padding: 40px 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .tile-label {
+        font-size: 26px;
+        font-weight: 700;
+        color: #5b6479;
+      }
+      .tile-value {
+        font-size: 64px;
+        font-weight: 800;
+        color: #1a1f2e;
+        font-variant-numeric: tabular-nums;
+      }
+      .tile.today {
+        border-color: #d9dbe5;
+      }
+      .tile.today.active {
+        border-color: #282e3f;
+        box-shadow: 0 0 0 4px rgba(40, 46, 63, 0.12);
+      }
+      .tile.today .tile-value {
+        color: #282e3f;
+      }
+
+      /* ---------- Scene 5 : outro ---------- */
+      #scene5 {
+        background: #282e3f;
+      }
+      .logo-lockup {
+        text-align: center;
+      }
+      .logo-word {
+        font-size: 92px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+      }
+      .logo-underline {
+        width: 220px;
+        height: 8px;
+        background: #deda6a;
+        border-radius: 6px;
+        margin: 22px auto 0;
+      }
+      .logo-tagline {
+        margin-top: 34px;
+        font-size: 42px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.85);
+      }
+    </style>
+  </head>
+  <body>
+    <div data-hf-id="hf-e6kv" id="root" data-composition-id="main" data-start="0" data-duration="17.5" data-width="1080" data-height="1920">
+      <!-- Scene 1 : 11:47 PM -->
+      <section data-hf-id="hf-ciki" id="scene1" class="clip" data-start="0" data-duration="3" data-track-index="0">
+        <div data-hf-id="hf-4lxa" class="s1-glow"></div>
+        <div data-hf-id="hf-tsls" class="s1-text">
+          <div data-hf-id="hf-x71w" class="s1-time" id="s1-time">11:47 PM.</div>
+          <div data-hf-id="hf-pjtp" class="s1-sub" id="s1-sub">Still on LinkedIn.</div>
+        </div>
+      </section>
+
+      <!-- Scene 2 : the same message, again -->
+      <section data-hf-id="hf-4hnk" id="scene2" class="clip" data-start="3" data-duration="3" data-track-index="0">
+        <div data-hf-id="hf-fcy6" class="msg-wrap" id="msg-wrap">
+          <div data-hf-id="hf-ta78" class="msg-bubble b1" id="b1">Hi, I'm interested in opportunities at your company…</div>
+          <div data-hf-id="hf-ey1c" class="msg-bubble b2" id="b2">Hi, I'm interested in opportunities at your company…</div>
+          <div data-hf-id="hf-vx34" class="msg-bubble b3" id="b3">Hi, I'm interested in opportunities at your company…</div>
+          <div data-hf-id="hf-m8ek" class="msg-bubble b4" id="b4">Hi, I'm interested in opportunities at your company…</div>
+          <div data-hf-id="hf-ffzw" class="msg-bubble b5" id="b5">Hi, I'm interested in opportunities at your company…</div>
+          <div data-hf-id="hf-ymgc" class="strike-line" id="strike-line"></div>
+        </div>
+      </section>
+
+      <!-- Scene 3 : the notification -->
+      <section data-hf-id="hf-ig4t" id="scene3" class="clip" data-start="6" data-duration="3.5" data-track-index="0">
+        <div data-hf-id="hf-youi" class="notif" id="notif">
+          <div data-hf-id="hf-5lmn" class="notif-icon">JC</div>
+          <div data-hf-id="hf-29en" class="notif-body">
+            <div data-hf-id="hf-ukt8" class="notif-title">JobsConfirmed</div>
+            <div data-hf-id="hf-0rau" class="notif-text">3 new matches for ‘Frontend Developer’.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4 : the tiles -->
+      <section data-hf-id="hf-7sa2" id="scene4" class="clip" data-start="9.5" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-ftd6" class="tiles-grid" id="tiles-grid">
+          <div data-hf-id="hf-nru5" class="tile" id="tile-linkedin">
+            <div data-hf-id="hf-ll9f" class="tile-label">LinkedIn</div>
+            <div data-hf-id="hf-x58r" class="tile-value">12</div>
+          </div>
+          <div data-hf-id="hf-bkts" class="tile" id="tile-indeed">
+            <div data-hf-id="hf-tmcs" class="tile-label">Indeed</div>
+            <div data-hf-id="hf-vjfr" class="tile-value">5</div>
+          </div>
+          <div data-hf-id="hf-lfam" class="tile" id="tile-instahyre">
+            <div data-hf-id="hf-pszq" class="tile-label">InstaHyre</div>
+            <div data-hf-id="hf-wc1t" class="tile-value">3</div>
+          </div>
+          <div data-hf-id="hf-m8ql" class="tile today" id="tile-today">
+            <div data-hf-id="hf-pn16" class="tile-label">Today</div>
+            <div data-hf-id="hf-0pf4" class="tile-value">8</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 5 : outro -->
+      <section data-hf-id="hf-y8k4" id="scene5" class="clip" data-start="13.5" data-duration="4" data-track-index="0">
+        <div data-hf-id="hf-cebo" class="logo-lockup">
+          <div data-hf-id="hf-l1ib" class="logo-word" id="logo-word">JobsConfirmed</div>
+          <div data-hf-id="hf-a6r6" class="logo-underline" id="logo-underline"></div>
+          <div data-hf-id="hf-z278" class="logo-tagline" id="logo-tagline">Check once a day.</div>
+        </div>
+      </section>
+
+      <!-- Audio: music bed -->
+      <audio data-hf-id="hf-ycmb" id="music" data-start="0" data-duration="17.5" data-track-index="10" data-volume="0.33" src="assets/music/happy-beats-business-moves-vol-10-by-ende-dot-app.mp3"></audio>
+
+      <!-- Audio: scene 2 duplicating-message ticks (randomized keypress set) -->
+      <audio data-hf-id="hf-zqqu" id="sfx-tick-1" data-start="3.15" data-duration="0.25" data-track-index="11" data-volume="0.55" src="assets/sfx/keyboard/keypress-001.wav"></audio>
+      <audio data-hf-id="hf-6vcc" id="sfx-tick-2" data-start="3.45" data-duration="0.25" data-track-index="12" data-volume="0.55" src="assets/sfx/keyboard/keypress-002.wav"></audio>
+      <audio data-hf-id="hf-pyvx" id="sfx-tick-3" data-start="3.75" data-duration="0.25" data-track-index="13" data-volume="0.58" src="assets/sfx/keyboard/keypress-003.wav"></audio>
+      <audio data-hf-id="hf-hjql" id="sfx-tick-4" data-start="4.05" data-duration="0.25" data-track-index="14" data-volume="0.6" src="assets/sfx/keyboard/keypress-004.wav"></audio>
+      <audio data-hf-id="hf-wshz" id="sfx-tick-5" data-start="4.35" data-duration="0.25" data-track-index="15" data-volume="0.62" src="assets/sfx/keyboard/keypress-005.wav"></audio>
+
+      <!-- Audio: scene 2 dismissal swipe -->
+      <audio data-hf-id="hf-0g8w" id="sfx-swipe" data-start="5.0" data-duration="0.617664" data-track-index="16" data-volume="0.6" src="assets/sfx/interface/switch_001.ogg"></audio>
+
+      <!-- Audio: scene 3 notification chime -->
+      <audio data-hf-id="hf-2ej3" id="sfx-notif" data-start="6.15" data-duration="0.653605" data-track-index="17" data-volume="0.75" src="assets/sfx/impact/impactBell_heavy_003.ogg"></audio>
+
+      <!-- Audio: scene 4 "Today" tile activation -->
+      <audio data-hf-id="hf-6sqr" id="sfx-tile-click" data-start="11.5" data-duration="0.010023" data-track-index="18" data-volume="0.7" src="assets/sfx/interface/click_002.ogg"></audio>
+
+      <!-- Audio: scene 5 outro -->
+      <audio data-hf-id="hf-nsho" id="sfx-outro" data-start="13.6" data-duration="0.122834" data-track-index="19" data-volume="0.7" src="assets/sfx/interface/bong_001.ogg"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // ---------- Scene 1 : 11:47 PM (0 - 3) ----------
+      tl.fromTo("#s1-time", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.15);
+      tl.fromTo("#s1-sub", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55, ease: "power2.out" }, 0.55);
+
+      // ---------- Scene 2 : the same message, again (3 - 6) ----------
+      const bubbleIds = ["#b1", "#b2", "#b3", "#b4", "#b5"];
+      bubbleIds.forEach((id, i) => {
+        tl.fromTo(
+          id,
+          { opacity: 0, scale: 0.85, y: -10 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.22, ease: "back.out(1.6)" },
+          3.15 + i * 0.3
+        );
+      });
+      // cross-out strike + pile dismissal
+      tl.to("#strike-line", { scaleX: 1, duration: 0.28, ease: "power3.out" }, 5.0);
+      tl.to(
+        "#msg-wrap",
+        { opacity: 0, y: -40, duration: 0.45, ease: "power2.in" },
+        5.35
+      );
+
+      // ---------- Scene 3 : the notification (6 - 9.5) ----------
+      tl.fromTo(
+        "#notif",
+        { opacity: 0, y: -140 },
+        { opacity: 1, y: 0, duration: 0.55, ease: "back.out(1.4)" },
+        6.15
+      );
+
+      // ---------- Scene 4 : the tiles (9.5 - 13.5) ----------
+      tl.fromTo(
+        "#tiles-grid",
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        9.7
+      );
+      tl.to(
+        "#tile-today",
+        {
+          borderColor: "#282e3f",
+          boxShadow: "0 0 0 4px rgba(40,46,63,0.12)",
+          duration: 0.25,
+          ease: "power2.out",
+        },
+        11.5
+      );
+
+      // ---------- Scene 5 : outro (13.5 - 17.5) ----------
+      tl.fromTo("#logo-word", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 13.7);
+      tl.fromTo("#logo-underline", { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power2.out" }, 14.1);
+      tl.fromTo("#logo-tagline", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 14.4);
+
+      // ---------- Music volume shape: comfortable from frame 1, small lift at the notification, fade out at the end ----------
+      tl.set("#music", { volume: 0.33 }, 0);
+      tl.to("#music", { volume: 0.4, duration: 0.3, ease: "power1.inOut" }, 6.0);
+      tl.to("#music", { volume: 0.33, duration: 0.3, ease: "power1.inOut" }, 6.3);
+      tl.to("#music", { volume: 0.0, duration: 1.0, ease: "power1.in" }, 16.5);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
