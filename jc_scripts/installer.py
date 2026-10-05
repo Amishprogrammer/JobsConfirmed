@@ -1,11 +1,12 @@
 import subprocess
+import sys
 import time
 from jc_scripts.core.logger import log
 
 def install_package(pkg):
     try:
         result = subprocess.run(
-            ['pip', 'install', pkg],
+            [sys.executable, "-m", "pip", "install", pkg],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE
@@ -53,4 +54,5 @@ def install_requirements(file_path):
         log.error(f" - {f}: {err.splitlines()[0] if err else 'Unknown error'}")
 
 # Replace with the actual path if necessary
-install_requirements('jc_scripts\\requirements.txt')
+# install_requirements('jc_scripts\\requirements.txt') # for windows
+install_requirements('jc_scripts/requirements.txt') # for macOS/Linux
