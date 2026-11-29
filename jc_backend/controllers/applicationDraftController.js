@@ -46,13 +46,17 @@ exports.listDrafts = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const query = { student: studentId };
-    if (req.query.status) {
+    if (req.query.status && req.query.status !== "all") {
       query.status = req.query.status;
-    } else if (req.query.batch_id) {
+    } else if (!req.query.status && req.query.batch_id) {
       query.batch_id = req.query.batch_id;
-    } else {
+    } else if (!req.query.status) {
       query.status = { $in: DEFAULT_QUEUE_STATUSES };
     }
+    // status=all intentionally leaves query.status unset — needed by a
+    // client (e.g. the desktop sidecar) that wants every previously
+    // drafted job id, regardless of status, to avoid re-drafting one it
+    // already has a record for.
 
     const [drafts, total] = await Promise.all([
       ApplicationDraft.find(query)

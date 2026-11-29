@@ -11,12 +11,15 @@ before returning it — for select/radio fields the answer MUST be one of
 Caching is job-scoped (job_id is part of the cache key) because the same
 generic question ("do you have a valid driver's license?") recurs verbatim
 across many jobs, but job-specific answers ("why do you want to work here?")
-must never leak across jobs. The cache lives in its own Mongo collection
-(`llm_draft_cache`) written directly by Python — it's an internal memoization
-aid, not something the Node backend or frontend ever reads.
+must never leak across jobs. The cache lives in a local JSON-file-per-key store under
+jc_scripts.core.platform_paths.llm_draft_cache_dir() -- it's an internal,
+per-machine memoization aid, not something the Node backend or frontend
+ever reads (this used to be a shared Mongo collection; moving it local
+drops a MONGO_URI dependency the client-side apply engine has no business
+holding, with no externally-visible behavior change).
 
-CLI usage (standalone, no Mongo/Selenium needed — just tests Ollama
-connectivity and the output-validation contract):
+CLI usage (standalone, no Selenium needed — just tests Ollama connectivity
+and the output-validation contract):
     python -m jc_scripts.core.linkedin.apply.llm_drafter
 """
 
@@ -28,8 +31,8 @@ import re
 import requests
 from rapidfuzz import process as fuzzy_process
 
-from jc_scripts.core.db import get_jc_collection
 from jc_scripts.core.logger import log
+from jc_scripts.core.platform_paths import llm_draft_cache_dir
 
 OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4:e4b")
@@ -110,21 +113,28 @@ def _cache_key(job_id: str, question_text: str, field_type: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _cache_collection():
-    return get_jc_collection("jobsconfirmed", "llm_draft_cache")
+def _cache_path(cache_key: str) -> str:
+    return os.path.join(llm_draft_cache_dir(), f"{cache_key}.json")
 
 
 def _get_cached(cache_key: str):
-    doc = _cache_collection().find_one({"cache_key": cache_key})
-    return doc["result"] if doc else None
+    path = _cache_path(cache_key)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        log.warning(f"LLM draft cache read failed for {cache_key} ({e}); re-drafting")
+        return None
 
 
 def _set_cached(cache_key: str, result: dict):
-    _cache_collection().update_one(
-        {"cache_key": cache_key},
-        {"$set": {"cache_key": cache_key, "result": result}},
-        upsert=True,
-    )
+    try:
+        with open(_cache_path(cache_key), "w", encoding="utf-8") as f:
+            json.dump(result, f)
+    except OSError as e:
+        log.warning(f"LLM draft cache write failed for {cache_key} ({e}); continuing uncached")
 
 
 def _format_applicant_profile(applicant_profile: dict, question_text: str) -> str:

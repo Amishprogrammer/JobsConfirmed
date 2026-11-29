@@ -697,7 +697,7 @@ def close_via_save(driver, recorder=None):
         _snap(recorder, "closed_via_save")
 
 
-def walk_job(driver, job_doc: dict, student_id: str, applicant_profile: dict, resumes: list, recorder=None) -> dict:
+def walk_job(driver, job_doc: dict, student_id: str, applicant_profile: dict, resumes: list, recorder=None, api_client=None) -> dict:
     """Returns {"status": "drafted"|"skipped"|"failed", "answers": [...],
     "error": str, "debug_run_id": str}. Never clicks Submit/Review."""
     job_id = str(job_doc["_id"])
@@ -755,7 +755,7 @@ def walk_job(driver, job_doc: dict, student_id: str, applicant_profile: dict, re
             from jc_scripts.core.linkedin.apply.external_ats_walker import walk_external_application
 
             description = job_description_fetcher.fetch_job_description(driver)
-            job_description_fetcher.cache_job_description(job_id, description)
+            job_description_fetcher.cache_job_description(api_client, job_doc, description)
             chosen_resume = resume_selector.select_resume(job_doc.get("job_title", ""), description, resumes)
             ext_result = walk_external_application(
                 driver, job_id, description, chosen_resume.get("resume_text", ""), applicant_profile, recorder
@@ -781,7 +781,7 @@ def walk_job(driver, job_doc: dict, student_id: str, applicant_profile: dict, re
 
         # Modal is open — now safe to spend time fetching description/resume.
         description = job_description_fetcher.fetch_job_description(driver)
-        job_description_fetcher.cache_job_description(job_id, description)
+        job_description_fetcher.cache_job_description(api_client, job_doc, description)
         chosen_resume = resume_selector.select_resume(job_doc.get("job_title", ""), description, resumes)
         resume_text = chosen_resume.get("resume_text", "")
 

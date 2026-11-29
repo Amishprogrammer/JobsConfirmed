@@ -1,65 +1,81 @@
 """
-Extract text from a student's uploaded resume and cache it on the Student doc
-(`resume_text` / `resume_text_extracted_at` / `resume_text_source_url`).
+Extract text from a student's uploaded resume(s), cached LOCALLY on the
+student's own machine — the client-side counterpart of the original
+backend-batch-job version of this module.
 
-`Student.resume_url` (set by the frontend upload flow, see
-jc_backend/controllers/fileController.js:35) is actually a proxy link of the
-shape `<BASE_URL>/api/files/get-file/<documentId>`, not a direct object-store
-URL. Rather than round-tripping through that authenticated HTTP endpoint from
-a backend batch job, we parse the document id back out, look the Document up
-directly in Mongo for its {key, storageBucket, mimeType}, and fetch the bytes
-straight from MinIO via boto3 (same MINIO_* env vars jc_backend's
-uploadService.js uses).
+Previously this queried Mongo directly for the Student/ApplicantProfile
+doc and the Document's {key, storageBucket, mimeType}, then pulled bytes
+straight out of MinIO via boto3 (same MINIO_* env vars jc_backend's
+uploadService.js uses) — a shortcut that only makes sense for a trusted
+backend batch job. A desktop client has no business holding MONGO_URI or
+MINIO_* service credentials at all (see the desktop-app plan's client API
+surface principle), so this version instead:
 
-CLI usage (from repo root, with MONGODB_URI/MONGODB_USER/MONGODB_PW and
-MINIO_* exported — e.g. `source jc_backend/.env` first):
-    python -m jc_scripts.core.linkedin.apply.resume_extractor --student-id <id>
+  - Fetches resume bytes through ApiClient.fetch_resume_bytes(), which
+    calls the backend's existing authenticated file proxy
+    (GET /api/files/get-file/:id) with this student's own bearer token --
+    the same route the web app's browser already uses to view an uploaded
+    resume, just called from Python instead of a <a href>.
+  - Caches extracted text to a local file under
+    jc_scripts.core.platform_paths.resume_cache_dir(), keyed by the
+    resume's document id, instead of writing it back onto the shared
+    Student/ApplicantProfile record in Mongo. The extracted text is a
+    local performance cache for this machine's own llm_drafter run, not
+    state other devices or admins need to see.
+
+CLI usage (from repo root):
+    python -m jc_scripts.core.linkedin.apply.resume_extractor \\
+        --email you@example.com --password 'yourpassword'
+    python -m jc_scripts.core.linkedin.apply.resume_extractor \\
+        --token <jwt> --profile-resumes
 """
 
 import argparse
+import getpass
+import json
 import os
 import re
 from datetime import datetime, timezone
 from io import BytesIO
 
-import boto3
 import pdfplumber
-from bson import ObjectId
 
-from jc_scripts.core.db import get_jc_collection
 from jc_scripts.core.logger import log
+from jc_scripts.core.platform_paths import resume_cache_dir
+from jc_scripts.service.api_client import ApiClient, ApiError
 
 _DOCUMENT_ID_RE = re.compile(r"/api/files/get-file/([0-9a-fA-F]{24})")
 
 
-def _s3_client():
-    return boto3.client(
-        "s3",
-        endpoint_url=os.environ.get("MINIO_ENDPOINT", "http://localhost:9000"),
-        aws_access_key_id=os.environ.get("MINIO_ACCESS_KEY"),
-        aws_secret_access_key=os.environ.get("MINIO_SECRET_KEY"),
-    )
-
-
 def _document_id_from_resume_url(resume_url: str):
     match = _DOCUMENT_ID_RE.search(resume_url)
-    return match.group(1) if match else None
+    return match.group(1) if match else resume_url.rstrip("/").split("/")[-1]
 
 
-def _fetch_resume_bytes(resume_url: str):
-    """Returns (bytes, mimeType) for the resume behind a resume_url proxy link."""
-    doc_id = _document_id_from_resume_url(resume_url)
-    if not doc_id:
-        raise ValueError(f"Could not parse a document id out of resume_url: {resume_url}")
+def _cache_path(document_id: str) -> str:
+    return os.path.join(resume_cache_dir(), f"{document_id}.json")
 
-    documents = get_jc_collection("jobsconfirmed", "documents")
-    doc = documents.find_one({"_id": ObjectId(doc_id)})
-    if not doc:
-        raise ValueError(f"No Document found for id {doc_id}")
 
-    s3 = _s3_client()
-    obj = s3.get_object(Bucket=doc["storageBucket"], Key=doc["key"])
-    return obj["Body"].read(), doc.get("mimeType", "")
+def _read_cache(document_id: str):
+    path = _cache_path(document_id)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        log.warning(f"Resume cache read failed for {document_id} ({e}); re-extracting")
+        return None
+
+
+def _write_cache(document_id: str, resume_url: str, text: str):
+    payload = {
+        "resume_url": resume_url,
+        "text": text,
+        "extracted_at": datetime.now(timezone.utc).isoformat(),
+    }
+    with open(_cache_path(document_id), "w", encoding="utf-8") as f:
+        json.dump(payload, f)
 
 
 def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
@@ -72,92 +88,62 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
     return "\n".join(text_parts).strip()
 
 
-def extract_and_cache(student_id: str, force: bool = False) -> str:
-    students = get_jc_collection("jobsconfirmed", "students")
-    student = students.find_one({"_id": ObjectId(student_id)})
-    if not student:
-        raise ValueError(f"No Student found for id {student_id}")
+def _extract_one(client: ApiClient, resume_url: str, force: bool) -> str:
+    document_id = _document_id_from_resume_url(resume_url)
 
-    resume_url = student.get("resume_url") or ""
-    if not resume_url:
-        raise ValueError(f"Student {student_id} has no resume_url set")
+    if not force:
+        cached = _read_cache(document_id)
+        if cached and cached.get("resume_url") == resume_url:
+            log.info(f"Resume text already cached locally for document {document_id}, skipping extraction")
+            return cached["text"]
 
-    already_current = (
-        not force
-        and student.get("resume_text")
-        and student.get("resume_text_source_url") == resume_url
-    )
-    if already_current:
-        log.info(f"Resume text already current for student {student_id}, skipping extraction")
-        return student["resume_text"]
-
-    pdf_bytes, mime_type = _fetch_resume_bytes(resume_url)
-    if "pdf" not in (mime_type or "").lower():
-        raise ValueError(
-            f"Resume for student {student_id} is not a PDF (mimeType={mime_type!r}); "
-            "only PDF extraction is supported today, re-upload as PDF."
-        )
-
+    pdf_bytes = client.fetch_resume_bytes(resume_url)
     text = extract_text_from_pdf_bytes(pdf_bytes)
-
-    students.update_one(
-        {"_id": ObjectId(student_id)},
-        {
-            "$set": {
-                "resume_text": text,
-                "resume_text_extracted_at": datetime.now(timezone.utc),
-                "resume_text_source_url": resume_url,
-            }
-        },
-    )
-    log.info(f"Extracted {len(text)} chars of resume text for student {student_id}")
+    _write_cache(document_id, resume_url, text)
+    log.info(f"Extracted {len(text)} chars of resume text (document {document_id})")
     return text
 
 
-def extract_and_cache_profile_resumes(student_id: str, force: bool = False) -> list:
-    """Extract text for every resume registered on ApplicantProfile.resumes[]
-    (the job-category-matched resume set — see resume_selector.py), caching
-    each one's text back onto its own array element."""
-    profiles = get_jc_collection("jobsconfirmed", "applicantprofiles")
-    profile = profiles.find_one({"student": ObjectId(student_id)})
-    if not profile:
-        raise ValueError(f"No ApplicantProfile for student {student_id}")
+def extract_and_cache(client: ApiClient, force: bool = False) -> str:
+    """Extracts text for the logged-in student's single Student.resume_url
+    (the simple/legacy upload slot) and caches it locally."""
+    profile = client.get_student_profile()
+    student = profile.get("student") or {}
+    resume_url = student.get("resume_url") or ""
+    if not resume_url:
+        raise ValueError("This student has no resume_url set")
+    return _extract_one(client, resume_url, force)
 
+
+def extract_and_cache_profile_resumes(client: ApiClient, force: bool = False) -> list:
+    """Extracts text for every resume registered on
+    ApplicantProfile.resumes[] (the job-category-matched resume set -- see
+    resume_selector.py), caching each one locally by its own document id."""
+    resp = client.get_applicant_profile()
+    profile = resp.get("data") or {}
     results = []
     for resume in profile.get("resumes", []):
-        already_current = not force and resume.get("resume_text") and resume.get("resume_text_extracted_at")
-        if already_current:
-            log.info(f"Resume '{resume['label']}' already extracted, skipping")
-            results.append({"label": resume["label"], "text": resume["resume_text"]})
+        resume_url = resume.get("resume_url")
+        if not resume_url:
+            log.warning(f"Resume '{resume.get('label')}' has no resume_url, skipping")
             continue
-
-        pdf_bytes, mime_type = _fetch_resume_bytes(resume["resume_url"])
-        if "pdf" not in (mime_type or "").lower():
-            log.warning(f"Resume '{resume['label']}' is not a PDF (mimeType={mime_type!r}), skipping")
+        try:
+            text = _extract_one(client, resume_url, force)
+        except ApiError as e:
+            log.warning(f"Could not fetch resume '{resume.get('label')}' ({e}), skipping")
             continue
-
-        text = extract_text_from_pdf_bytes(pdf_bytes)
-        profiles.update_one(
-            {"_id": profile["_id"], "resumes._id": resume["_id"]},
-            {
-                "$set": {
-                    "resumes.$.resume_text": text,
-                    "resumes.$.resume_text_extracted_at": datetime.now(timezone.utc),
-                }
-            },
-        )
-        log.info(f"Extracted {len(text)} chars for resume '{resume['label']}'")
-        results.append({"label": resume["label"], "text": text})
-
+        results.append({"label": resume.get("label"), "text": text})
     return results
 
 
 def _parse_args():
     parser = argparse.ArgumentParser(
-        description="Extract resume text for a student and cache it on the Student doc "
-        "(or, with --profile-resumes, on every ApplicantProfile.resumes[] entry)."
+        description="Extract resume text for the logged-in student and cache it locally "
+        "(or, with --profile-resumes, every ApplicantProfile.resumes[] entry)."
     )
-    parser.add_argument("--student-id", required=True, help="Mongo _id of the Student document")
+    parser.add_argument("--token", help="Bearer JWT — skips --email/--password login")
+    parser.add_argument("--email", help="Student login email (used with --password if --token is not given)")
+    parser.add_argument("--password", help="Student login password (prompted if omitted and --email is given)")
     parser.add_argument("--force", action="store_true", help="Re-extract even if cached text is current")
     parser.add_argument(
         "--profile-resumes",
@@ -167,15 +153,25 @@ def _parse_args():
     return parser.parse_args()
 
 
+def _client_from_args(args) -> ApiClient:
+    if args.token:
+        return ApiClient(token=args.token)
+    if args.email:
+        password = args.password or getpass.getpass("Password: ")
+        return ApiClient.login(args.email, password)
+    return ApiClient()  # falls back to JC_API_TOKEN env var
+
+
 if __name__ == "__main__":
     args = _parse_args()
+    api_client = _client_from_args(args)
     if args.profile_resumes:
-        results = extract_and_cache_profile_resumes(args.student_id, force=args.force)
-        for r in results:
+        extracted = extract_and_cache_profile_resumes(api_client, force=args.force)
+        for r in extracted:
             print(f"--- {r['label']}: {len(r['text'])} chars ---")
             print(r["text"][:500])
             print()
     else:
-        result = extract_and_cache(args.student_id, force=args.force)
+        result = extract_and_cache(api_client, force=args.force)
         print(f"--- extracted {len(result)} chars ---")
         print(result[:2000])

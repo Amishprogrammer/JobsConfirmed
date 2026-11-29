@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Defense in depth on top of contextIsolation/sandbox in main.js: this
+       page loads nothing from the network — no remote scripts, styles, or
+       images — so a strict CSP costs nothing and blocks a whole class of
+       injection bugs by default. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'none';" />
+  <title>JobsConfirmed</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>JobsConfirmed <span class="phase-tag">Desktop — Phase 0 shell</span></h1>
+  </header>
+
+  <main>
+    <section class="card" id="status-card">
+      <h2>Backend connection</h2>
+      <p><span id="status-dot" class="dot dot-unknown"></span><span id="status-text">Checking…</span></p>
+    </section>
+
+    <section class="card" id="login-card">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>
+          Email
+          <input type="email" id="email" required autocomplete="username" />
+        </label>
+        <label>
+          Password
+          <input type="password" id="password" required autocomplete="current-password" />
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="login-result"></p>
+    </section>
+
+    <section class="card" id="session-card" hidden>
+      <h2>Session</h2>
+      <dl id="session-details"></dl>
+    </section>
+
+    <section class="card card-disabled" id="automation-card">
+      <h2>Automation</h2>
+      <p>
+        Not built yet. The client-side automation sidecar (job aggregation,
+        referral discovery, Connect/Follow/Message outreach, gemma4 auto-apply)
+        is a separate, larger phase — see the desktop-app plan's
+        "Phased rollout" section. This shell only proves out secure login
+        and the runtime-config fetch it depends on.
+      </p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

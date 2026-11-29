@@ -17,6 +17,8 @@ Env-var overrides (set any of these to skip detection):
     JC_PROJECT_ROOT          — explicit project root (defaults to repo root)
     JC_COOKIES_DIR           — overrides cookies dir
     JC_REPORTS_DIR           — overrides reports dir
+    JC_RESUME_CACHE_DIR      — overrides local resume-text cache dir
+    JC_LLM_DRAFT_CACHE_DIR   — overrides local LLM-draft memoization cache dir
 """
 
 import os
@@ -63,9 +65,48 @@ def reports_dir() -> str:
     return path
 
 
+@lru_cache(maxsize=1)
+def resume_cache_dir() -> str:
+    """Local cache of extracted resume text, keyed by document id (see
+    resume_extractor.py). This is a client-side performance cache only --
+    the desktop app fetches resume bytes fresh from the backend's
+    authenticated file proxy every time and re-parses them into this cache
+    rather than syncing extracted text back to any shared/central record."""
+    override = os.environ.get("JC_RESUME_CACHE_DIR")
+    path = override if override else os.path.join(jc_scripts_dir(), "core", "resume_cache")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+@lru_cache(maxsize=1)
+def llm_draft_cache_dir() -> str:
+    """Local memoization cache for llm_drafter.py's draft_answer() --
+    previously a shared Mongo collection (llm_draft_cache) written
+    directly by Python; that module's own docstring already called it "an
+    internal memoization aid, not something the Node backend or frontend
+    ever reads", so moving it to a local per-machine cache changes nothing
+    externally visible while dropping one more MONGO_URI dependency from
+    the client-side apply engine."""
+    override = os.environ.get("JC_LLM_DRAFT_CACHE_DIR")
+    path = override if override else os.path.join(jc_scripts_dir(), "core", "llm_draft_cache")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def cookies_file(profile_id) -> str:
     """Full path to the cookie pickle for an admin profile."""
     return os.path.join(cookies_dir(), f"linkedin_cookies{profile_id}.pkl")
+
+
+def local_profile_id(student_email: str) -> str:
+    """Filesystem-safe cookie-file key for one student's own local
+    LinkedIn session (see browser_helpers.use_local_session /
+    capture_first_run_session) -- derived from their JobsConfirmed email
+    so it's stable across runs on the same machine, and never a shared
+    admin_profiles pool id."""
+    import re
+
+    return re.sub(r"[^a-zA-Z0-9_.-]", "_", student_email.lower())
 
 
 # ----------------------------------------------------------------------

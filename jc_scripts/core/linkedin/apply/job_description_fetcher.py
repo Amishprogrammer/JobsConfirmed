@@ -1,7 +1,11 @@
 """
 Extract a job posting's full description text from an already-loaded job
-detail page and cache it on the Job doc (`description` /
-`description_fetched_at` / `description_fetch_error`).
+detail page and cache it back onto the shared Job doc's `description`
+field, via the same POST /api/client/jobs/ingest upsert the client's own
+job-aggregation ingest already uses (it already accepts an optional
+`description` field alongside the required job identity fields -- see
+clientController.js's ingestJobs). No direct Mongo write from this
+client-side module.
 
 Deliberately NOT a standalone scan-time step (would slow down the existing
 job_scanner.py cron pipeline) — this is called by easy_apply_walker.py
@@ -22,7 +26,6 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-from jc_scripts.core.db import get_jc_collection
 from jc_scripts.core.logger import log
 
 # Tried in order; first one that resolves to non-empty text wins.
@@ -49,34 +52,45 @@ def fetch_job_description(driver, timeout: float = 15.0) -> str:
     return ""
 
 
-def cache_job_description(job_id, description: str, error: str = ""):
-    jobs = get_jc_collection("jobsconfirmed", "jobs")
-    from bson import ObjectId
+def cache_job_description(api_client, job_doc: dict, description: str, error: str = ""):
+    """job_doc needs job_link/source/job_title/company/location/time_posted
+    -- exactly the shape already passed around walk_job(), whether it came
+    from GET /api/jobs or the local adhoc-job path. A blank description is
+    still worth round-tripping (error is informational only; ingest_jobs
+    has no separate error field, so it's just logged here) -- skips a
+    write entirely if api_client is None (e.g. offline/standalone runs)."""
+    if api_client is None:
+        log.info("No api_client provided; skipping central description cache")
+        return
+    if error:
+        log.warning(f"Job {job_doc.get('_id')}: description fetch error: {error}")
+    if not description:
+        return
+    try:
+        api_client.ingest_jobs([{
+            "job_link": job_doc["job_link"],
+            "source": job_doc.get("source", "linkedin"),
+            "job_title": job_doc.get("job_title", ""),
+            "company": job_doc.get("company", "unknown"),
+            "location": job_doc.get("location", "unknown"),
+            "time_posted": job_doc.get("time_posted") or datetime.now(timezone.utc).isoformat(),
+            "description": description,
+        }])
+    except Exception as e:
+        log.warning(f"Could not cache job description centrally for {job_doc.get('job_link')}: {e}")
 
-    update = {
-        "description_fetched_at": datetime.now(timezone.utc),
-        "description_fetch_error": error,
-    }
-    if description:
-        update["description"] = description
-    jobs.update_one({"_id": ObjectId(job_id)}, {"$set": update})
 
+def fetch_and_cache(api_client, driver, job_doc: dict, force: bool = False) -> str:
+    """Standalone-usable: navigates to job_doc['job_link'] itself (for CLI
+    testing). In production, easy_apply_walker.py calls
+    fetch_job_description directly since it's already on the job page."""
+    if not force and job_doc.get("description"):
+        return job_doc["description"]
 
-def fetch_and_cache(driver, job_id, job_link: str, force: bool = False) -> str:
-    """Standalone-usable: navigates to job_link itself (for CLI testing).
-    In production, easy_apply_walker.py calls fetch_job_description directly
-    since it's already on the job page."""
-    from bson import ObjectId
-
-    jobs = get_jc_collection("jobsconfirmed", "jobs")
-    job = jobs.find_one({"_id": ObjectId(job_id)})
-    if job and not force and job.get("description"):
-        return job["description"]
-
-    driver.get(job_link)
+    driver.get(job_doc["job_link"])
     description = fetch_job_description(driver)
     error = "" if description else "description element not found"
-    cache_job_description(job_id, description, error)
+    cache_job_description(api_client, job_doc, description, error)
     return description
 
 
@@ -109,8 +123,9 @@ if __name__ == "__main__":
                 driver.add_cookie(c)
             except Exception:
                 pass
-        description = fetch_and_cache(driver, args.job_id, args.job_link, force=True)
-        print(f"--- {len(description)} chars ---")
+        job_doc = {"_id": args.job_id, "job_link": args.job_link, "source": "linkedin"}
+        description = fetch_and_cache(None, driver, job_doc, force=True)
+        print(f"--- {len(description)} chars (central cache skipped -- no api_client in this standalone test) ---")
         print(description[:1000])
     finally:
         cleanup_driver(driver)

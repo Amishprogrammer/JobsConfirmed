@@ -8,26 +8,7 @@ const { name } = require("ejs");
 const mongoose = require("mongoose");
 const JobClick = require("../models/JobClick");
 const ProfileClick = require("../models/ProfileClick");
-const LinkedInCreds = require("../models/LinkedInCreds");
 const Permission = require("../models/Permission");
-const crypto = require("crypto");
-
-// AES Decryption function
-function decryptAES(cipherBase64, ivBase64, base64Key, authTagBase64) {
-  if (!cipherBase64 || !ivBase64 || !base64Key || !authTagBase64) {
-    throw new Error("Missing one of the required AES parameters");
-  }
-  const key = Buffer.from(base64Key, "base64");
-  const iv = Buffer.from(ivBase64, "base64");
-  const cipherText = Buffer.from(cipherBase64, "base64");
-  const authTag = Buffer.from(authTagBase64, "base64");
-  
-  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-  decipher.setAuthTag(authTag);
-  let decrypted = decipher.update(cipherText);
-  decrypted = Buffer.concat([decrypted, decipher.final()]);
-  return decrypted.toString("utf8");
-}
 
 // Register a student
 exports.registerStudent = async (req, res) => {
@@ -383,94 +364,28 @@ exports.updateStudentDetails = async (req, res) => {
   }
 };
 
-exports.saveLinkedInCredentials = async (req, res) => {
-  try {
-    const { email, role } = req.user;
-    if (role !== "student") {
-      return res
-        .status(403)
-        .json({ message: "Only students can save LinkedIn credentials" });
-    }
+// DEPRECATED (2026-09-20): this pair of endpoints let a student submit
+// their LinkedIn username/password to be stored centrally (AES-encrypted
+// at rest in the LinkedInCreds collection). Nothing in the automation
+// pipeline ever actually read it back out (the decrypt step below was
+// dead/commented-out code, and no Python script queries the
+// `linkedincreds` collection) -- it was a live form collecting a real
+// credential with no consumer. That's exactly the model the desktop-app
+// pivot replaces: a student's LinkedIn session is now captured once,
+// locally, on their own machine (see
+// jc_scripts/core/linkedin/helpers/linkedin_session_setup.py /
+// capture_first_run_session) and never leaves it. Both routes are kept
+// mounted (rather than removed outright) so any stale caller gets a clear
+// answer instead of a bare 404. Previously-stored LinkedInCreds documents
+// were left in place, not deleted, pending a separate decision on that.
+const LINKEDIN_CREDENTIALS_DEPRECATION_MESSAGE =
+  "This endpoint is deprecated and no longer stores or returns LinkedIn credentials. " +
+  "LinkedIn sessions are now captured locally on the student's own machine.";
 
-    const { username, password } = req.body;
-    if (!username || !password) {
-      return res
-        .status(400)
-        .json({ message: "Username and password are required" });
-    }
-
-    // Save the LinkedIn credentials
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    const student = await Student.findOne({ user: user._id });
-
-    const creds = await LinkedInCreds.findOneAndUpdate(
-      { student: student._id },
-      { username, password },
-      { new: true, upsert: true }
-    );
-
-    // Decrypt to verify (optional)
-    // const decryptedUsername = decryptAES(
-    //   username.cipher,
-    //   username.iv,
-    //   process.env.AES_ENCRYPTION_KEY,
-    //   username.authTag
-    // );
-    // const decryptedPassword = decryptAES(
-    //   password.cipher,
-    //   password.iv,
-    //   process.env.AES_ENCRYPTION_KEY,
-    //   password.authTag
-    // );
-    // console.log("Decrypted Username:", decryptedUsername);
-    // console.log("Decrypted Password:", decryptedPassword);
-
-    res.json({
-      message: "LinkedIn credentials saved successfully",
-      updated_at: creds.updatedAt,
-    });
-  } catch (error) {
-    res
-      .status(500)
-      .json({
-        message: "Error saving LinkedIn credentials",
-        error: error.message,
-      });
-  }
+exports.saveLinkedInCredentials = async (_req, res) => {
+  res.status(410).json({ message: LINKEDIN_CREDENTIALS_DEPRECATION_MESSAGE });
 };
 
-exports.getLinkedInCredentials = async (req, res) => {
-  try {
-    const { email, role } = req.user;
-    if (role !== "student") {
-      return res
-        .status(403)
-        .json({ message: "Only students can get LinkedIn credentials" });
-    }
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    const student = await Student.findOne({ user: user._id });
-    if (!student) {
-      return res.status(404).json({ message: "Student not found" });
-    }
-
-    const creds = await LinkedInCreds.findOne({ student: student._id });
-    if (!creds) {
-      return res.status(404).json({ message: "No LinkedIn credentials found" });
-    }
-
-    res.json({ updated_at: creds.updatedAt });
-  } catch (error) {
-    res
-      .status(500)
-      .json({
-        message: "Error fetching LinkedIn credentials",
-        error: error.message,
-      });
-  }
+exports.getLinkedInCredentials = async (_req, res) => {
+  res.status(410).json({ message: LINKEDIN_CREDENTIALS_DEPRECATION_MESSAGE });
 };

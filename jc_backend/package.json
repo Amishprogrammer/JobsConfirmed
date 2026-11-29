@@ -8,7 +8,13 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed:admin": "node scripts/seed-admin.js",
-    "grant:easy-apply": "node scripts/grant-easy-apply-permission.js"
+    "grant:easy-apply": "node scripts/grant-easy-apply-permission.js",
+    "grant:auto-outreach": "node scripts/grant-auto-outreach-permission.js",
+    "seed:default-college": "node scripts/seed-default-college.js",
+    "promote:admin": "node scripts/promote-to-admin.js",
+    "dedupe:jobs": "node scripts/dedupe-jobs.js",
+    "mint:client-token": "node scripts/mint-client-token.js",
+    "seed:test-student": "node scripts/seed-test-student.js"
   },
   "keywords": [],
   "author": "",

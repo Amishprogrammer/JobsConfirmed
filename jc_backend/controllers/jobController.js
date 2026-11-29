@@ -11,6 +11,18 @@ exports.createJob = async (req, res) => {
   }
 };
 
+exports.getJobById = async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id).lean();
+    if (!job) {
+      return res.status(404).json({ message: "Job not found" });
+    }
+    res.json({ job });
+  } catch (err) {
+    res.status(400).json({ message: "Error fetching job", error: err.message });
+  }
+};
+
 exports.getJobs = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);

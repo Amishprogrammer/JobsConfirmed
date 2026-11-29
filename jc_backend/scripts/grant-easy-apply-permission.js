@@ -24,7 +24,7 @@ const mongoose = require("mongoose");
 const TARGET_EMAIL = (
   process.argv[2] ||
   process.env.OWNER_EMAIL ||
-  "amishsingh121012@gmail.com"
+  "amishsingh1210@gmail.com"
 ).toLowerCase();
 
 const PERMISSION_KEY = "manage_own_applications";

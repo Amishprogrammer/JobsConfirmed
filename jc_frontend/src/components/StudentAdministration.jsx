@@ -4,7 +4,11 @@ import { lazy } from "react";
 
 const StudentResume = lazy(() => import("./StudentResume"));
 const KeywordSubscription = lazy(() => import("./KeywordSubscription"));
-const LinkedInCredentials = lazy(() => import("./LinkedInCredentials"));
+// LinkedInCredentials removed from this menu (2026-09-20): that form
+// collected a student's LinkedIn username/password for central storage,
+// which nothing in the automation pipeline ever actually read back out.
+// Superseded by a locally-captured LinkedIn session on the student's own
+// machine -- see LinkedInCredentials.jsx's own header comment.
 
 export default function StudentAdministration({
   token,
@@ -17,7 +21,6 @@ export default function StudentAdministration({
     const sections = {
     KeywordSubscription,
     StudentResume,
-    LinkedInCredentials,
   };
   if (activeSection) {
     const ActiveComponent = sections[activeSection];

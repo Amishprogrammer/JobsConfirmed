@@ -1,0 +1,33 @@
+{
+  "name": "jc_desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "JobsConfirmed desktop shell (Electron). Phase 0: a secure, IPC-only shell wired to the real backend (health check + login). The trimmed React renderer, the compiled Python automation sidecar, and the bundled Ollama/gemma4 runtime are later phases \u2014 see the desktop-app plan's 'Phased rollout' section.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^44.4.3",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "local.jobsconfirmed.desktop",
+    "productName": "JobsConfirmed",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "nsis"
+    }
+  }
+}

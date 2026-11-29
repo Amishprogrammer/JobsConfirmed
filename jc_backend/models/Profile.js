@@ -21,7 +21,15 @@ const profileSchema = new mongoose.Schema({
     resume_found: {
         type: Boolean,
         default: false // Set a default value since the field is a boolean flag
-    }
+    },
+    // Written by jc_scripts/core/linkedin/peoples/referral_messenger.py
+    // directly via pymongo today (bypassing this schema entirely), and now
+    // also by clientController.js#submitOutreachEvent for messages sent
+    // from a student's own desktop app. Declared here so Mongoose's
+    // strict-mode schema doesn't silently drop them on that second path.
+    referral_messaged: { type: Boolean, default: false },
+    referral_messaged_at: { type: Date, default: null },
+    referral_message_error: { type: String, default: "" }
 }, {
     timestamps: true 
 });

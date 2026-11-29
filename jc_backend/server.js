@@ -131,6 +131,9 @@ app.use("/api/applicant-profile", applicantProfileRoutes);
 const applicationDraftRoutes = require("./routes/applicationDraftRoutes");
 app.use("/api/application-drafts", applicationDraftRoutes);
 
+const clientRoutes = require("./routes/clientRoutes");
+app.use("/api/client", clientRoutes);
+
 try {
   const branchRoutes = require("./routes/branchRoutes");
   app.use("/api/branches", branchRoutes);

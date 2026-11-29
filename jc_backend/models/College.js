@@ -32,6 +32,17 @@ const collegeSchema = new mongoose.Schema(
 
     student_limit: { type: Number, required: true },
     keyword_limit: { type: Number, required: true },
+
+    // Exactly one College should ever have this set — the synthetic
+    // tenant used for accounts with no real college above them (the
+    // platform superadmin today; individual, self-serve accounts once
+    // that signup flow exists). Lets User.college / Student.college stay
+    // required, rather than opening that up schema-wide for a case that
+    // is 1 row, not a nullable column. Enforced procedurally by
+    // scripts/seed-default-college.js's find-or-create, not a unique
+    // index — a second true value here would be a seed-script bug, not
+    // a constraint anything else depends on.
+    is_platform_default: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

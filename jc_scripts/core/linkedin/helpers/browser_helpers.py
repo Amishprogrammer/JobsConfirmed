@@ -319,7 +319,7 @@ def collect_profiles_exhaustive(driver, company):
     log.info(f"Exhaustive collection complete. Found {len(profiles)} unique profiles.")
     return list(profiles)
 
-def linkedin_login(driver, email, password, profile, options, counter=0, max_retries=3):
+def linkedin_login(driver, email, password, profile, options, counter=0, max_retries=3, persist_credentials=True):
     """Login manually if cookies are not available, then save cookies.
        Returns True on success, False on complete failure.
     """
@@ -385,17 +385,24 @@ def linkedin_login(driver, email, password, profile, options, counter=0, max_ret
         driver.get('https://www.linkedin.com/login?fromSignIn=true')
         time.sleep(5)
         return linkedin_login(driver, email=email, password=password,
-                              profile=profile, counter=counter+1, options=options)
+                              profile=profile, counter=counter+1, options=options,
+                              persist_credentials=persist_credentials)
 
     human_sleep(3, 5)
     if "feed" not in driver.current_url:
         log.warning("[-] Login failed, retrying...")
         return linkedin_login(driver, email=email, password=password,
-                              profile=profile, counter=counter+1, options=options)
+                              profile=profile, counter=counter+1, options=options,
+                              persist_credentials=persist_credentials)
 
     cookie_file = cookies_file(profile)
     pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
-    upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
+    if persist_credentials:
+        # Central-fleet bookkeeping only — a local/desktop caller passes
+        # persist_credentials=False (see use_local_session below) so a
+        # student's own password is never written to the shared
+        # admin_profiles pool.
+        upsert(jc_profiles, {'email': email}, {"profile": profile, "email":email,"password": password})
     log.info("[✔] Cookies saved!")
     return True
 
@@ -465,6 +472,101 @@ def use_cookies_or_login(driver, profile, options):
         if not success:
             cleanup_driver(driver)
         return success
+def use_local_session(driver, profile):
+    """Local-only counterpart to use_cookies_or_login(): NEVER reads or
+    writes the central admin_profiles Mongo collection, and NEVER attempts
+    a login itself. A desktop install automates one student's own
+    LinkedIn account from a session captured once via
+    capture_first_run_session() below (Option B: the student logs into
+    LinkedIn themselves, in their own real browser window, however
+    LinkedIn asks -- password, 2FA, passkey, whatever -- and we only ever
+    replay the resulting cookies afterward, headless or not. Their
+    password never passes through this codebase.)
+
+    Returns True if a valid cached session was reused. Returns False if
+    there's no cookie file yet, or the cached session has expired -- the
+    caller should treat that as "first-run setup hasn't happened (or needs
+    redoing) on this machine" and either abort (a headless batch run has
+    no one at the keyboard to log in) or point the caller at
+    linkedin_session_setup.py's CLI / the sidecar's /linkedin/connect
+    route, whichever is calling.
+    """
+    cookie_file = cookies_file(profile)
+    log.info(f"[local-session] Cookie file path: {cookie_file}")
+
+    if not os.path.exists(cookie_file):
+        log.warning("[local-session] No local cookie file yet -- first-run login required.")
+        return False
+
+    def is_logged_in(d):
+        return 'feed' in d.current_url or 'mynetwork' in d.current_url
+
+    driver.get("https://www.linkedin.com/")
+    try:
+        log.info("[local-session] Trying cookies login...")
+        cookies = pickle.load(open(cookie_file, "rb"))
+        for cookie in cookies:
+            cookie.pop("expiry", None)
+            try:
+                driver.add_cookie(cookie)
+            except Exception as ce:
+                log.warning(f"[!] Skipped a cookie: {ce}")
+        driver.refresh()
+        human_sleep(10, 15)
+        if is_logged_in(driver):
+            log.info("[local-session] Cookies valid, session active.")
+            return True
+        log.info("[local-session] Cookies invalid/expired -- first-run login required again.")
+        return False
+    except Exception as e:
+        log.warning(f"[local-session] Error during cookie load ({e}) -- first-run login required.")
+        return False
+
+
+def capture_first_run_session(driver, profile, timeout_seconds=300, poll_interval=2):
+    """First-run LinkedIn session capture (Option B: "let them log in
+    themselves"). The caller MUST have launched `driver` HEADFUL
+    (create_driver(..., headless=False)) -- this opens LinkedIn's own
+    login page with nothing pre-filled and simply waits for LinkedIn to
+    consider the student logged in, however that actually happens
+    (password, an authenticator app, a passkey, an email code, a "verify
+    it's you" challenge -- whatever LinkedIn itself decides to ask for on
+    that machine/account). We never see or type the student's password;
+    it goes straight from their own keyboard into LinkedIn's own page in
+    a real, visible browser window.
+
+    Once logged in, writes ONLY the local cookie file
+    (cookies_file(profile), same one use_local_session() reads) and never
+    touches the central admin_profiles Mongo collection.
+
+    Returns True if login completed within timeout_seconds, False on
+    timeout (the caller should tell the student to run it again and
+    finish logging in before it times out)."""
+    driver.get("https://www.linkedin.com/login")
+    log.info("[first-run] Waiting for the student to finish logging in to LinkedIn...")
+
+    def is_logged_in(d):
+        return 'feed' in d.current_url or 'mynetwork' in d.current_url
+
+    waited = 0
+    while waited < timeout_seconds:
+        try:
+            logged_in = is_logged_in(driver)
+        except Exception as e:
+            log.warning(f"[first-run] Could not read current_url ({e}); is the window still open?")
+            return False
+        if logged_in:
+            cookie_file = cookies_file(profile)
+            pickle.dump(driver.get_cookies(), open(cookie_file, "wb"))
+            log.info(f"[first-run] Login detected -- cookies saved to {cookie_file}")
+            return True
+        time.sleep(poll_interval)
+        waited += poll_interval
+
+    log.warning(f"[first-run] Timed out after {timeout_seconds}s waiting for login")
+    return False
+
+
 def _snapshot_dom_on_failure(driver, label: str):
     """Dump HTML + screenshot when a selector misses, so we can pin the new DOM.
 

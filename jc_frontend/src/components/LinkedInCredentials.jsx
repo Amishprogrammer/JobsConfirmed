@@ -1,3 +1,12 @@
+// DEPRECATED (2026-09-20): removed from StudentAdministration.jsx's menu
+// -- this form collected a student's LinkedIn username/password for
+// central storage (POST/GET /api/students/linkedin/credentials, both now
+// 410 Gone server-side), and nothing in the automation pipeline ever
+// actually read the stored credentials back out. Superseded by a
+// LinkedIn session captured once, locally, on the student's own machine
+// (see jc_scripts/core/linkedin/helpers/linkedin_session_setup.py). Left
+// in the tree only in case anything here needs to be referenced later;
+// it is no longer reachable from the app.
 import { useState, useEffect } from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import { Button } from "react-bootstrap";

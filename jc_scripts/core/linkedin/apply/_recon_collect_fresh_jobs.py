@@ -12,8 +12,9 @@ import pickle
 
 from selenium.webdriver.common.by import By
 
+from datetime import timezone
+
 from jc_scripts.core.db import get_jc_collection
-from jc_scripts.core.linkedin.apply.draft_runner import _upsert_adhoc_job
 from jc_scripts.core.linkedin.helpers.browser_helpers import create_driver, cleanup_driver
 from jc_scripts.core.linkedin.helpers.humanize_helpers import human_sleep
 from jc_scripts.core.platform_paths import cookies_file
@@ -22,6 +23,26 @@ PROFILE = "20"
 KEYWORDS = ["devops engineer"]
 
 jc_admin_profiles = get_jc_collection("jobsconfirmed", "admin_profiles")
+jc_jobs = get_jc_collection("jobsconfirmed", "jobs")
+
+
+def _upsert_adhoc_job(job_link: str, job_title: str):
+    """Inlined here (was previously imported from draft_runner.py) --
+    draft_runner.py no longer touches Mongo directly at all as of its
+    client/API refactor, but this THROWAWAY recon script is explicitly
+    central-tooling (claims the shared admin_profiles pool directly, same
+    as before) and keeps its own small direct-Mongo upsert rather than
+    going through the client-facing jobs/ingest endpoint."""
+    now = datetime.now(timezone.utc)
+    jc_jobs.update_one(
+        {"job_link": job_link},
+        {
+            "$set": {"job_title": job_title, "source": "linkedin", "location": "unknown", "updatedAt": now},
+            "$setOnInsert": {"time_posted": now, "company": "unknown", "createdAt": now},
+        },
+        upsert=True,
+    )
+    return jc_jobs.find_one({"job_link": job_link})
 
 
 def _claim():
