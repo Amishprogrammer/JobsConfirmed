@@ -60,7 +60,7 @@
 
 ## Migration notes (1.0 → 1.1)
 
-1. **Rotate hardcoded secrets** — the previously-committed Gmail App Password (`REMOVED_APP_PASSWORD`) and VAPID keys MUST be considered burned. Generate fresh ones; revoke the old Gmail App Password in your Google account.
+1. **Rotate hardcoded secrets** — the previously-committed Gmail App Password and VAPID keys MUST be considered burned. Generate fresh ones; revoke the old Gmail App Password in your Google account.
 2. **Set required env vars** — backend now fails to boot without `JWT_SECRET` and `MONGO_URI`.
 3. **Install new deps** — `cd jc_backend && npm install` (adds `helmet`, `express-rate-limit`, `compression`, `express-mongo-sanitize`).
 4. **Index ensure** — Mongoose will create the new indexes lazily; run `db.users.reIndex()`, `db.branches.reIndex()` to compact.

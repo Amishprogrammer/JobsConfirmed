@@ -31,3 +31,7 @@ jc_deployment/local-dev/*
 !jc_deployment/local-dev/README.md
 !jc_deployment/local-dev/cron.example
 !jc_deployment/local-dev/start_local.sh
+
+# LinkedIn session cookies (secrets)
+jc_scripts/cookies/
+*.pkl
